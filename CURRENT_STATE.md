@@ -18,6 +18,8 @@ Implementation has begun. Milestone 1 (database available on the Lightsail box) 
 
 - Lightsail status reconciliation (2026-12-01): a read-only AWS inventory found `beerpassport-prod` running in `us-east-1a`. The production Admin users page reports 294 users, with visible row creation timestamps on 2026-11-23. This matches the expected matched-profile count and is consistent with a load, but it does not prove source-ID continuity, relationship integrity, or the seven-table manifest reconciliation. Database identity/content, attached storage, Docker/API setup, backup/restore readiness, and full migration verification remain unverified; no user-level details were copied into this hub. The workspace staging directory `.recovery-local/production-step5` contains the pipeline, matched-profile allowlist, and table-file checksum, but no source SQL dump or production run manifest at that location; this inventory does not rule out another private location.
 
+- Mobile P0.1–P0.7 foundation is on `release/2.0`: Expo SDK 58, validated configuration, typed API and TanStack Query, version gate, Firebase session handling, typed link intake, monitoring, and CI. [Mobile PR #54](https://github.com/FrankPizz10/beer-passport/pull/54) proposes P0.8's feature folders, application composition, theme boundary and repository-wide quality gates. TD-12 remains proposed while the app PR is open. Native build and Maestro evidence remain outstanding. See the [Expo/EAS recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md).
+
 ## Confirmed findings
 
 Findings verified against the current repositories during the hub build (October 2026):
@@ -57,7 +59,6 @@ See [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and [ROADMAP.md](ROADMAP.md
 Reconcile the running Lightsail instance and production database against the step 4 setup gates and the private step 5 post-load manifest using read-only checks. Record the actual target database and seven user-table counts; do not run the initial `--require-empty` loader unless preflight confirms all seven tables are empty. Any load or repair remains separately gated.
 
 Relevant links: [ROADMAP.md](ROADMAP.md) for the phased plan, [AUDIT.md](AUDIT.md) for all findings, [REPOSITORIES.md](REPOSITORIES.md) for the repo inventory.
-
 
 ## Mobile restoration planning — 2026-12-04
 

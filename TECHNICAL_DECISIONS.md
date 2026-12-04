@@ -63,6 +63,14 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 
 ## Proposed (working defaults, validation needed)
 
+### TD-12: Feature-oriented app architecture with repo-wide quality gates
+
+- **Status:** proposed (implemented in the P0.8 app PR; accepted when the owner merges it)
+- **Decision:** The mobile app is organized by feature ownership: `app/` composes providers and navigation; `features/<domain>/` owns each domain's screens and hooks; `auth/`, `api/`, `versionGate/`, `deepLinks/`, and `monitoring/` own their infrastructure boundaries; `theme/` is the bounded styling skeleton P0.10 builds on. The V1 folders (`screens/`, `Controllers/`, `Models/`, `Styles/`) are dissolved. Quality gates (lint at zero errors/warnings, format, strict types, test suites) apply to the whole repository with no legacy exemptions. Full record: [decisions/007](decisions/007-app-architecture.md); living structure doc: `docs/architecture.md` in `beer-passport`.
+- **Context:** P0.1–P0.7 built the new module boundaries alongside the surviving V1 layout, which stayed exempt from the gates under a tracked baseline. P0.8 closes that split, per the plan's P0.8 row and the owner's direction that legacy code is not exempt on the V2 branch.
+- **Consequences:** Affects `beer-passport` only; no API, route, or identity changes. P0.9 builds on `auth/AuthContext.tsx` in its new home with its interface unchanged; P0.10 owns the styling system behind the `theme/` boundary.
+
+
 ### TD-5: Separate database lifecycle from API compute
 
 - **Status:** proposed

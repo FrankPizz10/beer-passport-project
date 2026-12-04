@@ -103,7 +103,31 @@ See [REPOSITORIES.md](REPOSITORIES.md) for the full inventory. In brief:
 - No Redis, Kubernetes, microservices, or dedicated background processing unless real workloads justify them.
 - Hosting: compare lean managed hosting vs AWS-native on total monthly cost; the database is expected to be the largest fixed expense.
 
+## Addendum (2026-12-04): V2 mobile app architecture
 
-## V2 mobile delivery proposal — 2026-12-04
+The snapshot above describes the system as verified in October 2026.
+P0.1–P0.7 established the V2 foundation on `release/2.0`. The
+architecture below describes the proposed P0.8 changes in
+[mobile PR #54](https://github.com/FrankPizz10/beer-passport/pull/54),
+which targets that branch. The app PR contains the living
+`docs/architecture.md` record.
 
-The October diagram above describes the V1 baseline. The mobile `release/2.0` source inspected at `ade1e4a` has Expo SDK 58, CNG, environment-scoped EAS profiles, fingerprint runtimes and monitoring/CI infrastructure. Cloud account and native runtime readiness are unverified. The [recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md) proposes EAS Build → development clients/local Metro or embedded-JS preview builds → Maestro → store-signed candidates → owner-approved rollout. GitHub Actions remains the fast PR gate; EAS does not replace backend or Netlify deployment. No new accepted architecture decision is recorded by this proposal.
+- The V1 folders (`screens/`, `Controllers/`, `Models/`, `Styles/`)
+  no longer exist. Screens and their hooks are owned by
+  `features/<domain>/`; application composition lives in `app/`
+  (providers + navigator); Firebase initialization and the session
+  provider live in `auth/`; the typed API client and TanStack Query
+  layer live in `api/`; version gating, deep links, and error
+  monitoring are their own modules (`versionGate/`, `deepLinks/`,
+  `monitoring/`); styling has a bounded skeleton in `theme/`
+  (full system is P0.10).
+- Risk 4 above (three-way deep-link inconsistency) is resolved by
+  the P0.5 single typed pipeline; risk 6 is mitigated client-side by
+  the P0.3a version gate. Server-side items are unchanged by this
+  addendum.
+- P0.8 makes the app quality gates repo-wide with no legacy
+  exemptions (zero lint errors/warnings, full-tree Prettier, strict
+  TypeScript, node + Jest suites in CI).
+- The structural choices are recorded as a proposed decision in
+  [decisions/007](decisions/007-app-architecture.md) (TD-12),
+  pending the owner's merge of the P0.8 app PR.
