@@ -15,3 +15,8 @@ Findings from external research: data sources, licensing, hosting options, third
 - [aws-infra-audit.md](aws-infra-audit.md): read-only AWS infrastructure audit, October 11, 2026 (account 149290600858): billing, resource inventory, security posture, BeerPassport mapping.
 - [aws-infra-forensics.md](aws-infra-forensics.md): forensic reconstruction of the historical BeerPassport infrastructure (Oct 11, 2026): ECS task definitions, load balancer chain, EFS-backed MySQL, DNS/TLS state, IAM roles, log retention.
 - [db-schema-audit.md](db-schema-audit.md): database schema audit (Oct 12, 2026): full Prisma model inventory, 16 findings (F-1..F-16) with severity and remediation, migration hygiene, prioritized P0/P1/P2 list.
+
+
+## Expo/EAS recovery research — 2026-12-04
+
+[Recovery plan](../operations/EXPO_EAS_RECOVERY_PLAN.md): primary-source Expo/Apple research, dated source/device observations, limitations, cost considerations and recommendations. Credentials and account capabilities were not inspected; verify current CLI/image/store requirements before execution.

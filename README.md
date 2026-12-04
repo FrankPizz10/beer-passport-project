@@ -46,3 +46,8 @@ This hub was built from two primary sources, preserved unchanged in Google Drive
 - `BeerPassport_Initial_Code_Audit_Problems_Found.docx` (October 9, 2026): the initial code audit of the five repositories.
 
 Verified against the five GitHub repositories under `FrankPizz10` in October 2026. Where the documents and the repositories disagree, the discrepancy is documented rather than silently resolved.
+
+
+## Mobile development and release restoration
+
+See [Expo/EAS recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md) for the proposed workstation, environment, build, Maestro, store-release and OTA recovery sequence. Implementation is tracked in [issue 013](issues/013-expo-eas-restoration.md).

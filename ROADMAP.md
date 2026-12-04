@@ -110,3 +110,8 @@ Found while verifying the repositories for this hub; not in the original audit. 
 - Phase 4 (controlled relaunch) requires all P0 and P1 items complete.
 
 No estimates or deadlines are set; the plan explicitly avoids inventing them.
+
+
+## Proposed mobile build and release restoration — 2026-12-04
+
+Track [issue 013](issues/013-expo-eas-restoration.md) using [recovery stages R0–R6](operations/EXPO_EAS_RECOVERY_PLAN.md#8-execution-sequence-and-exit-evidence). Proposed defaults: EAS native builds, local Metro, self-contained Maestro preview artifacts, owner-approved store/OTA releases. Account/cost confirmation and isolation precede native builds; both-platform smoke evidence remains open. This is the frontend restoration sequence, separate from the historical backend P0 numbering above.
