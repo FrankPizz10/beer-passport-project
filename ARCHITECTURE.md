@@ -106,11 +106,11 @@ See [REPOSITORIES.md](REPOSITORIES.md) for the full inventory. In brief:
 ## Addendum (2026-12-04): V2 mobile app architecture
 
 The snapshot above describes the system as verified in October 2026.
-The mobile app's internal architecture has since been rebuilt on the
-`release/2.0` branch of `beer-passport` through the P0 program
-(P0.1–P0.8). The living record is the app repo's own
-`docs/architecture.md`; this addendum only marks the delta so hub
-readers are not misled by the snapshot:
+P0.1–P0.7 established the V2 foundation on `release/2.0`. The
+architecture below describes the proposed P0.8 changes in
+[mobile PR #54](https://github.com/FrankPizz10/beer-passport/pull/54),
+which targets that branch. The app PR contains the living
+`docs/architecture.md` record.
 
 - The V1 folders (`screens/`, `Controllers/`, `Models/`, `Styles/`)
   no longer exist. Screens and their hooks are owned by
@@ -125,7 +125,7 @@ readers are not misled by the snapshot:
   the P0.5 single typed pipeline; risk 6 is mitigated client-side by
   the P0.3a version gate. Server-side items are unchanged by this
   addendum.
-- Quality gates in the app repo are repo-wide with no legacy
+- P0.8 makes the app quality gates repo-wide with no legacy
   exemptions (zero lint errors/warnings, full-tree Prettier, strict
   TypeScript, node + Jest suites in CI).
 - The structural choices are recorded as a proposed decision in

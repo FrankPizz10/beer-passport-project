@@ -43,7 +43,7 @@ scrubbed and classified (P0.6); React Navigation is retained
   boundaries, styling into a bounded `theme/` skeleton; fix the
   lint findings; make the gates repo-wide.
 
-## Decision
+## Proposed decision
 
 Adopt the feature-oriented structure documented in the app repo's
 `docs/architecture.md`:
@@ -91,7 +91,7 @@ relaunch will keep touching.
 - P0.10 owns the styling system behind the `theme/` boundary
   created here; no visual decisions were taken.
 - Known remaining exceptions are documented in the app repo
-  (one cross-feature helper import; the legacy fetch layer that
+  (screen-local helper imports and the legacy fetch layer that
   shrinks endpoint by endpoint).
 - Native/device verification remains outstanding program-wide and
   is unaffected by this decision.

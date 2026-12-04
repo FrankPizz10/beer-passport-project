@@ -115,3 +115,8 @@ No estimates or deadlines are set; the plan explicitly avoids inventing them.
 ## Proposed mobile build and release restoration — 2026-12-04
 
 Track [issue 013](issues/013-expo-eas-restoration.md) using [recovery stages R0–R6](operations/EXPO_EAS_RECOVERY_PLAN.md#8-execution-sequence-and-exit-evidence). Proposed defaults: EAS native builds, local Metro, self-contained Maestro preview artifacts, owner-approved store/OTA releases. Account/cost confirmation and isolation precede native builds; both-platform smoke evidence remains open. This is the frontend restoration sequence, separate from the historical backend P0 numbering above.
+
+P0.8 architecture and repository-wide quality checks are under review in
+[mobile PR #54](https://github.com/FrankPizz10/beer-passport/pull/54).
+See [proposed decision TD-12](TECHNICAL_DECISIONS.md#td-12-feature-oriented-app-architecture-with-repo-wide-quality-gates)
+for module ownership and the P0.10 theme handoff.
