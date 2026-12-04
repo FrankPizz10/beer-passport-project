@@ -102,3 +102,8 @@ See [REPOSITORIES.md](REPOSITORIES.md) for the full inventory. In brief:
 - Image storage with provenance metadata and an approval workflow.
 - No Redis, Kubernetes, microservices, or dedicated background processing unless real workloads justify them.
 - Hosting: compare lean managed hosting vs AWS-native on total monthly cost; the database is expected to be the largest fixed expense.
+
+
+## V2 mobile delivery proposal — 2026-12-04
+
+The October diagram above describes the V1 baseline. The mobile `release/2.0` source inspected at `ade1e4a` has Expo SDK 58, CNG, environment-scoped EAS profiles, fingerprint runtimes and monitoring/CI infrastructure. Cloud account and native runtime readiness are unverified. The [recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md) proposes EAS Build → development clients/local Metro or embedded-JS preview builds → Maestro → store-signed candidates → owner-approved rollout. GitHub Actions remains the fast PR gate; EAS does not replace backend or Netlify deployment. No new accepted architecture decision is recorded by this proposal.

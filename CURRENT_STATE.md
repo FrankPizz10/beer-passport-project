@@ -57,3 +57,8 @@ See [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and [ROADMAP.md](ROADMAP.md
 Reconcile the running Lightsail instance and production database against the step 4 setup gates and the private step 5 post-load manifest using read-only checks. Record the actual target database and seven user-table counts; do not run the initial `--require-empty` loader unless preflight confirms all seven tables are empty. Any load or repair remains separately gated.
 
 Relevant links: [ROADMAP.md](ROADMAP.md) for the phased plan, [AUDIT.md](AUDIT.md) for all findings, [REPOSITORIES.md](REPOSITORIES.md) for the repo inventory.
+
+
+## Mobile restoration planning — 2026-12-04
+
+The [Expo/EAS recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md) is proposed, not executed. Computer inspection found installed Xcode 16.0 cannot launch on the inspected macOS 26.5.2; Frank will handle OS/Xcode updates. EAS credentials/environments remain unaudited; native builds and Maestro evidence remain outstanding. App source now has Expo SDK 58 and P0.6/P0.7 infrastructure on `release/2.0`; older October stack descriptions are historical snapshots. P0.8 is planned/in progress with Muse per owner direction; its repository-wide gates include legacy source. See [issue 013](issues/013-expo-eas-restoration.md) for exit evidence.
