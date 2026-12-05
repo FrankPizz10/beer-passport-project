@@ -59,3 +59,11 @@ See [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and [ROADMAP.md](ROADMAP.md
 Reconcile the running Lightsail instance and production database against the step 4 setup gates and the private step 5 post-load manifest using read-only checks. Record the actual target database and seven user-table counts; do not run the initial `--require-empty` loader unless preflight confirms all seven tables are empty. Any load or repair remains separately gated.
 
 Relevant links: [ROADMAP.md](ROADMAP.md) for the phased plan, [AUDIT.md](AUDIT.md) for all findings, [REPOSITORIES.md](REPOSITORIES.md) for the repo inventory.
+
+## Mobile restoration planning — 2026-12-04
+
+The [Expo/EAS recovery plan](operations/EXPO_EAS_RECOVERY_PLAN.md) is proposed, not executed. Computer inspection found installed Xcode 16.0 cannot launch on the inspected macOS 26.5.2; Frank will handle OS/Xcode updates. EAS credentials/environments remain unaudited; native builds and Maestro evidence remain outstanding. App source now has Expo SDK 58 and P0.6/P0.7 infrastructure on `release/2.0`; older October stack descriptions are historical snapshots. P0.8 is merged to the app's `release/2.0` branch; its repository-wide gates include legacy source. See [issue 013](issues/013-expo-eas-restoration.md) for exit evidence.
+
+## P0.9 social sign-in — 2026-12-04
+
+The admin portion of P0.9 is complete (admin repo, Codex). The mobile portion is implemented on the app branch `feature/v2-social-signin` (from `release/2.0` after the merged P0.8): native Google (iOS+Android) and Apple (iOS) Firebase sign-in with pending-credential account linking, idempotent profile provisioning with a completion screen, the login existence-preflight removed, and provider-only deletion re-authentication recorded as a follow-up. App PR #55 is under review; the profile recovery contract and provider account-linking and deletion paths require fixes before merge. Device verification is outstanding: the provider flows require a rebuilt dev client (the native modules cannot ship via OTA) and Frank's Firebase/Apple console setup (Google provider + OAuth clients + fingerprints, Apple provider + App ID capability), both documented in the app repo's `docs/auth-and-account-deletion.md`. EAS remains unrestored; no builds or OTA were performed.
