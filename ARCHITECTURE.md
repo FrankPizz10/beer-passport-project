@@ -1,5 +1,12 @@
 # Architecture
 
+> **Update (2026-12-06):** this document describes the system as verified
+> in October 2026 — the legacy MySQL/ECS-era shape. Production has since
+> been built out as a single Lightsail host running Docker/Caddy/Postgres.
+> For the current, verified cross-project view see
+> [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md). The diagram and paths below
+> are retained as the October 2026 record.
+
 The BeerPassport system as it exists today, verified against the five repositories in October 2026. Facts are stated plainly; anything inferred or unverifiable is marked. The proposed future architecture from the relaunch plan is summarized at the end and kept separate.
 
 ## High-level diagram

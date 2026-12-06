@@ -2,6 +2,14 @@
 
 Phased relaunch roadmap consolidating the improvement plan (`BeerPassport_2_0_Product_and_Engineering_Plan.docx`) and the initial code audit (`BeerPassport_Initial_Code_Audit_Problems_Found.docx`).
 
+> **Update (2026-12-06):** the "current stage" statement below is
+> superseded. Implementation began in October 2026: the M1 database
+> migration, the mobile P0 program (P0.1–P0.11, all merged to
+> `release/2.0`), the admin discovery pipeline, and the production host
+> are all in place. See [CURRENT_STATE.md](CURRENT_STATE.md) and
+> [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the verified state. This
+> roadmap is retained as the phased plan of record.
+
 **Current stage:** planning and audit are complete. Implementation has not begun. Nothing below is approved for implementation except the audit and planning work already done; the P0 items are recommended before any data migration or production cutover, and the items flagged "decision required" need Frank's approval first.
 
 ## Work completed
