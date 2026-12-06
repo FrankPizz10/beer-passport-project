@@ -22,7 +22,8 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 | [ROADMAP.md](ROADMAP.md) | Phased relaunch roadmap consolidating the improvement plan and the code audit |
 | [AUDIT.md](AUDIT.md) | Full preservation of the initial code audit findings with severity and verification status |
 | [REPOSITORIES.md](REPOSITORIES.md) | Inventory of the five existing repositories: purpose, tech, entry points, commands, gaps |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Current system architecture, verified against the repositories |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture as verified in October 2026 (legacy shape; see SYSTEM_OVERVIEW.md for the current production view) |
+| [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) | Cross-project system overview verified 2026-12-06: production architecture, release paths, AWS state, status matrix |
 | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Decisions actually made, with status, rationale, and evidence |
 | [AGENTS.md](AGENTS.md) | Instructions every AI coding agent must follow when working on BeerPassport |
 | [decisions/](decisions/) | Durable per-decision records |

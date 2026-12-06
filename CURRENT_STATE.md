@@ -2,6 +2,47 @@
 
 Operational snapshot. Keep this file short and update it after every significant working session.
 
+## Reconciliation — 2026-12-06
+
+A documentation pass on 2026-12-06 reconciled this file against the four
+repositories and a read-only AWS inventory/SSM inspection of the
+production host. The full verified view is in
+[SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md). Corrections and updates to the
+sections below:
+
+- **P0 program is complete through P0.11.** The Dec-4 appendices above
+  describe P0.9 as under review; in fact P0.9 (PR #55), P0.10 (PR #56),
+  and P0.11 Firebase Analytics (PR #59) have all merged to the app repo's
+  `release/2.0`. P0.8's status is **merged** (the "proposes / under
+  review" wording in the appendices and in `ARCHITECTURE.md`/`ROADMAP.md` is
+  stale), and TD-12 / decision 007 stand accepted by that merge.
+- **Admin analytics exists.** The admin repo's Analytics dashboard
+  (GA4, server-proxied) merged to admin `master` on 2026-12-05
+  (PR #55). In production the endpoint is currently **broken**: the
+  deployed admin API build predates the merge and returns its
+  unmatched-route 404, while the Netlify frontend already serves the
+  page. See SYSTEM_OVERVIEW §7 item 1.
+- **Production host verified.** The running instance is the Lightsail
+  host `beerpassport-prod` (Docker + Caddy + Postgres on one box; the
+  AWS inventory sees it as an SSM managed node, which is how Lightsail
+  instances register). On 2026-12-06 the app API returned 200 on
+  `/health` and `/`, the admin API container was healthy, and Postgres
+  was accepting connections. The ECS/Fargate service remains at zero
+  tasks and the EFS filesystem is not mounted on the host.
+- **Step 4/5 status:** Step 4 (instance) is done in fact — the host
+  above is running production. Step 5's user-data reconciliation is
+  still open exactly as flagged above: the live database's 294 users
+  match the expected count, but identity-level verification against the
+  preflight manifest has not been recorded. The next action above
+  (read-only reconciliation; never run the `--require-empty` loader
+  blind) stands.
+- **Decisions still open:** D3/D4 were closed by decision 004
+  (2026-11-23); the list above predates it. TD-6 (API version policy)
+  remains proposed.
+- **New risk on record:** on 2026-12-05 the CTO reported Google Cloud
+  billing past due with the Firebase project at risk. Unverified in
+  this pass; CTO to confirm in the Google Cloud Console.
+
 ## Phase
 
 Implementation has begun. Milestone 1 (database available on the Lightsail box) is in progress, executed one step per pull request under the approved deployment proposal (Google Drive, Jarvis/BeerPassport: "BeerPassport Relaunch: Deployment Proposal").
