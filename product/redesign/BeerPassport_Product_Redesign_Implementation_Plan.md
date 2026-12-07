@@ -194,8 +194,19 @@ This is a product implementation proposal. The Heritage Passport visual directio
 
 The first mobile slice landed in [PR #63](https://github.com/FrankPizz10/beer-passport/pull/63), merged to `release/2.0` on 2026-12-07: redesigned Home, server-ranked paginated Discover with browse shelves, and the Tried/Favorites Passport view. It preserves the existing theme tokens and beer detail logging flow.
 
-An independent product review supported keeping beer detail as the reliable Tried path, retaining direct access to profile/activity, and avoiding paid services in this increment. Formatting, TypeScript, and ESLint checks pass. Automated tests and device builds have not yet been run.
+An independent product review supported keeping beer detail as the reliable Tried path, retaining direct access to profile/activity, and avoiding paid services in this increment. Formatting, TypeScript, and ESLint checks pass.
 
-The CTO selected the Heritage Passport direction and responded positively to a focused five-screen concept. Exact colors/type and navigation remain separate gates. Collection journeys, broader friend activity, quick-log refinements, and the remaining P1 work need feasibility review and follow-up implementation before the redesign is complete.
+The CTO selected the Heritage Passport direction and responded positively to a focused five-screen concept. Since the first version of this update, the follow-on slices have also merged to `release/2.0`:
+
+- [PR #64](https://github.com/FrankPizz10/beer-passport/pull/64): the approved Heritage Day and Night theme applied in code, so the palette/type gate and the dark-appearance question are decided for this pass (both appearances are designed, not placeholder).
+- [PR #65](https://github.com/FrankPizz10/beer-passport/pull/65): Heritage styling for the Updates (notifications) screen. The four primary destinations are Home, Discover, Updates, Passport.
+- [PR #68](https://github.com/FrankPizz10/beer-passport/pull/68): Passport loading and error states.
+- [PR #70](https://github.com/FrankPizz10/beer-passport/pull/70): collection loading and error states.
+- [PR #69](https://github.com/FrankPizz10/beer-passport/pull/69): Tried saves are confirmed successful before the saved state is shown.
+- [PRs #61, #66, #67](https://github.com/FrankPizz10/beer-passport/pull/61): local iPhone simulator development with seeded auth/data, so the redesigned journeys can be exercised locally.
+
+Stage status against the build plan above: Stage 0 is complete in substance, with the clickable prototype realized as the in-code redesign branch rather than a Penpot/Figma file (no design-tool prototype file exists in the project record; Figma is connected but holds no BeerPassport file that the team has referenced). Stage 1 is complete except quick-log refinements. Stage 2 is partially complete: Passport and collection states are in, but collection journeys, progress, badges, and completion feedback still need feasibility review and follow-up implementation. Stage 3 is not started beyond the Updates restyle: friend-flow privacy verification is outstanding and Want-to-Try waits on an API/model contract decision. Stage 4 (controlled release) is not started; EAS remains unrestored and the only open mobile PR is [#58](https://github.com/FrankPizz10/beer-passport/pull/58) (EAS iOS build configuration).
+
+Test status: overnight CI runs on the redesign and theme branches reported Jest render test failures (GitHub failure notifications, December 7); the cause has not been diagnosed in this document's record, and a green automated test pass on `release/2.0` is still outstanding. Device builds have not yet been run.
 
 For the beginner-friendly, gate-by-gate design process, see the [BeerPassport Design and Agentic Workflow Playbook](https://docs.google.com/document/d/1nwltm9aiSPS-1RbIBdRHFQ-TtGmtTIZ7/edit). See the [Product Truth and Core Flows brief](https://docs.google.com/document/d/1xBoj88R87cQezZQXDY7u_ViFn7mhUouT/edit) for verified capabilities and remaining dependencies. The [three-direction comparison](https://drive.google.com/file/d/1fw3yG04gymrohpS3WlV0QP7wEWTvLRVe/view?usp=drivesdk) and [Heritage core-flow storyboard](https://drive.google.com/file/d/1LMPvs_MWHFYLbQYUfuNorH8K8gdLx0Ig/view?usp=drivesdk) are visual references, not coded screen specifications.
