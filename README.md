@@ -25,6 +25,7 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture as verified in October 2026 (legacy shape; see SYSTEM_OVERVIEW.md for the current production view) |
 | [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) | Cross-project system overview verified 2026-12-06: production architecture, release paths, AWS state, status matrix |
 | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Decisions actually made, with status, rationale, and evidence |
+| [product/redesign/](product/redesign/README.md) | Heritage Passport redesign plan, product truth, core journeys, prototype packet, and implementation work packets |
 | [AGENTS.md](AGENTS.md) | Instructions every AI coding agent must follow when working on BeerPassport |
 | [decisions/](decisions/) | Durable per-decision records |
 | [research/](research/) | External research with sources, dates, and licensing notes |
