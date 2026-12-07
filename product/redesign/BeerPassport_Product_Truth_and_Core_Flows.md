@@ -107,7 +107,7 @@ Per-collection progress and award semantics must be verified against the server 
 | Screen or state | Required content | Key decision / constraint |
 |---|---|---|
 | Home | Welcome, one Discover action, one return/progress card if supported, recent earned highlights only when available | Preserve easy Activity and Profile access. Avoid ranking/recommendation claims until data rules are clear. |
-| Discover browse | Search input, existing browse shelves/filters, empty/error states | Use the V2 endpoint currently in draft PR; the collection shelf must be backed by existing collection data. |
+| Discover browse | Search input, existing browse shelves/filters, empty/error states | Use the V2 endpoint implemented in merged PR #63; the collection shelf must be backed by existing collection data. |
 | Discover results | Name, brewery, style, ABV only when present, image/fallback, open detail | Server ranking/pagination; no client-wide catalog download as the primary search path. |
 | Beer detail | Name, known metadata, collection membership only if loaded, Try/Like and share | Existing BeerScreen is the write destination. Don’t add notes or saved-for-later in P1. |
 | Beer detail error | Calm illustration, explanatory copy, retry, back route | Responds to screenshot evidence; do not lose search context when navigable. |
