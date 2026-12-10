@@ -297,3 +297,38 @@ Drive owner-supplied files were visually opened in Chrome in the prior audit, bu
 On the interactive page, the selected `02 Discover` frame’s `Screen body` group uses Auto Layout vertical, width 390, height 702, 24 px horizontal padding, 16 px vertical padding, 16 px gap, Clip content on. Its existing four grayscale selection colors were remapped in place: `#1F1F1F → #1C2732` (primary ink), `#FFFFFF → #FFFCF5` (surface), `#404040 → #142F44` (navy structure/action), and `#999999 → #586572` (secondary text). The selected body group’s color summary confirmed those four values. Other frames only have the cream root fill recorded above; do not generalize this four-color treatment to them yet.
 
 **Theme documentation discrepancy:** `theme/palette.ts` at the pinned SHA labels `heritageDay*` and `heritageNight*` as the approved semantic palette synced to the December concept/artwork. The same SHA’s `AGENTS.md` says current dark values are structural placeholders and explicitly not approved. Follow the palette values as code evidence, but treat whether those Night values are design-approved for this Figma pilot as an open CTO decision; no dark style was applied.
+
+
+## Figma execution update — 2026-12-10
+
+The Figma working copies were edited in Chrome and reopened in fresh Present tabs. Original pages remain intact.
+
+### Saved starts and review paths
+
+- [Grayscale Home start — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) opens Home in fresh Chrome. Present confirms Home → Discover using “Discover a beer”. A prior Home → Your Badges → Home walk is recorded above.
+- [Heritage Day Home start — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) opens Home in fresh Chrome. A stale 302:1738 link opened sign-in; the verified Home link uses 302:1818.
+- [Grayscale sign-in review](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-357&page-id=302%3A356&starting-point-node-id=302%3A357&show-proto-sidebar=1) and [Passport collections showcase](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&page-id=302%3A356&starting-point-node-id=302%3A935&show-proto-sidebar=1) remain separate named flows in the Present flow menu: “Sign in · grayscale review” and “Passport · collections showcase”. The Heritage page flow menu also has “Sign in · grayscale review”, “Passport · collections showcase”, and “Home · Main journey”.
+- [Editable Heritage Day Home](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737) is 390 × 1125 px and vertically scrolls. Its Day canvas/card palette is visible in Present. [Editable Discover](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1738&page-id=302%3A1737) is 390 × 844 px with vertical content and clipped frame; copied states remain editable. [Editable Passport](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2322&page-id=302%3A1737) distinguishes “My collections” from “My badges” under “My Passport” in the editor. The combined destination remains a separate review/proposal from the two Passport sections.
+
+### Present observations and outcomes
+
+| Check | Result | Evidence |
+|---|---|---|
+| Fresh grayscale Present entry | PASS: Home is visible at the saved Home start | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Grayscale Home → Discover | PASS: Discover screen opens | same Present link |
+| Discover query and browse | PARTIAL: “Orchard” query text explicitly is static and text entry is not simulated | Discover frame in Present |
+| Discover result → beer detail | FAIL / not confirmed: clicking “View beer” left the prototype on Discover node 302:566; the canvas went black in the first walk and no Beer Detail destination was confirmed | [Discover frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-566&page-id=302%3A356) |
+| Fresh Heritage Home entry | PASS: 302:1818 shows the Heritage Home, with cream canvas and navy feature card | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Pilot beer detail art | NOT COMPLETE: the actual Day banner and Standard Pint are not placed; Home still shows the line-art placeholder. Chrome’s Figma “Choose Files” upload action did not open a file picker, so rendered artwork placement/seam is not verified. |
+| Like/Unlike, remove Tried, Share, mutation retry, save failure/success, Passport return | NOT VERIFIED in Present; no claim of repair. |
+| Discover catalog and Passport personal collection return routes | NOT VERIFIED in Present; the source contract and distinct frame labels remain in the 52-row matrix. |
+| Four tab destinations, all Home hotspots, narrow layout, large text | NOT RUN in this pass. |
+| Simulator / live backend | NOT RUN; source inspection is recorded separately and sample progress/awards are illustrative only. |
+
+### Day art placement specification (source-backed target, not yet drawn in Figma)
+
+The release source at the pinned SHA uses the full-width Day lighthouse in a 250 px-tall Beer Detail hero with resizeMode contain, then layers the pint above it. On a 390 px-wide frame, the Day banner’s 2187 × 528 source ratio yields a 390 × 94.2 px fitted image, centered within the 390 × 250 px hero. Standard Pint is an opaque 1920 × 1280 RGB source in a 148 × 164 px contain box; at native ratio its fitted image is 148 × 98.7 px, centered in its box. Source layout puts this box above the banner, bottom-anchored with a -14 px bottom margin. The Standard Pint’s opaque backing makes the contact edge a seam risk; use a deliberate cream mask/card that matches the image backing and overlaps the banner, rather than implying transparency. Keep the existing unavailable-art placeholder for the missing-art variant. These are app-source geometry and recommended placement specs, not observed Figma render bounds.
+
+Drive provenance: [Lighthouse Coast Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), 2187 × 528 px, RGB/no alpha; [Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), 1920 × 1280 px, RGB/no alpha. Exact Figma crop/anchor/render bounds, final mask, Night treatment, asset rights, and 320/360-width or large-text clipping remain open.
+
+This update supersedes the initial “no Figma node changed” statement for subsequent work: Home flow starts, flow names, the copied Passport heading/section labels, and Day palette fills were edited. It does not mean the grayscale journey or color pilot is fully repaired. No app code changed; mobile PRs, if separately authorized, target app release/2.0. This documentation remains in hub PR #36, based on hub main; it has not been merged.
