@@ -363,3 +363,8 @@ runbooks with actual commit/run evidence. Record approved durable choices in
 `decisions/` and `TECHNICAL_DECISIONS.md`; proposals here are not silently accepted.
 **Next action:** Frank's backup/OS–Xcode compatibility check in parallel with a
 read-only Expo/store account inventory. Then prepare the R2 configuration PR.
+
+
+## Release-readiness reconciliation — 2026-12-10
+
+The current release decision and operator steps are in [IOS_APP_STORE_RELEASE_RUNBOOK.md](IOS_APP_STORE_RELEASE_RUNBOOK.md). That dated runbook supersedes earlier source snapshots in this plan and records current remote SHAs, the EAS failure’s first actionable error, environment leakage, Firebase receipts, Apple account access limits, and separate release approvals. Keep the mobile project on Node 24.22.1/npm 10.9.4; propose an explicit EAS `node` profile pin rather than changing the project toolchain. Apple’s current upload floor requires Xcode 26+/iOS 26 SDK. No build, upload, deployment, production settings change, or OTA was performed. The current calls are no-go for signed build, TestFlight upload, and public release until the runbook gates have evidence.
