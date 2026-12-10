@@ -456,3 +456,32 @@ This update records saved Figma edits and fresh Chrome Present sessions. It supe
 - `18 Collection Detail · Catalog (339:328)` shares the design and has a fixed Discover return target. `16 Collection Detail · In progress (302:2350)` is a separate personal instance with a fixed Passport return target. This intentionally preserves origin per instance; exact Present loop evidence is above.
 
 This update records actual saved Figma edits and Present observations. The native app remains untouched. Source inspection, Present observations, and simulator/backend checks are separate evidence classes; no award/progress values in this prototype are server-confirmed.
+
+### Latest continuation — detail controls and recovery (2026-12-10)
+
+This pass reopened the two working copies in fresh Chrome Present tabs and distinguished saved editor wiring from clicks in Present.
+
+| Check | Result and evidence |
+|---|---|
+| Day Home start | PASS: fresh Present opened 01 Home (302:1818). Home still visibly contains the LIGHTHOUSE - COAST line-art placeholder; replacement with selected Day artwork is not done. [Day Home Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Day Home → Discover | PASS: clicked Discover a beer; Present reached 02 Discover (302:1947). |
+| Day Search result → beer detail | PASS: clicked View beer; Present reached 03 Beer Detail · Not tried (302:2003). Scroll exposes Mark tried and Like. At initial scroll position, the action area is below the fold; it is reachable by scrolling. |
+| Like destination | EDITOR WIRED; PRESENT CLICKED; VISUAL PARITY FAIL. Duplicated Like control node 346:338, label Like, X=24/Y=468, 342×52. Click destination set in Prototype inspector to 03 Beer Detail · Tried; Present reached 302:2282, showing B/P Beer artwork unavailable placeholder and grayscale styling rather than Heritage Day. Do not count Like/Unlike complete. [Like control in editor](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=346-338&page-id=302%3A1737) · [Observed Present target](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2282&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Grayscale Home → Discover | PASS in fresh Present: Home 302:437 opened; Discover CTA click reached 302:566. [Grayscale Home Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Day recovery and save | Prior Present evidence remains: Mark tried → simulated Saving → Saved → View Passport reached Day Passport. This continuation did not re-run those clicks. Day card edits on Saving (302:2037) and Saved (302:2061) are editor-saved with #FFFCF5 surfaces and #93846C inside strokes; Present rendering of these edits is not rechecked. |
+| Read retries, save failure, status failure, Unlike, remove Tried, Share | NOT COMPLETE / no passing Present evidence. The beer-load retry surface exists at 03 Beer Detail · Load error; separate Tried/Liked-status read failure and save-mutation failure states with shipped behavior are not verified. No verified Unlike state, Tried record deletion return state, or native Share overlay in Day. |
+| Back from Search, Browse, Passport, collection detail; saved return per origin | NOT RUN in this continuation. Previously recorded Discover/catalog and Passport/personal collection loops remain as specified above; these do not establish all beer detail and saved-confirmation source returns. |
+| Narrow frame / large text | NOT RUN. |
+| Simulator/backend | NOT RUN. Present progress, Like, Tried, and save are illustrative only; no server or award claim. |
+
+### Current control/state gaps by node
+
+- 01 Home (302:1818): replace Lighthouse Coast placeholder with source artwork; preserve fallback only in missing-art variant.
+- 03 Beer Detail · Not tried (302:2003): Like 346:338 is a duplicated visual control, currently reaches grayscale 302:2282. It needs a Day-styled liked/record-present state and an explicit Unlike/delete-record transition. Add and Present-verify Share overlay and separate Tried/Liked status-read failure/retry.
+- 03 Beer Detail · Tried (302:2282): current target displays B/P placeholder artwork and grayscale styling. It does not meet Day detail parity. Add a distinct Unlike affordance/state and a remove-Tried action that remains on detail while representing deleted record.
+- 03 Beer Detail · Load error: beer-read failure has separate copy and Retry affordance in the existing frame; click behavior and recovery return to source need fresh Present verification.
+- 06 Tried · Saving (302:2037) and 07 Tried · Saved (302:2061): Day card colors/strokes were editor-saved, but not rechecked in Present this continuation. Saving remains labeled simulation, not the release server response. Release save failure has no dedicated retry action; proposed retry or timeout/Check Passport flow must remain labeled proposal.
+- All return origins and all recovery controls: exact source-preserving targets and click evidence still needed; present states alone do not verify behavior.
+- Responsive review: no narrow viewport or large-text run in this continuation.
+
+Source behavior remains pinned to release/2.0 SHA 349950abbbe7ccb77fd79a4f4f5212cdbd83717f and mobile PR #71. The release implementation allows Like to create a user-beer record, clears only the liked flag on Unlike, deletes the user-beer record when Tried is removed, refetches beer/status read queries on distinct Retry controls, uses native Share, and reports save mutation errors without a dedicated retry control. Present observations above are prototype behavior only; simulator/backend evidence is absent.
