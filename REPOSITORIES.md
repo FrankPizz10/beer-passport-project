@@ -65,3 +65,8 @@ Inventory of the five existing BeerPassport repositories, verified against their
 - Public web presence and Universal Link association file: `beer-passport-web`.
 - Admin custom-claim assignment: `beerpassport-cloud-functions`.
 - Shared identity: Firebase project `beerpassport-b31d8` (Auth used by mobile, server, admin, and cloud functions).
+
+
+## Cloud Functions inventory correction — 2026-12-10
+
+The Cloud Functions section above is an October 2026 historical snapshot and is stale. The current pinned deployment repo is [beerpassport-cloud-functions](https://github.com/FrankPizz10/beerpassport-cloud-functions) at `master` SHA `de59bd48d4e8e1bc2c1ff9e9566065c99e06c39e`. It uses a Node 22 GitHub Actions workflow with OIDC/Workload Identity Federation; PR #1 disabled legacy admin granting, and PR #2 added restrictive Firestore rules plus emulator tests. Workflow run [#11](https://github.com/FrankPizz10/beerpassport-cloud-functions/actions/runs/46793939407) deployed only `addAdminRole`; live Console showed Gen2 Node 22 on 2026-12-01. The live Firestore rules matched remote master at the 2026-12-10 check. Workflow does not deploy rules/indexes. `FIREBASE_AUTO_DEPLOY_ENABLED` is currently true, so a master push/manual master dispatch can deploy that one callable to production. Do not use the old local rules description above. See the [deployment workflow](https://github.com/FrankPizz10/beerpassport-cloud-functions/blob/master/.github/workflows/functions.yml) and [iOS release runbook](operations/IOS_APP_STORE_RELEASE_RUNBOOK.md); read billing, WIF trust, publication evidence, and remaining gates there.
