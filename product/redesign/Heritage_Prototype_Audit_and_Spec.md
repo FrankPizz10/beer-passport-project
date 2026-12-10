@@ -317,10 +317,10 @@ The Figma working copies were edited in Chrome and reopened in fresh Present tab
 | Fresh grayscale Present entry | PASS: Home is visible at the saved Home start | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
 | Grayscale Home → Discover | PASS: Discover screen opens | same Present link |
 | Discover query and browse | PARTIAL: “Orchard” query text explicitly is static and text entry is not simulated | Discover frame in Present |
-| Grayscale Discover result → beer detail | FAIL / not confirmed: clicking “View beer” left the grayscale repaired copy on Discover node 302:566; the canvas went black in the first walk and no Beer Detail destination was confirmed | [Grayscale Discover frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-566&page-id=302%3A356) |
+| Grayscale Discover result → beer detail | PASS on fresh Present re-run: Home → Discover node 302:566 → “View beer” → detail node 302:622. This supersedes the earlier inconclusive black-canvas walk. | [Grayscale Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
 | Heritage pilot Discover result → beer detail | PASS: Present navigated from the pilot Home through Discover to Beer Detail node 302:2003 after “View beer”; editor Prototype panel independently showed On click → Navigate to → 03 Beer Detail · Not tried | [Pilot Discover frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1947&page-id=302%3A1737) and [detail in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2003&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
 | Fresh Heritage Home entry | PASS: 302:1818 shows the Heritage Home, with cream canvas and navy feature card | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
-| Pilot beer detail art | PARTIAL: actual Day banner and Standard Pint are placed in the normal detail frame; missing-art fallback is hidden on that normal frame and retained as a separate layer/variant. Fresh Present confirms both images render. The detail title/brewery are occluded by the current image stacking/layout, and the banner is narrower than the frame; do not treat artwork layout as approved. Home still shows its line-art placeholder. |
+| Pilot beer detail art | PASS for current composition in fresh Present: real Day banner and Standard Pint render, title/brewery/facts/copy/Mark tried remain readable, and the opaque pint backing is deliberately outlined. Missing-art fallback is hidden only in normal detail and remains in its separate variant. Home still shows its line-art placeholder. |
 | Like/Unlike, remove Tried, Share, mutation retry, save failure/success, Passport return | NOT VERIFIED in Present; no claim of repair. |
 | Discover catalog and Passport personal collection return routes | NOT VERIFIED in Present; the source contract and distinct frame labels remain in the 52-row matrix. |
 | Four tab destinations, all Home hotspots, narrow layout, large text | NOT RUN in this pass. |
@@ -347,3 +347,47 @@ The real Lighthouse Coast Day and Standard Pint files were inserted into editabl
 - **Viewport and type:** narrow frame and large-text clipping were not evaluated in this Present run. No simulator/backend run was performed. Source inspection at pinned app SHA remains a separate evidence class; prototype values remain illustrative and must not stand in for server-confirmed progress/awards.
 
 This execution update supersedes prior claims that artwork was unplaced or the Figma image chooser was blocked. It records the actual partial placement and its current visible failure. No mobile code was changed.
+
+
+## Latest saved-state audit — 2026-12-10
+
+This section supersedes the earlier unplaced-art and detail-composition-failure observations above. It records new Chrome Present walks after the saved Figma edits. The release-source and simulator evidence classes remain separate.
+
+### Day detail and source return
+
+In a fresh Present tab, Home `302:1818` → Discover `302:1947` via “Discover a beer” → Beer Detail `302:2003` via “View beer” **PASS**. The saved Day render shows Orchard Amber, Example Brewery, beer style/ABV, description, illustrative-data note, Mark tried, and helper copy without overlap. Detail Back returns to the same Discover screen **PASS**. The search query is still static text (“Orchard”); typed entry is not simulated.
+
+Measured in Figma Design at the 390 × 844 frame:
+
+| Layer | X / Y | W / H | Crop / anchor / order | Source and fallback |
+|---|---:|---:|---|---|
+| Banner - Lighthouse Coast - Day (Navy on Cream) | 0 / 84 px | 390 / 94 px | Contain; no crop; left edge spans full frame, lighthouse focal remains on right; banner behind pint | [Drive Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), app copy `assets/beer-detail/lighthouse-coast-day.png`, intrinsic 2187 × 528 RGB/no alpha. If unavailable, the normal detail does not show this layer; use the separate missing-art treatment. |
+| Glassware - Standard Pint | 218 / 84 px | 148 / 99 px | Contain; no crop; right anchored with 24 px right inset; pint above banner; inside 1 px `#93846C` stroke around opaque backing | [Drive Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), app copy `assets/beer-detail/standard-pint.png`, intrinsic 1920 × 1280 RGB/no alpha. Keep the existing unavailable-art fallback on the separate variant. |
+
+The measured banner is the 390 × 94 px contain fit expected from its 4.142:1 source ratio. Pint artwork is 148 × 99 px and has a visibly opaque cream rectangle; the stroke frames its boundary where it overlaps the banner. Source app layout centers the pint image box; this Figma pilot places it right with a 24 px inset to preserve the left-aligned copy. That anchor is a design choice for review, not a source-code match. The crop is zero on both layers. Detail text positions in the editable Screen body: title Y=190, brewery Y=232, style/ABV Y=250, description Y=280, illustrative note Y=340, Mark tried Y=400, helper text Y=460 (design px). Home art remains a placeholder.
+
+### Grayscale journey re-run
+
+Fresh Chrome Present opened the grayscale Home start and confirmed:
+
+| Check | Outcome | Evidence |
+|---|---|---|
+| Home → Discover | PASS | [Grayscale Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Discover “View beer” → Beer Detail | PASS: node 302:566 → 302:622; the earlier black-canvas/not-confirmed result is superseded | same Present link |
+| Beer Detail → Mark tried → Saving | PASS: clicked Mark tried and reached Saving node 302:656 | [Saving frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-656&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Saving → Tried saved | PASS: Present auto-advanced to node 302:672 after its brief pause | [Saved frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-672&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Tried saved → View Passport | PASS: reached Passport node 302:739 | [Passport frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-739&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Tried saved → Back to Discover | Visible control at confirmation; **not clicked in this walk** | Same saved frame |
+| Passport “View collections & badges” → collection showcase | PASS: reached node 302:935; this is a combined showcase proposal with separate My collections/My badges sections and sample statuses | [Collection showcase](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Passport collection “View” → collection detail | PASS: reached node 302:969; sample progress reads 2 of 4 / 50% and explicitly states it is illustrative | [Collection detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-969&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Collection detail Back → source collection view | FAIL / not confirmed: clicking the visible “‹ PASSPORT” label did not navigate in Present | same detail link |
+
+The save flow explicitly says it automatically confirms after a pause and that no live service is connected. This is a **prototype simulation**, not release behavior; the proposed timeout / “Check Passport” path remains separate and unverified. Likewise, visible “2 of 4”, 50%, and earned/not-yet examples do not assert server awards. The source contract evidence for progress/awards stays authoritative and no simulator/backend was used.
+
+### Day pilot Discover catalog entry
+
+Fresh Day Present: Discover `302:1947` → Browse → Collections catalog `302:1924` → first “View collection” → detail `302:2350` **PASS for entry**. The shared detail header is labeled “‹ Passport” and did not navigate when clicked; it cannot yet satisfy the required source-aware return for Discover catalog vs Passport personal collections. The same destination therefore remains a combined-route proposal until separate return destinations are wired and tested. The grayscale collection entry is likewise only a combined showcase proposal, not proof of separate server-backed personal/catalog behavior.
+
+### Not verified in this continuation
+
+Like/Unlike, removal from Tried, native Share overlay, beer-read retry, Tried/Liked-read retry, save failure/retry, source-preserving continuation from success, Passport collection catalog/personal view separation, Home hotspots beyond Discover/Your Badges, all four tabs, narrow layout, large type, and collection-detail return remain not verified. No simulator or backend was run. Source code at the pinned SHA verifies implemented contracts only; it does not prove Present or service behavior. The 52-row matrix retains source-backed vs observed vs planned/unverified labels.
