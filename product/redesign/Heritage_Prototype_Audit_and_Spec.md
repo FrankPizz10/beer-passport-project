@@ -411,3 +411,48 @@ No simulator or server was used; collection counts, earned awards, completion st
 
 ### Pilot label correction
 The collection-detail status label was changed in Figma from `GRAYSCALE FLOW` to `HERITAGE DAY` and reopened in Present at node `302:2350`; the new label is visible. This is a copy label only: the collection frame’s layout/colors and Passport destination remain grayscale-style, so do not treat it as Day visual completion. Updated editable frame: [Collection detail](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737).
+
+
+## Day journey and collection loop verification — 2026-12-10
+
+This update records saved Figma edits and fresh Chrome Present sessions. It supersedes earlier “not verified” rows only where listed below. It does not claim mobile service execution or that the whole detail/recovery control set is complete.
+
+### Saved prototype edits
+
+- In the `07 Tried · Saved` confirmation, “Back to Discover” now navigates to `02 Discover`, and “View Passport” now navigates to the Day `15 Your Badges` frame (node `302:2316`). These are explicit prototype destinations. The same shared confirmation has one Discover return target; other source contexts still need source-specific instances/targets if used from Passport, Home, or browse.
+- Both collection routes now use distinct instances of the same collection-detail design. The Discover catalog button opens `18 Collection Detail · Catalog` (node `339:328`), whose `‹ DISCOVER` control returns to `18 All Collections` (node `302:1924`). Passport “My collections → View” opens the personal detail (node `302:2350`), whose `‹ PASSPORT` control returns to the Day personal Passport (node `302:2316`). My collections and My badges remain separate sections.
+- The Passport target shows “HERITAGE DAY”, distinct “My collections” and “My badges”, sample “2 of 4” collection progress and an earned sample badge. The collection-detail label and personal/catalog return controls are visible. These sample values are illustrative; no server or simulator was called.
+
+### Fresh Present results
+
+| Check | Result | Present evidence |
+|---|---|---|
+| Discover catalog → catalog detail | PASS: fresh tab started at catalog `302:1924`; “View collection” opened `339:328`; header visibly says `‹ DISCOVER`. | [Catalog start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) · [Catalog detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=339-328&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) |
+| Catalog detail → catalog | PASS: `‹ DISCOVER` returned to `302:1924`. | [Catalog return](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) |
+| Passport personal collection → detail → Passport | PASS: Day Passport `302:2316` → “View” → `302:2350` → `‹ PASSPORT` → `302:2316`. | [Day Passport start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) · [Personal detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Home → Discover → beer detail | PASS in fresh tab: Home `302:1818` → Discover `302:1947` → detail `302:2003`. | [Day Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Mark tried → simulated saving → confirmation | PASS in fresh Present: Mark tried opens the Saving frame; the prototype timer auto-advances to `07 Tried · Saved`. “No live service is connected” is visible in the saving frame. | [Day save start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2003&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) · [Saved state](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2053&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Saved confirmation → Day Passport | PASS: clicked “View Passport”; Present reached `302:2316` and showed the Day personal collections/badges view. | [Day Passport](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Saved confirmation → Discover | PASS: editor destination was changed to `02 Discover`. Present control is labelled “Back to Discover”. (The cross-entry route beyond the Discover source was not re-tested.) | [Editable saved confirmation](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2053&page-id=302%3A1737) |
+| Recovery, Like/Unlike, removal from Tried, Share, beer-read/Tried-read retries | NOT RUN / not complete in this pass. No passing claim. | See the frame/control gaps below. |
+| Narrow screen and large-text example | NOT RUN in this pass. | No responsive/text scaling claim. |
+| Grayscale full journey | NOT re-run in this continuation. | Earlier grayscale evidence remains separate and unchanged. |
+| Simulator/backend | NOT RUN. | Present simulation and sample progress are not server evidence. |
+
+### Pilot asset register update
+
+| Asset | Exact saved placement in Day detail `302:2003` | Source, crop, stacking, fallback |
+|---|---|---|
+| Lighthouse Coast Day banner | 390 × 94 design px at X=0, Y=84 in the 390 × 844 frame. | [Drive Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), source 2187 × 528 px RGB/no alpha; contain, zero crop, full-width with lighthouse focal on right; banner behind pint. Use the separate missing-art variant if art is unavailable. |
+| Standard Pint foreground | 148 × 99 design px at X=218, Y=84; right anchor leaves 24 px inset. | [Drive Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), source 1920 × 1280 px RGB/no alpha; contain, zero crop, above banner, inside 1 px `#93846C` boundary frames opaque cream backing. The fallback remains separate and is not overlaid on the normal detail path. |
+
+### Remaining gaps by frame and control
+
+- `03 Beer Detail · Not tried (302:2003)` — only “Mark tried” is currently exposed in this Day path. Like, Unlike, removal from Tried, Share overlay, beer-read retry and Tried/Liked-read retry are still absent or not verified in the color pilot. Detail Back was previously verified to Discover, but return paths from Passport and collection detail are not exercised here.
+- `06 Tried · Saving` / `07 Tried · Saved` — the saved states still have grayscale surfaces. The auto-confirm simulation must remain visibly identified; this is not the app’s server mutation result. The confirmation’s current explicit Back target is Discover and should be duplicated or otherwise made source-aware for any other origin.
+- `03 Beer Detail · Load error` and recovery variants — Retry, failure and original-source return paths were not run in this pass.
+- `01 Home (302:1818)` — hero still has “LIGHTHOUSE - COAST line-art placeholder”; hero does not yet use the actual Day artwork.
+- All pilot frames — narrow viewport and large text remain unchecked; four tabs, Home hotspots outside the tested Discover CTA, Share, state-control coverage and grayscale matching remain open.
+- `18 Collection Detail · Catalog (339:328)` shares the design and has a fixed Discover return target. `16 Collection Detail · In progress (302:2350)` is a separate personal instance with a fixed Passport return target. This intentionally preserves origin per instance; exact Present loop evidence is above.
+
+This update records actual saved Figma edits and Present observations. The native app remains untouched. Source inspection, Present observations, and simulator/backend checks are separate evidence classes; no award/progress values in this prototype are server-confirmed.
