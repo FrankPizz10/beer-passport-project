@@ -36,3 +36,8 @@ Maestro and store/OTA readiness require evidence. See plan R0–R6.
 
 Frank's OS/Xcode compatibility and backup steps, alongside read-only account
 inventory; then prepare the R2 app configuration PR with Muse.
+
+
+## Handoff update — 2026-12-10
+
+Read the [current iOS App Store release runbook](IOS_APP_STORE_RELEASE_RUNBOOK.md) before acting; it supersedes the 2026-12-04 source/account snapshots above. Current mobile remote SHA is `349950abbbe7ccb77fd79a4f4f5212cdbd83717f`; project Node remains 24.22.1/npm 10.9.4. The reviewed EAS build’s first actionable error is missing `GoogleService-Info.plist`; its worker used Node 20.19.4. Development and preview currently resolve to production API/Firebase targets. Firebase Functions and Firestore deployment receipts are recorded in the runbook. Current deployed API revision/migration state and ASC credentials/record remain pending. No tests/builds/uploads/deployments/settings changes were performed. Frank separately approves each production operation and merges PRs.
