@@ -60,3 +60,8 @@ validation only; no native builds, live environment checks or release tests.
 Keep the recovery plan, current state and app environment/monitoring/CI runbooks
 synchronized with actual commit/run evidence. Record only owner-approved durable
 decisions in decisions/ and TECHNICAL_DECISIONS.md. Keep proposed choices identified.
+
+
+## Release readiness update — 2026-12-10
+
+The current evidence and operator checklist are in [the iOS App Store release runbook](../operations/IOS_APP_STORE_RELEASE_RUNBOOK.md). The mobile project remains pinned to Node 24.22.1/npm 10.9.4; configure EAS to match it. The reviewed build failed before compilation because EAS lacked the configured iOS Firebase plist, and used Node 20.19.4. Dev/preview currently resolve to production API/Firebase targets. No clean-candidate tests, successful signed artifact, App Store Connect access evidence, or current server deployment/migration mapping is available. Planning/read-only only: no build, upload, production settings change, deploy, or OTA. Separate Frank approvals remain required.
