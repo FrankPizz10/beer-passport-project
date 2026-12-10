@@ -407,3 +407,7 @@ Like/Unlike, removal from Tried, native Share overlay, beer-read retry, Tried/Li
 | Catalog vs personal collection detail | PARTIAL: both currently converge on shared detail; catalog source-aware return and distinct personal route remain outstanding | [All Collections catalog](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737) |
 
 No simulator or server was used; collection counts, earned awards, completion status, and recoveries remain illustrative in the prototype. Earlier unverified rows remain unverified unless this section names a passing check.
+
+
+### Pilot label correction
+The collection-detail status label was changed in Figma from `GRAYSCALE FLOW` to `HERITAGE DAY` and reopened in Present at node `302:2350`; the new label is visible. This is a copy label only: the collection frame’s layout/colors and Passport destination remain grayscale-style, so do not treat it as Day visual completion. Updated editable frame: [Collection detail](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737).
