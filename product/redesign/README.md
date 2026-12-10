@@ -9,6 +9,7 @@ This folder is the version-controlled home for the Heritage Passport product red
 3. [Design and Agentic Workflow Playbook](BeerPassport_Design_and_Agentic_Workflow_Playbook.md) — decision gates and Codex/Muse collaboration.
 4. [Clickable Prototype Build Packet](BeerPassport_Clickable_Prototype_Build_Packet.md) — frames, interactions, states, and prototype tooling.
 5. [Implementation Work Packets](BeerPassport_Implementation_Work_Packets.md) — sequenced, bounded engineering work.
+6. [Prototype Reconciliation and Agent Handoff](Heritage_Prototype_Agent_Handoff.md) — release parity audit, Heritage design execution, asset specifications, and a copy-paste agent prompt.
 
 ## Current product state
 
