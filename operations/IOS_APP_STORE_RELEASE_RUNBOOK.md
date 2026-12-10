@@ -25,7 +25,11 @@ The failed EAS build used a different source branch/commit (`codex/eas-productio
 
 The reviewed build [9e4afd7c-9a3e-49d4-9d72-fbe55d7980e6](https://expo.dev/accounts/frank_pizz10/projects/beerpassport/builds/9e4afd7c-9a3e-49d4-9d72-fbe55d7980e6) was iOS / App Store / production environment / production channel / Expo SDK 58.1.1. It failed in about 1m12s during app-config resolution, before native compilation or signing.
 
-**First actionable failure:** the worker could not read `GoogleService-Info.plist` at the path configured by the app. Expo’s Google config plugin then could not resolve the expected native config/entitlements. Supply the correct iOS Firebase file to the production EAS build at the configured path using EAS file-variable handling; verify its project/app identity without copying its contents into logs or docs. A local ignored plist is not evidence that EAS receives it. Separately verify the Google OAuth web client selection and reversed-client URL scheme against the registered iOS Firebase app.
+**First actionable failure:** the worker could not read `GoogleService-Info.plist` at the path configured by the app. Expo’s Google config plugin then could not resolve the expected native config/entitlements.
+
+**How the plist reaches the native config (proposed mobile patch):** create an EAS environment variable named `GOOGLE_SERVICES_FILE` with type **File**, whose uploaded file is the correct `GoogleService-Info.plist`. Expo makes a file variable available to the build job as an environment variable containing the worker’s file path. In `app.config.ts`, override static `ios.googleServicesFile` with `process.env.GOOGLE_SERVICES_FILE ?? config.ios?.googleServicesFile ?? "./GoogleService-Info.plist"`. The final fallback is the existing ignored local file path from `app.json`; it lets local config/prebuild use the Firebase plist present at the mobile repo root. Keep the plist out of Git and never print its contents. Use a separate environment-specific file for each isolated Firebase project; production’s file must match the registered `com.beerpassport` Firebase iOS app. If dev/preview have no isolated Firebase projects and matching files, keep those builds blocked.
+
+**Verification:** locally, confirm the ignored root file exists and run `npx expo config --type public --json`; check that `ios.googleServicesFile` resolves to the local fallback. In EAS, confirm the File variable name/type/scope in the project environment UI, then in an approved non-production/production build log verify that app-config resolution selects the worker-provided file and the Google config plugin reads it without ENOENT. Record the environment name, variable name/type, build ID and successful config-resolution step; do not record the file contents. Expo’s [file-variable guidance](https://docs.expo.dev/eas/environment-variables/faq/) describes the worker-path behavior. Separately verify the Google OAuth web client selection and reversed-client URL scheme against the registered iOS Firebase app.
 
 **Toolchain failure:** the build log ran `npm ci` on Node 20.19.4 / npm 10.9.3, with engine warnings, and the local Expo CLI rejected that runtime (requires Node >=22.13). The repository pins Node 24.22.1 in `.nvmrc`, `package.json` requires Node >=24.3 <25 and npm >=10 <11, and `packageManager` is npm 10.9.4. Keep those project pins. Proposed mobile PR: set the EAS build profile `node: "24.22.1"` (and apply the same explicit pin to any EAS profile that builds this app). Do not change the project to Node 22.
 
@@ -40,7 +44,7 @@ EAS project-level definitions were observed; no account-level variables were def
 | Variable(s) | Observed scope/presence | Gate |
 |---|---|---|
 | `EXPO_PUBLIC_API_KEY`, `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_APP_ID`, `EXPO_PUBLIC_AUTH_DOMAIN`, `EXPO_PUBLIC_EXPO_PROJECT_ID`, `EXPO_PUBLIC_MEASUREMENT_ID`, `EXPO_PUBLIC_MESSAGE_SENDER_ID`, `EXPO_PUBLIC_PROJECT_ID`, `EXPO_PUBLIC_STORAGE_BUCKET` | Project-level definitions scoped to development, preview and production; build log loaded these names. Resolved API and Firebase targets were production in all three environments. | **Blocker:** isolate development and preview from production writes before using either profile. |
-| `EXPO_PUBLIC_PRODUCTION_API_URL` | Missing in EAS production environment | Required by current environment guard; add with correct scope after review. |
+| `EXPO_PUBLIC_PRODUCTION_API_URL` | Missing from the EAS development and preview environments; the production environment may omit it | **Guard only:** development and preview need it set to the production API origin so `Constants/env.ts` refuses to start when `EXPO_PUBLIC_API_URL` has that same origin. It is not a request target, and is not required in the production environment. |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Missing from reviewed build environment | Verify correct OAuth client and add if source contract requires it. |
 | `EXPO_PUBLIC_SENTRY_DSN` | Missing from reviewed build environment | Configure and test if Sentry is the approved production monitoring path. |
 | `GoogleService-Info.plist` | Missing from EAS worker source at build time; local working copy file presence does not establish cloud availability | Required native Firebase input for this app config. Use file variable, not pasted text. |
@@ -60,8 +64,9 @@ Required clean-checkout checks (none were run in this planning pass):
 2. `npm ci`
 3. `npx expo install --check`
 4. `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm test` (or repository’s complete test script).
-5. Review resolved Expo config and production environment mapping without printing variable values.
-6. After a separately approved build, install signed build on supported physical iOS devices and execute the smoke matrix below.
+5. Review resolved Expo config and every profile’s environment mapping without printing variable values. For the plist, verify the local fallback and later EAS worker file-variable resolution described above.
+6. Add and run a `test:config` case for each of `development` and `preview` where `EXPO_PUBLIC_API_URL` deliberately matches the guard origin supplied by `EXPO_PUBLIC_PRODUCTION_API_URL`; both scenarios must fail during config parsing with the production-target guard message. The current test script covers development but lacks the preview scenario. Separately verify in the EAS dashboard that both environments have the guard variable and that each profile’s app-environment marker matches its EAS build environment. Compare origins privately; do not log or paste values. Then confirm each actual dev/preview API target is non-production before permitting a profile build.
+7. After a separately approved build, install signed build on supported physical iOS devices and execute the smoke matrix below.
 
 ## Firebase release path
 
@@ -119,14 +124,26 @@ Frank selects the public marketing version based on the open App Store Connect t
 eas build:version:get --platform ios --profile production
 ```
 
-Record current remote counter, expected allocated number and acceptance in the release record. If it needs correction, document exact value and proposed `eas build:version:set --platform ios --profile production --buildNumber <approved-number>` command; execute only after separate Frank approval. Verify the next allocated number before upload. Track marketing version, iOS build number, fingerprint runtime and server API contract as four distinct values.
+Record current remote counter, expected allocated number and acceptance in the release record. If it needs correction, first record the current counter, App Store Connect highest uploaded build, and Frank-approved counter value. After separate Frank approval for this remote version-setting change, run the interactive command (there is no `--buildNumber` flag):
+
+```sh
+eas build:version:set --platform ios --profile production
+```
+
+At the prompts, select iOS / the production profile if asked and enter the approved initial build number. Then explicitly read it back:
+
+```sh
+eas build:version:get --platform ios --profile production
+```
+
+Capture the readback and compare it with the approved counter and ASC highest uploaded number. Since production auto-increments, confirm the next allocated build number will be acceptable before requesting build approval. Stop on any mismatch. Track marketing version, iOS build number, fingerprint runtime and server API contract as four distinct values.
 
 ## Operator checklist
 
 | Owner | Exact action / path | Expected result and evidence | Stop condition |
 |---|---|---|---|
 | Frank / mobile operator | Review this runbook and choose public marketing version from App Store Connect; verify app ID, team, agreement, role and version train | Dated ASC screenshots/record links with numeric app ID and version/build ceiling | Stop if app record, access, agreements or version train is unclear |
-| Mobile maintainer | In EAS project → Environment variables, repair production plist and required OAuth/API inputs; isolate dev/preview API and Firebase targets; inspect production variable protection | Names, scopes and presence recorded; no values in docs; preview/dev resolved targets demonstrably non-production | Stop if any non-production profile can write to production or required native file/client is unresolved |
+| Mobile maintainer | In EAS project → Environment variables, add `GOOGLE_SERVICES_FILE` as a File variable for each permitted environment, scope the guard-only `EXPO_PUBLIC_PRODUCTION_API_URL` to development and preview, isolate dev/preview API and Firebase targets, and inspect production variable protection | Names, types and scopes recorded without values; local fallback config verified; dev and preview guard tests fail on the production origin and pass for their isolated target | Stop if either profile lacks its guard, can write to production, resolves the wrong Firebase project, or the plist cannot be read during config resolution |
 | Mobile maintainer | PR to `release/2.0`: explicit Node 24.22.1 in EAS build profiles; reviewed explicit stable iOS image; resolve config warnings | Frank-reviewed merged PR, clean candidate SHA, Expo resolved config evidence | Stop on Node downgrade, missing plist, wrong Firebase/OAuth identity, unresolved image compatibility or export flag |
 | Mobile maintainer | Clean checkout, Node 24.22.1/npm 10.9.4; run checks listed above | Full command output/CI links tied to candidate SHA; all gates green | Stop on any failed check or dirty/different SHA |
 | Frank | In Expo CLI, `eas build:version:get --platform ios --profile production` | Captured remote counter and next-number assessment | Stop if counter cannot be reconciled with ASC |
