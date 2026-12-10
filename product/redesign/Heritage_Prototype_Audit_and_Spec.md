@@ -168,3 +168,125 @@ All source assets below were found in the user-provided Google Drive library. Li
 - [Roadmap](https://github.com/FrankPizz10/beer-passport-project/blob/main/ROADMAP.md)
 - [Current state](https://github.com/FrankPizz10/beer-passport-project/blob/main/CURRENT_STATE.md)
 - [App Heritage theme contract at pinned release](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/docs/heritage-theme.md)
+
+
+## 2026-12-10 continuation — Figma edits and current review state
+
+**App baseline rechecked:** mobile `release/2.0` is pinned at `349950abbbe7ccb77fd79a4f4f5212cdbd83717f`. All behavior below is source-at-SHA evidence unless explicitly marked as Present observation. The user confirmed `release/2.0` is the redesign branch and all app PRs target it; the current artifact is hub documentation PR #36, so it remains on the hub repo's documentation branch and is not merged.
+
+### Clickable artifact links
+
+- [Figma editor — Heritage Prototype](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2387)
+- [01 · Grayscale repaired working copy — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&starting-point-node-id=302%3A935&show-proto-sidebar=1)
+- [03 · Heritage interactive pilot — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2387&page-id=302%3A1737&starting-point-node-id=302%3A1738&show-proto-sidebar=1)
+- [02 · Heritage color pilot — static proposal reference](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-484)
+
+The original grayscale page and original color proposal page were left in place. Two duplicate work pages were made for reversible edits. In the repaired grayscale copy, the second Home action whose visible label is “See your badges” but whose component instance name was “Find a beer” now routes to `15 Your Badges`; Present was used to confirm that screen, and its Back control returned Home. The duplicate action is no longer routed into Passport Tried. The copied Passport frame title/section names now say “My collections & badges,” “My collections,” and “My badges.” One copied Passport note now says progress and earned badges must use server-confirmed responses.
+
+The interactive pilot is a copy of the repaired flow. The root frame fill for Discover, all three Beer Detail variants, Tried Saving, Tried Saved, Passport Tried, Passport Tried Empty, Your Badges, in-progress Collection Detail, and complete Collection Detail is `#FAF7F1`. These remain editable 390 × 844 frames; existing clipping is on. The copied Home remains 390 × 1125 and therefore scrolls; it has not yet been normalized to the device-height pilot. The canvas fill is the only applied color treatment on the interactive page: its text/cards/buttons remain grayscale, it does not yet place the lighthouse/pint art, and it is **not a complete Heritage color pilot**. Present opens the main flow at sign-in, with a separate collection flow; an entry-at-Discover start was not added. Do not treat this as an approved design or a release-ready handoff.
+
+### Updated row-level screen/control/state matrix
+
+Evidence labels: **SRC** = app source at pinned SHA; **PRES** = directly clicked/observed in Figma Present; **EDIT** = editor connection or editable frame inspection; **REQ** = handoff/product requirement only; **OPEN** = not verified. “Simulated” means a visual prototype branch, never a live backend response.
+
+| ID | Surface / control or state | Expected destination / effect | Evidence / disposition |
+|---|---|---|---|
+| H-01 | Home: Find a beer / Discover CTA | Discover catalog; preserve tab navigation | EDIT: duplicate visible action was found; one action correctly targets Discover. PRES: Home → Discover was walked in original flow. |
+| H-02 | Home: See your badges / collection shortcut | Personal Passport collection/badge view | EDIT: copied action routes to Your Badges and was renamed at screen level; PRES: tapped and saw Your Badges, Back returned Home. Destination semantics still need Frank review because that button's copy says badges, while screen combines both. |
+| H-03 | Home: tab Home | Home root | SRC: four-root tab navigator. OPEN: every tab instance not retested. |
+| H-04 | Home: tab Discover | Discover | SRC. REQ: persist query/category and tab state where feasible. |
+| H-05 | Home: tab Activity, proposed visible label Updates | Notifications/activity | SRC: Activity route; user-facing rename is a proposal from product packet, not release parity. |
+| H-06 | Home: tab Passport | personal Tried/Favorites/collections | SRC. |
+| H-07 | Home: profile/account control | Profile then Account | SRC route inventory; individual Present target OPEN. |
+| D-01 | Discover: query entry and submit | typed beer/brewery/style search | SRC: typed discovery/search UI and API path. PRES: Orchard text is static and text entry is not simulated. |
+| D-02 | Discover: clear query | clear query and return to browse results | REQ based on packet; exact release control behavior OPEN. |
+| D-03 | Discover: style/category row | Category; return to Discover | SRC: Category route. Exact browse shelf linkage OPEN. |
+| D-04 | Discover: brewery row | Brewery; return to Discover | SRC: Brewery route. Exact browse shelf linkage OPEN. |
+| D-05 | Discover: beer result | shared Beer detail, source=Discover search/browse | PRES: Orchard sample result opened detail in original grayscale. Release detail uses `Beer` route. |
+| D-06 | Discover: Explore all collections | All Collections catalog view | SRC: AllCollections screen/route; REQ: distinct global catalog. Prototype link after copied edits OPEN. |
+| D-07 | Discover: catalog collection row | shared Collection detail, source=Discover catalog | SRC: Collection route. Collection row/See all prototype wiring OPEN. |
+| D-08 | Discover: query loading / empty / request error | retain query; retry or edit/browse | SRC has request/query states; frame-by-frame parity and Present destinations OPEN. |
+| B-01 | Beer detail: Back | Return to exact source surface/context | SRC: navigation goBack. Search/query and scroll restoration OPEN. |
+| B-02 | Beer detail: Mark tried (not tried) | userbeer upsert; success only after response | SRC: setUserBeer; sample is not connected to server. |
+| B-03 | Beer detail: pending tried write | disable duplicate action; wait | SRC: mutation pending/loading. Figma Saving auto-advances without a request and is simulation only (EDIT/PRES). |
+| B-04 | Beer detail: confirmed tried | show Tried / confirmation, then Passport or source return | SRC: confirmation gated by mutation success. Prototype confirmation is illustrative, not server-confirmed. |
+| B-05 | Beer detail: Like | upsert liked=true | SRC: Like action and top bookmark affordance. Separate Tried intention retained. |
+| B-06 | Beer detail: Unlike | upsert liked=false | SRC: unlike action at both top bookmark and action area. |
+| B-07 | Beer detail: remove from Tried | delete userbeer row | SRC: Tried button becomes remove action. Whether liked state survives removal is not established by the delete semantics; proposed behavior needs contract review. |
+| B-08 | Beer detail: Share | OS share sheet with canonical beer URL | SRC: React Native Share; Figma needs annotated visual overlay. Prototype control absent in observed frame. |
+| B-09 | Beer detail: beer read pending | skeleton/status; keep Back | SRC hook state. Exact prototype state destination OPEN. |
+| B-10 | Beer detail: beer read failure / Retry | refetch beer; preserve source | SRC Retry control and refetch. Figma Load error frame exists; Present retry not exercised. |
+| B-11 | Beer detail: user status read failure / Retry | refetch Tried/Liked state separately from beer | SRC separate userBeer query and retry. Distinct Figma branch is required; not verified. |
+| S-01 | Tried Saving | simulated pending branch, no timed success claim | EDIT: copied frame exists; original prototype auto-advances. Must replace timer or visibly label simulation; not repaired yet. |
+| S-02 | Tried save success | show only when simulated/confirmed; offer View Passport and Return to source | SRC confirmation after successful mutation. Prototype link to Passport observed; return-to-source action not verified. |
+| S-03 | Tried save definitive failure | retry mutation or return to detail/source | REQ; mutation error is shown in BeerScreen source. Figma retry variant exists but retry/back links OPEN. |
+| S-04 | Tried save ambiguous timeout | check Passport before retry to avoid duplicate; do not claim success/failure | REQ from clickable packet; mobile reconciliation flow not verified. Proposed; no production contract proof. |
+| P-01 | Passport Tried/Favorites selector | switch between separate lists | SRC: local selector and distinct tried/liked queries. |
+| P-02 | Passport beer row | shared Beer detail, source=Passport | SRC. Back-to-Passport via stack expected; PRES not re-run. |
+| P-03 | Passport list pending/error/retry/empty | preserve selected segment; retry only failed query | SRC query/profile states. Figma empty frame exists; individual states OPEN. |
+| P-04 | Passport personal collections | In-progress and Not-started under My collections | SRC at pinned SHA: collections list combined with badge records; no badge row means Not-started only after both reads succeed. |
+| P-05 | Passport earned badges | earned server-returned items under My badges | SRC: only `earned` records; don't represent Not-yet as an earned badge. |
+| P-06 | Passport collection/badge reads loading/error/retry | distinguish failed read from no progress | SRC: explicit pending and retry cards. Figma variants and click destinations OPEN. |
+| C-01 | Discover all-collections catalog | global collection browse, no personal progress implied | SRC route. Separate from Passport personal collections; exact catalog contents require API verification. |
+| C-02 | Passport collection row | personal collection detail; Back→Passport | SRC callback from PassportCollectionsSections. Prototype route OPEN. |
+| C-03 | Collection detail beer row | shared Beer detail; Back→collection | SRC route inventory. Return source preservation OPEN. |
+| C-04 | Collection progress/completion | server-confirmed only | SRC: server-backed collection/badge queries; do not compute from local Tried. Figma 2/4 and 6/6 are samples and must remain explicitly illustrative until data fixture/contract verified. |
+| C-05 | Collection award/badge | show only earned server response | SRC: `earned` filter in Passport; award rule itself remains backend contract. Figma complete screen is illustrative. |
+| U-01 | Updates destination/list | Activity notifications | SRC route; event semantics and all row actions still OPEN. |
+| U-02 | Updates empty/unread/read/count/retry | show API response; mark read where supported | SRC endpoint family noted in prior audit; detailed interaction audit OPEN. |
+| R-01 | Category list/item | Category → Beer | SRC routes; row-level source/back audit OPEN. |
+| R-02 | Brewery list/detail/beer row | Brewery → Beer | SRC routes; row-level state audit OPEN. |
+| R-03 | Friends list / add/remove/request | friend state from server response; 202 means pending request when applicable | SRC route/API inventory. Client presentation of pending response OPEN. |
+| R-04 | Search Users/query/result | search profile; result → Friend Profile | SRC routes. Query privacy and result errors OPEN. |
+| R-05 | Friend Profile/private profile | profile visibility and request state | SRC: private requests may be pending (202); don't display confirmed friend from pending. OPEN integration behavior. |
+| R-06 | Profile edit / Account / sign out | save account data / auth transition | SRC routes; per-control contract/Present audit OPEN. |
+| A-01 | Login / Create Account / Complete Profile | submit, validate, provision, navigate | SRC route inventory; validation/provider controls OPEN. |
+| A-02 | Update Required gate | policy-specific update/exit action | Figma/inventory lead; exact platform behavior not confirmed in this pass. |
+| X-01 | Native share / OS/back / deep link entry | platform overlay and validated route intake | Native Share is SRC; back stack tested only on badge screen; deep-link route handled by app pipeline, prototype entry OPEN. |
+
+**Coverage note:** This is an initial row-level matrix across the handoff inventory, not a claim that every action has been click-tested. App route coverage is source-backed where marked SRC; remaining rows explicitly say OPEN/REQ. Full counts by each hidden/child control require the remaining screen-by-screen editor audit.
+
+### Heritage layout and token register — current evidence vs specification
+
+The actual existing copied pilot frames observed in the editor are 390 × 844, vertical prototypes with Clip content enabled. Home is 390 × 1125, so it is taller and scroll-dependent. These are design px in Figma, not verified runtime points. The prototype’s fixed navigation, safe-area inset, scroll container, 44 pt hit areas, narrow-width wrapping, and dynamic type have not been inspected or verified. Existing static concept frames are not proof of reusable Auto Layout.
+
+Use the app-pinned semantic role values below as the styling target; values are source verified in `theme/palette.ts`, but assignment to this Figma pilot is **proposed** except the cream root fills listed above.
+
+| Role | Day | Night | Intended use |
+|---|---|---|---|
+| Canvas | `#FAF7F1` | `#081723` | screen |
+| Surface | `#FFFCF5` | `#142F44` | cards/sheets |
+| Header/action/ink | `#142F44` | `#142F44` | structure/primary action |
+| Body text | `#1C2732` | `#FAF7F1` | primary text |
+| Secondary text | `#586572` | `#C0C7C8` | metadata |
+| Earned ornament | `#D5B06B` | `#EECC70` | confirmed earned state only |
+| Error | `#A6313B` | `#FF9C9C` | error |
+| Success | `#28634C` | `#82C6A2` | confirmed success |
+| Boundary | `#93846C` | `#65717A` | relevant edges |
+| Banner | `#081723` | `#142F44` | hero/banner |
+| Gold line | `#9E6E18` | `#D5B06B` | decorative line |
+| Beer amber | `#F1A104` | `#F1A104` | illustration only |
+
+Typography source says Fraunces for display and platform sans for body, but no bundled Fraunces file was confirmed. Figma text style creation, dark mode, component variants, contrast audit, 44×44 hit-target verification, 320/360-width variants, and large text remain pending Frank’s design review and follow-up edit.
+
+### Asset/spec register with inspected app-side intrinsic data
+
+| ID / asset | Source and repository copy | Intrinsic data inspected | Intended placement / crop / fallback |
+|---|---|---|---|
+| ART-01 Lighthouse Coast Day | [Drive source](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view); `beer-passport/assets/beer-detail/lighthouse-coast-day.png` | 2187 × 528 px, RGB, no alpha, 4.142:1 (read-only `file` inspection of release checkout) | Existing BeerScreen hero uses resizeMode contain; art spans its hero slot, preserve source ratio and right-side lighthouse focal. |
+| ART-02 Standard Pint | [Drive source](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view); `beer-passport/assets/beer-detail/standard-pint.png` | 1920 × 1280 px, RGB, no alpha, 1.5:1. It is an opaque RGB export, not a transparent cutout. | Existing BeerScreen layers pint above banner with contain; source asset includes its own background, so check seam against banner before enlarging. Fallback is app detail unavailable-art treatment/neutral placeholder; exact exported artwork bounds not measured. |
+| ART-03 Lighthouse Coast Night | [Drive source](https://drive.google.com/file/d/1TqQX1Q9WIq5k2cFpDyv4taBWBMdUjj3c/view) | Drive metadata does not expose dimensions; app-side Night copy was not found in `assets/beer-detail` | Later Night hero proposal only; verify exported pixels and rights before implementation. |
+| ART-04 Heritage concept board | [Drive source](https://drive.google.com/file/d/1qjnkMmxPpum8CWexDf-zTSdJK9UWgc6t/view) | Reference only; intrinsic metadata not inspected here | Visual direction only; don't use flattened frame as UI asset. |
+| ART-05 nav icons | [UI icon Drive folder](https://drive.google.com/drive/folders/11LwSYYpxmobZfB9UVU5FDoYhRvJUP4sm) | Individual icon source file dimensions/revisions not inspected | Candidate 24 px art within ≥44 pt hit areas; app uses icon library today. Select an exact source/placement in future editable library. |
+| ART-06 Passport covers/stamps | [Passport art folder](https://drive.google.com/drive/folders/16-H3_E8ut0S2Y1KoMqr0YOsF6m1Vy5gt) | Intrinsic dimensions, alpha, exact revision and rights not yet inspected | Keep as later optional decorative art; use stamps only after server-confirmed Tried/award. |
+
+Drive owner-supplied files were visually opened in Chrome in the prior audit, but Drive access does not establish redistribution rights. The current Figma edits do not place these images; license basis, Drive revision history, rendered bounds and device-crop review remain open.
+
+### Click-through QA and next gate
+
+- **PASS (Present observation):** Original main grayscale Home → Discover → Orchard result → Beer detail → Mark tried → Saving → Saved → Passport was previously walked. All sample beer data/session success are simulation.
+- **PASS (Present observation):** On the repaired copy, See your badges opened Your Badges; Back returned Home.
+- **PASS (editor inspection):** copied root frames report 390 × 844 and `#FAF7F1`; Home remains 390 × 1125.
+- **NOT RUN:** a full Present pass on every repaired-copy edge; success/failure retry routes; Like/Unlike/un-try/Share because those controls are absent from the grayscale detail; source return from Search/Browse/Passport/Collection; tab persistence; narrow viewport and large text; simulator comparison; collection row View and See all.
+- **BLOCKED BY SCOPE/DECISION:** The request requires pilot review by Frank before remaining journeys are styled. Current interactive page only has canvas fills and still starts at sign-in. No approval for product changes, ambiguous save reconciliation, Night token approval, or art licensing is recorded here.
+- **Next review requested:** Please review the repaired-copy routes/labels and the interactive page’s partial cream treatment; decide whether the combined “My collections & badges” entry should remain a single destination; approve/revise the day token treatment and resolve whether the save-timeout/check-Passport path is a design-only simulation or should map to an existing recovery response. After review, finish inner component styles and art placement, then apply approved patterns in roadmap order. No app source was changed and no PR was merged.
