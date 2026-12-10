@@ -391,3 +391,19 @@ Fresh Day Present: Discover `302:1947` → Browse → Collections catalog `302:1
 ### Not verified in this continuation
 
 Like/Unlike, removal from Tried, native Share overlay, beer-read retry, Tried/Liked-read retry, save failure/retry, source-preserving continuation from success, Passport collection catalog/personal view separation, Home hotspots beyond Discover/Your Badges, all four tabs, narrow layout, large type, and collection-detail return remain not verified. No simulator or backend was run. Source code at the pinned SHA verifies implemented contracts only; it does not prove Present or service behavior. The 52-row matrix retains source-backed vs observed vs planned/unverified labels.
+
+
+## Collection return verification update — 2026-12-10
+
+**Editor observation:** On `03 · Heritage interactive pilot`, the `‹ PASSPORT` text control on `16 Collection Detail · In progress` previously had no prototype interaction. A click navigation was added to `04 Passport · Tried`. This is a direct return to the Passport frame and is not source-aware for both catalog and personal collection entry points.
+
+**Fresh Present observation:** Opened the pilot detail in the Home · Main journey Present, tapped `‹ PASSPORT`, and Present reached node `302:2120`, showing Passport / Beers you’ve tried. **PASS for returning to Passport.** This does not verify a separate Passport personal-collection detail route. The target is still the grayscale-style Passport frame (gray background and “Illustrative example · session only”), and the collection detail header still says `GRAYSCALE FLOW`; therefore this return-link repair does not complete the Heritage Day Passport styling or source-aware collection split.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Collection detail `‹ PASSPORT` interaction exists | PASS in editor; click → Navigate to `04 Passport · Tried` | [Editable collection detail](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2356&page-id=302%3A1737) |
+| Detail → Passport return | PASS in saved Present; landed at `302:2120` | [Pilot collection detail Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Day Passport visual treatment | FAIL / outstanding: return target visibly remains grayscale-style; no Night/Day style parity inferred | [Passport editable frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737) |
+| Catalog vs personal collection detail | PARTIAL: both currently converge on shared detail; catalog source-aware return and distinct personal route remain outstanding | [All Collections catalog](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737) |
+
+No simulator or server was used; collection counts, earned awards, completion status, and recoveries remain illustrative in the prototype. Earlier unverified rows remain unverified unless this section names a passing check.
