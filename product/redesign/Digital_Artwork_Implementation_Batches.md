@@ -21,11 +21,11 @@ Coordinate with the design agent through the audit and stable frame links. Do no
 
 ## Batch 1 — Local vault inventory and mapping foundation
 
-**Start now.** Implement a small local-only tool and documented manifest contract in the hub repository. This is a real implementation deliverable that does not depend on a finished Figma design and does not connect to production. Open a focused PR against hub main.
+**Start now.** Implement a small local-only tool and documented manifest contract in **beer-passport-admin** (`scripts/artwork-inventory/`). Placement correction, 2026-12-11: Frank's long-term workflow manages and previews owned artwork through admin, and the manifest is the input contract for the Batch 4 import and Batch 5 preview workflow, so the scanner and schema live beside their consumer. The hub remains the planning and decision record; do not add executable artwork tooling here. This is a real implementation deliverable that does not depend on a finished Figma design and does not connect to production. Open a focused PR against admin master. The scanner is not itself the admin integration.
 
 ### Inputs and scope
 
-- Read the companion plan, hub AGENTS.md, existing scripts and dependencies, and relevant design audit. Use the smallest existing project tooling; avoid a new framework.
+- Read the companion plan, this hub's AGENTS.md, the admin repository's conventions (Python operational scripts under `scripts/` with tests, master integration branch, CI change classification), and the relevant design audit. Use the smallest existing project tooling; avoid a new framework.
 - Inventory begins with a user-provided local directory containing exported/copied artwork. Do not build Drive authentication, download files, or alter the Drive vault in this batch. The production vault remains unchanged.
 - Recursively enumerate supported raster files and include their relative paths, file names, byte size, format, width, height, alpha-channel presence, and SHA-256. Record whether alpha exists, without asserting the image has transparent pixels unless measured. Handle unsupported or corrupt files as reported errors without crashing the entire scan.
 - Create a deterministic, machine-readable manifest schema and example populated entirely with synthetic fixtures. Include candidate role, variant/theme, sheet versus individual/unknown, proposed slot, provenance/source ID or link if supplied, rights/ownership status, status, and notes. Do not automatically infer ownership, approval, or correct object mappings from a filename.
@@ -35,11 +35,11 @@ Coordinate with the design agent through the audit and stable frame links. Do no
 
 ### Acceptance and verification
 
-Run focused tests using small synthetic images and metadata fixtures: nested paths and stable ordering; duplicate bytes; opaque/alpha images; supported formats; corrupt/unsupported files; missing metadata; rename/change behavior; and no files outside the requested root. Verify the tool makes no network calls and writes output only to an explicitly supplied local destination. Run the hub's applicable checks and document results. Include exact commands and prerequisites in the README. No bulk production inventory or upload.
+Run focused tests using small synthetic images and metadata fixtures: nested paths and stable ordering; duplicate bytes; opaque/alpha images; supported formats; corrupt/unsupported files; missing metadata; rename/change behavior; and no files outside the requested root. Verify the tool makes no network calls and writes output only to an explicitly supplied local destination. Run the admin repository's applicable checks and document results. Workflow files cannot be pushed by the agent GitHub App; ship any CI addition as a docs copy under admin `docs/ci-cd/` for Frank or Codex to apply, per that repository's ownership rule. Include exact commands and prerequisites in the README. No bulk production inventory or upload.
 
 ### Deliverable
 
-One hub PR with the tool, manifest schema and examples, tests, and concise run instructions. Include a handoff that names assumptions and proposes the Figma-to-asset slot mapping needed for Batch 2. Do not wait for the entire redesign to finish.
+One admin PR against master with the tool, manifest schema and examples, tests, and concise run instructions. (First delivered as hub PR #40, then moved with review corrections to beer-passport-admin PR #70; hub PR #40 closes unmerged.) Include a handoff that names assumptions and proposes the Figma-to-asset slot mapping needed for Batch 2. Do not wait for the entire redesign to finish.
 
 ## Batch 2 — Mapping contract and component specifications
 
@@ -97,4 +97,4 @@ In a mobile branch from current release/2.0, implement the pilot beer detail/car
 
 ## First agent handoff
 
-Implement **Batch 1 only**. Read this document and the companion plan in beer-passport-project, then inspect the current hub instructions and tooling. Start a fresh feature branch from current hub main and open a PR to main. Deliver the local-only inventory scanner, manifest contract and synthetic tests described above. Work around missing metadata by recording unknowns; do not contact production, download the vault, import assets, edit Figma, make unrelated changes, or require final artwork decisions. Document test results, limitations, and the proposed next step. Frank reviews and merges.
+Implement **Batch 1 only**. Read this document and the companion plan in beer-passport-project, then inspect the admin repository's conventions and tooling. Start a fresh feature branch from current admin master and open a PR to master. The tool lives at `scripts/artwork-inventory/` in beer-passport-admin; do not place it in the hub. Deliver the local-only inventory scanner, manifest contract and synthetic tests described above. Work around missing metadata by recording unknowns; do not contact production, download the vault, import assets, edit Figma, make unrelated changes, or require final artwork decisions. Document test results, limitations, and the proposed next step. Frank reviews and merges.
