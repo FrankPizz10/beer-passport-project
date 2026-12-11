@@ -99,9 +99,11 @@ placement metadata (section 3), and the **source** of the decision
 without re-deriving it.
 
 Collection scene and stamp do not use this chain. A collection's scene
-is its designated assignment or the global scene default; its stamp is
-its designated unique stamp or no stamp (section 2.4). Collections never
-inherit art from member beers.
+is its designated assignment or the global scene default. Its stamp
+follows the single missing-stamp rule in 2.4: the designated unique
+stamp when one is published, otherwise the generic fallback stamp,
+always labeled as generic and never presented as the collection's own.
+Collections never inherit art from member beers.
 
 ### 1.4 Brewery precedence: unresolved decision, with recommendation
 
@@ -136,10 +138,13 @@ Resolution is theme-aware and deliberate:
 - If the Night variant is missing, resolution does **not** silently fall
   through to a lower-precedence assignment that happens to have Night
   art. The assignment decision stands; the Day variant is served with
-  `variant_fallback: "day_for_night"` in the response, and the client
-  presents it on a Day-toned matte card (the cream-card treatment) so
-  navy line art never sits directly on the Night canvas. The reverse
-  (Night art in Day theme) uses the same rule mirrored.
+  `variant_fallback: "day_for_night"` in the response. **Visual proposal,
+  pending Frank and design review:** the client presents it on a
+  Day-toned matte card (the cream-card treatment) so navy line art never
+  sits directly on the Night canvas. The reverse (Night art in Day
+  theme) mirrors the same proposal. Until the treatment is approved,
+  the contract guarantees only the data behavior (same assignment,
+  sibling variant, labeled fallback); the presentation is not settled.
 - A `transparent` glassware variant is theme-neutral and satisfies both
   themes without fallback marking.
 - Admin surfaces missing variants as a coverage warning on the
@@ -147,8 +152,8 @@ Resolution is theme-aware and deliberate:
 
 Rationale: falling through would make a beer's artwork change identity
 between themes, which breaks recognition and makes admin preview lie
-about what ships. Serving the sibling variant on a matte keeps identity
-stable and the gap visible.
+about what ships. The proposed matte presentation would keep identity
+stable and the gap visible, pending the visual review above.
 
 ### 1.6 Bundled fallback
 
@@ -214,20 +219,46 @@ the collection's current published stamp assignment.
 Typed foreign keys are deliberate. Polymorphic target references without
 enforceable ownership are rejected, per the batch guardrails.
 
-### 2.3 Published-assignment constraints
+### 2.3 Ownership, role compatibility, and publication concurrency
 
-- At most one **published** assignment per (target, role). Enforced with
-  partial unique indexes per target type, e.g.
-  `UNIQUE (beer_id, role) WHERE status = 'published' AND beer_id IS NOT NULL`.
-  Drafts are unconstrained so reviewers can stage alternatives.
-- Publishing is a transaction: retire the currently published assignment
-  for that (target, role), publish the draft, write both events. A
-  concurrent publish matches zero rows on the status predicate and
-  aborts with a conflict, matching the existing admin decision pattern.
-- An assignment may only publish if its version is `approved` and the
-  asset role matches the assignment role and target validity (1.2).
-- Role-target validity is enforced by check constraints plus service
-  validation, so an invalid combination cannot be inserted by any path.
+These are database-enforced, not service conventions:
+
+- **Version ownership:** `artwork_versions` carries a unique key
+  `(id, asset_id)`. `artwork_assignments` references it with a composite
+  foreign key `(version_id, asset_id)`, so an assignment can never point
+  at a version belonging to a different asset. Variants and derivatives
+  chain the same way (`(id, version_id)` unique keys), so a derivative
+  cannot be attached to the wrong variant or version.
+- **Role compatibility:** `artwork_assets` carries a unique key
+  `(id, role)`. Assignments reference it with a composite foreign key
+  `(asset_id, role)`, so an assignment's role always equals its asset's
+  role. Target-role validity from 1.2 is a check constraint enumerating
+  the allowed (target column, role) combinations, with exactly one
+  target column non-null. An invalid combination cannot be inserted by
+  any path, including manual SQL by a privileged role.
+- **One published assignment per (target, role):** partial unique
+  indexes per target type, e.g.
+  `UNIQUE (beer_id, role) WHERE status = 'published' AND beer_id IS NOT NULL`,
+  and the stamp index in 2.4. Drafts are unconstrained.
+- **Publication transaction:** lock the assignment row, verify asset and
+  version are assignable (2.5), retire the currently published
+  assignment for that (target, role), publish the draft, increment the
+  artwork revision (5.3), and write all audit events, in one
+  transaction. State change and audit rows commit or abort together;
+  there is no partial audit.
+- **Two simultaneous first publications** (no currently published
+  assignment to retire): both transactions proceed until the partial
+  unique index arbitrates. Exactly one commits; the other's insert or
+  update violates the index, its transaction aborts in full (no state
+  change, no audit rows, no revision increment), and the reviewer gets
+  a conflict response naming the assignment that won. The same
+  arbitration covers simultaneous stamp publications for two
+  collections and publish-versus-retire races. Application code must
+  translate the unique violation into that conflict response, never
+  retry silently into a second publication.
+- **Concurrency guard:** status-predicate updates, matching the existing
+  admin decision pattern; a concurrent transition matches zero rows and
+  aborts with a conflict.
 
 ### 2.4 Collection stamp uniqueness
 
@@ -245,12 +276,23 @@ uniqueness is on the asset, not the version.
 
 Exceptions and legacy handling:
 
-- A collection with no published stamp assignment renders the bundled
-  hop stamp with `stamp_source: "bundled_fallback"`. It is publishable
-  as a collection only under the gate Frank approves (section 6.3);
-  the recommended gate requires a designated scene and an exclusive
-  stamp, or an explicitly recorded exception with actor and reason in
-  the assignment event history.
+- **Missing-stamp rule (the only one):** when a collection has no
+  published designated stamp assignment, resolution returns the global
+  generic stamp (bundled hop until a global stamp default is published)
+  with `stamp_source: "generic_fallback"` and `is_designated: false`.
+  The generic stamp is shared by every such collection; it is not
+  unique, not the collection's stamp, and must never be presented as
+  one. Presentation: always the neutral treatment from 3.6 with a label
+  that distinguishes it (for example "Stamp coming soon"), even for
+  users who have earned the badge; earned status is conveyed by text
+  and progress, never by giving the generic stamp the earned treatment.
+  When a designated stamp is later published, read-time resolution
+  shows it immediately, in earned treatment for users who already
+  earned the badge. A collection without a designated stamp is
+  publishable only under the gate Frank approves (section 6.3); the
+  recommended gate requires a designated scene and an exclusive stamp,
+  or an explicitly recorded exception with actor and reason in the
+  assignment event history.
 - Existing collections predate artwork. They start with no assignments,
   resolve scene to global default and stamp to bundled fallback, and are
   curated in Batch 8. No backfill invents mappings.
@@ -259,7 +301,38 @@ Exceptions and legacy handling:
   retired in the same operation, freeing the stamp identity for reuse
   only after that retirement is recorded.
 
-### 2.5 Retirement and rollback
+### 2.5 Asset, version, and assignment lifecycles
+
+- **Asset:** `draft` (created, under review), `approved` (assignable),
+  `retired` (no new assignments or publications). Asset approval is
+  about the artwork identity and rights basis.
+- **Version:** `draft`, `approved`, `superseded` (a newer version of
+  the same asset is approved; informational, set when the newer version
+  is approved), `retired`. There is no version-level "published" state;
+  publication is an assignment property, which removes the ambiguity
+  between publishing a version and publishing an assignment.
+- **Assignment:** `draft`, `published`, `retired`.
+- **What can be assigned:** a draft assignment may reference a draft or
+  approved version of a draft or approved asset, so reviewers can
+  preview unapproved art in context. Publication requires asset
+  `approved` and version `approved` (or `superseded`, which was approved
+  and remains valid for existing pins; new publications should use the
+  newest approved version and admin warns otherwise). Retired assets
+  and versions can never be newly assigned or published.
+- **Publishing a new version** changes nothing for existing assignments:
+  they pin their version and keep resolving it. Upgrading an assignment
+  is an explicit publish action per assignment, with before/after
+  preview and an impact list of assignments still pinning older
+  versions.
+- **Retiring a version used by multiple assignments:** existing
+  published assignments keep resolving that version, so no live surface
+  blanks; new assignments and publications referencing it are refused.
+  Admin shows every affected assignment before confirming retirement,
+  and replacement is a deliberate per-assignment publish, never a
+  silent cascade. Retiring an asset behaves the same way across all its
+  versions.
+
+### 2.6 Retirement and rollback
 
 - **Retire an assignment:** status to `retired`, event written,
   resolution falls through to the next precedence step immediately.
@@ -278,7 +351,7 @@ Exceptions and legacy handling:
   assignment to a newer version is an explicit publish action with
   before/after preview (section 4).
 
-### 2.6 Existing photo records
+### 2.7 Existing photo records
 
 `beverage_images` rows and `image_review_events` are preserved as
 historical records with their provenance and decisions intact. They are
@@ -420,12 +493,16 @@ gold hop, radiating lines); grayscale `15 Your Badges`,
 - The treatment is a client rendering of server state over shared
   artwork. Earned state is never baked into the asset, and sample
   progress in admin preview grants nothing.
+- Generic fallback stamps (`is_designated: false`, section 2.4) always
+  render in the neutral treatment with a distinguishing label, including
+  for earned users. Only a collection's designated stamp may render in
+  earned treatment.
 - Adjacent-stamp legibility: grid previews must show stamps side by
   side at slot size; motifs that read identically at 72 pt fail review
   even if distinct at full size.
-- Variants: Day and Night stamp art; missing Night follows 1.5 (Day art
-  on Day matte card), which for stamps is visually safe because the
-  perforated frame defines its own field.
+- Variants: Day and Night stamp art; missing Night follows 1.5; the matte-card presentation there is a
+  visual proposal pending review, and stamps are its safest case
+  because the perforated frame defines its own field.
 
 ### 3.7 Global slots
 
@@ -513,8 +590,10 @@ existing:
 }
 ```
 
-Collections gain `artwork.scene` and `artwork.stamp` (with
-`stamp_source`: `designated` or `bundled_fallback`). URLs are opaque to
+Collections gain `artwork.scene` and `artwork.stamp`. The stamp object
+is always present and always carries `stamp_source` (`designated` or
+`generic_fallback`) and `is_designated`, per the missing-stamp rule in
+2.4; there is no null-stamp response and no third state. URLs are opaque to
 clients; whether they are signed or CDN URLs is a Batch 4 delivery
 decision, not a contract change.
 
@@ -536,7 +615,7 @@ to legacy image fields rather than failing the catalog response.
 **Authorization:** read resolution is public catalog data; all writes
 (assignments, publication, rollback) require admin roles through the
 existing admin auth, with narrowly privileged database writers per the
-batch guardrails. **Rollback:** section 2.5; API-visible effect is the
+batch guardrails. **Rollback:** section 2.6; API-visible effect is the
 previous version reference returning, with no client change.
 
 ### 5.2 Worked examples
@@ -575,11 +654,47 @@ global glassware default = `glassware:standard-pint` v2.
    category, then global, then bundled, each step labeled by source.
    A derivative URL that 404s client-side renders bundled fallback for
    that role only.
-7. **Missing Night variant.** `scene:daytona` v1 has Day only. A Night
-   request resolves the same assignment, serves the Day variant with
-   `variant_fallback: "day_for_night"`, and the client presents it on a
-   Day matte card. It does not substitute the category coast Night art.
+7. **Missing stamp.** Collection `New Trail` has a designated scene but
+   no stamp assignment. Its stamp resolves to the generic fallback with
+   `stamp_source: "generic_fallback"`, `is_designated: false`, neutral
+   treatment and a distinguishing label for every user, including one
+   who earned the badge; earned status shows as text. When a designated
+   stamp is published later, that user immediately sees it in earned
+   treatment.
+8. **Missing Night variant.** `scene:daytona` v1 has Day only. A Night
+   request resolves the same assignment and serves the Day variant with
+   `variant_fallback: "day_for_night"`; presentation on a Day matte card
+   is the pending visual proposal from 1.5. It does not substitute the
+   category coast Night art.
    Admin lists the assignment in the missing-variant coverage queue.
+
+### 5.3 Assignment-revision caching and fallback matrix
+
+A single monotonic **artwork revision** counter increments inside every
+publish, retire, and rollback transaction (2.3). Every artwork-bearing
+response carries `artwork_revision`. Cache keys for resolved artwork
+include the revision, so any publication invalidates resolved-artwork
+caches deterministically without enumerating affected beers; derivative
+bytes stay immutable and cacheable by hash regardless of revision.
+Clients may cache resolved artwork per revision and must revalidate
+when a response shows a newer revision. Admin preview always resolves
+at the current revision plus the draft under review, labeled as such.
+
+Fallback behavior is one matrix for every surface; no surface invents
+its own:
+
+| Condition | Scene / foreground | Collection stamp |
+|---|---|---|
+| No assignment at any precedence step | Bundled fallback, source labeled | Generic fallback stamp, `is_designated: false` |
+| Assignment retired | Next precedence step, then bundled | Generic fallback stamp |
+| Asset or version retired, assignment still published | Keeps resolving pinned version (2.5) | Keeps resolving designated stamp |
+| Derivative missing or load failure client-side | Bundled fallback for that role only; other role unaffected | Generic fallback stamp presentation; earned text state unchanged |
+| Resolver error | Legacy `image_*` fields, then bundled; catalog response still succeeds | Generic fallback stamp; collection data still succeeds |
+| Night variant missing | Sibling variant, labeled fallback (1.5) | Same, per 1.5 and 3.6 |
+
+In every row the response labels what happened (`source`,
+`variant_fallback`, `stamp_source`), surfaces never render blank, and
+fallback art is never presented as designated or unique.
 
 ## 6. Admin review workflows
 
@@ -641,7 +756,43 @@ role, dimensions, alpha, provenance, and derivatives, contextual preview
 on every slot the role serves, approve version, publish assignment with
 audit. A new version requires review and shows impact (assignments
 pinning older versions) before anyone upgrades them. No unapproved
-master becomes published; rollback is section 2.5.
+master becomes published; rollback is section 2.6.
+
+### 6.5 Candidate-stage preview and overrides (no canonical beer ID yet)
+
+Discovery candidates have no beer row until import, so beer assignments
+cannot reference them. The contract handles the candidate stage
+explicitly:
+
+- **Preview:** resolution runs against the candidate's proposed style
+  and category (matched catalog rows when matching has resolved them,
+  proposed values otherwise), labeled provisional in the UI. Inherited
+  art shown is exactly what the imported beer would inherit if style
+  and category import as proposed; if matching later changes either,
+  preview re-resolves and the change is visible before approval.
+- **Override intent:** choosing an override at candidate stage records
+  a review intent keyed by candidate ID, role, asset, and version,
+  using the existing review-intent mechanism, with actor and timestamp.
+  No assignment row exists yet and nothing is published.
+- **Import:** the import transaction that creates the beer converts
+  each intent into a published beer assignment for the new beer ID, in
+  the same transaction, with audit events linking candidate, intent,
+  beer, and assignment. Conversion is idempotent by intent ID: a
+  retried import cannot create a second assignment.
+- **Duplicate resolution:** if the candidate is superseded or merged
+  into an existing beer, intents do not transfer automatically. The
+  reviewer is shown the intent against the surviving beer and must
+  explicitly confirm applying it as an override on that beer, or
+  discard it; either choice is audited. Silence never moves art onto a
+  different beer.
+- **Failed import:** no beer, no assignment, intent retained on the
+  candidate in its pre-import state. Retrying import reuses the intent.
+  Rejecting or holding the candidate leaves intents recorded but inert;
+  they convert only on a successful import.
+- **Audit:** intent creation, change, discard, and conversion are
+  append-only events in the same pattern as discovery decisions, so the
+  full path from candidate preview to published assignment is
+  reconstructable.
 
 ## 7. TD-7 reconciliation and decisions for Frank
 
@@ -657,7 +808,7 @@ this contract (beer override, style, category, global, bundled) is the
 primary imagery for beers, collections, and Passport. Third-party
 product photography leaves the normal approval path; existing
 `beverage_images` records and decisions are preserved as history
-(2.6), and the legacy `image_*` fields keep serving old clients until
+(2.7), and the legacy `image_*` fields keep serving old clients until
 deprecation is approved with client-version evidence. The
 permission-basis rule in TD-7 carries over unchanged: nothing publishes
 without a known, acceptable rights basis, which for owned art means the
@@ -682,8 +833,8 @@ live behavior.
    after contextual preview (3.2). Same question for other opaque
    glassware.
 5. Day visual treatment approval for the pilot slots; Night direction
-   approval later, with the missing-variant matte rule (1.5) in the
-   meantime.
+   approval later, including the missing-variant matte presentation
+   proposed in 1.5, which is not settled until that review.
 6. Delivery and cost (Batch 4): signed private delivery versus CDN,
    after actual AWS configuration and cost are verified. Not verified
    by this batch.
@@ -692,7 +843,7 @@ live behavior.
 
 This batch is accepted when Frank has reviewed: role/target validity
 (1.2), per-role precedence and variant fallback (1.3, 1.5), the brewery
-recommendation (1.4), the data model and constraints (2.2-2.5), slot
+recommendation (1.4), the data model, constraints, and lifecycles (2.2-2.7), slot
 specifications with provisional values traced to frames (3), preview
 requirements (4), worked examples and API shape (5), review workflows
 (6), and the TD-7 proposal with its decision list (7).
@@ -701,7 +852,15 @@ Batch 3 (canonical server data foundation) depends on: Frank's
 decisions 1-3 above; confirmation of server and admin branch heads and
 deployed schema at implementation time; the admin mirror and
 narrowly-privileged writer design; and synthetic fixtures derived from
-section 5.2. Batch 3 does not depend on final Figma dimensions, delivery
+section 5.2. Batch 3 acceptance must additionally demonstrate, on a
+disposable database: composite-key ownership and role-compatibility
+rejection; two simultaneous first publications producing exactly one
+winner, one conflict response, and no partial audit; stamp-uniqueness
+arbitration across two collections; lifecycle gates (draft assignment
+previewing draft art, publication refusing unapproved asset or version,
+retired version still resolving for existing pins); candidate intent
+conversion, duplicate non-transfer, and failed-import retention; and
+artwork-revision increment exactly once per committed publication. Batch 3 does not depend on final Figma dimensions, delivery
 choice, or vault import. Provisional Figma values (slot aspects, hero
 heights, stamp sizes, gutters) are rechecked against the colored pilot
 frames before Batch 7 mobile integration, and any change updates
