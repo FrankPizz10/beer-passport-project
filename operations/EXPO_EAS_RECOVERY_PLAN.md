@@ -110,11 +110,11 @@ names, statuses and artifact IDs only; never export secret values into the hub.
 | Configuration | Destination and handling | Readiness requirement |
 |---|---|---|
 | `EXPO_PUBLIC_APP_ENV` | Explicit matching EAS environment and local development config | Resolved config agrees with profile; crash test disabled outside development |
-| `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_PRODUCTION_API_URL` | Environment-scoped public values | Development/preview API isolated from production; production-origin guard configured and tested |
+| `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_PRODUCTION_API_URL` | API URL is the request target; production API URL is guard-only and must be present in development and preview | Development/preview API isolated from production; current parser accepts the guard as optional and only rejects a matching production origin when supplied; test both app environments. Making it code-required is a separate proposal that must also configure local `.env` development |
 | Firebase public config (`API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `STORAGE_BUCKET`, `MESSAGE_SENDER_ID`, `APP_ID`, optional `MEASUREMENT_ID`, each prefixed `EXPO_PUBLIC_`) | Exact names from current env schema/template | Existing Firebase identity retained; intentional environment mapping documented |
 | `EXPO_PUBLIC_FIREBASE_EMULATOR` | Local development only | Emulator accounts cannot reach real backend; never set in preview/production |
 | `EXPO_PUBLIC_EXPO_PROJECT_ID` | Public identifier, pending correction/verification | `HomeScreen.tsx` passes `config.expoProjectId` to push registration; correct the template/schema to use the EAS UUID, not a slug/path segment |
-| `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST` | EAS secret file variables; GitHub secrets only if native jobs there actually need them | App config consumes provided paths or a private build step materializes current expected files; validate both platforms |
+| `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICES_FILE` | EAS File variables; GitHub secrets only if native jobs there actually need them | App config consumes provided worker paths; iOS uses ignored local `./GoogleService-Info.plist` as fallback; validate queue-machine resolution and environment-specific worker/native config without logging file contents |
 | `EXPO_PUBLIC_SENTRY_DSN` | Optional public DSN per environment | Approved project, non-production controlled event delivered and scrubbed |
 | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Non-public build config/token; token secret with minimum required upload access | Symbol/source-map upload works; token absent from runtime bundle and logs |
 | Expo automation token | Only trusted build/release automation if needed | Minimum practical access, protected secret, rotation/owner recorded; unavailable to untrusted PRs |
@@ -363,3 +363,8 @@ runbooks with actual commit/run evidence. Record approved durable choices in
 `decisions/` and `TECHNICAL_DECISIONS.md`; proposals here are not silently accepted.
 **Next action:** Frank's backup/OS–Xcode compatibility check in parallel with a
 read-only Expo/store account inventory. Then prepare the R2 configuration PR.
+
+
+## Release-readiness reconciliation — 2026-12-10
+
+The current release decision and operator steps are in [IOS_APP_STORE_RELEASE_RUNBOOK.md](IOS_APP_STORE_RELEASE_RUNBOOK.md). That dated runbook supersedes earlier source snapshots in this plan and records current remote SHAs, the EAS failure’s first actionable error, environment leakage, Firebase receipts, Apple account access limits, and separate release approvals. Keep the mobile project on Node 24.22.1/npm 10.9.4; propose an explicit EAS `node` profile pin rather than changing the project toolchain. Apple’s current upload floor requires Xcode 26+/iOS 26 SDK. No build, upload, deployment, production settings change, or OTA was performed. The current calls are no-go for signed build, TestFlight upload, and public release until the runbook gates have evidence.
