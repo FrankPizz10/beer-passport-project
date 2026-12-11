@@ -564,3 +564,33 @@ A final structural read found stale inherited label reactions on each cloned sav
 Present starts: [Browse save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-493&page-id=302%3A1737&starting-point-node-id=417%3A493&show-proto-sidebar=1) · [Passport save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-683&page-id=302%3A1737&starting-point-node-id=417%3A683&show-proto-sidebar=1) · [Personal-collection save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-868&page-id=302%3A1737&starting-point-node-id=417%3A868&show-proto-sidebar=1) · [Catalog save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-1035&page-id=302%3A1737&starting-point-node-id=417%3A1035&show-proto-sidebar=1).
 
 No backend/simulator call occurred; failures and returns remain illustrative Figma behavior.
+
+
+## Follow-up: fresh Like hit-area and save-failure return verification (2026-12-11)
+
+This follow-up supersedes the earlier unverified Like hit-area and the three source-specific save-failure Back-to-beer rows in the prior Present-results section. It records clicks in a fresh Chrome Present tab after removing stale inherited reactions from the nested Like label. The Figma state remains an illustrative prototype: Present does not create or inspect a real user-beer row, and no simulator/backend was run.
+
+### Fresh Present route and Like checks
+
+| Check | Result and evidence |
+|---|---|
+| Fresh Day Home → Discover → main Orchard Amber detail | **PASS, Present clicked.** Started at Day Home [302:1818](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1), clicked “Discover a beer” to Day Discover [302:1947](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1947&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1), then “View beer” to Orchard Amber Day detail [302:2003](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2003&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1). |
+| Like button body | **PASS, Present clicked.** Body hit area on 302:2003 navigated to Day Liked [411:420](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=411-420&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1); the frame visibly shows the illustrative liked state and Unlike control. |
+| Like label | **PASS, Present clicked after repair.** The Like label on 302:2003 now reaches the same 411:420 state. Previously the nested label reaction intercepted the parent action and routed to grayscale 302:2282. In the editor, the Like control instance was detached and the stale child-label reaction removed while retaining the parent reaction; the repaired label was then clicked in Present. [Editable source control](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=346-338&page-id=302%3A1737) |
+| Unlike | **PASS, Present clicked.** From the Day Liked state, clicking Unlike returns to main Day detail 302:2003. The visible control/state matches the pinned source contract’s “clear liked flag” outcome. |
+
+### Pinned app-source contract versus prototype observation
+
+The app behavior recorded from the pinned `release/2.0` source SHA `349950abbbe7ccb77fd79a4f4f5212cdbd83717f` is: Like may create a user-beer record with the liked flag set; Unlike clears only that liked flag (so a pre-existing Tried value is retained); removing Tried deletes the user-beer record. This source contract is distinct from Present evidence. In this prototype, Like reaches the “Liked” illustration and Unlike returns to detail; it does **not** prove record creation, the stored Tried/Liked fields, or persistence. No simulator/backend check was run.
+
+### Source-specific save-failure Back-to-beer checks
+
+Each check began in a fresh in-prototype failure frame and clicked its visible “Back to beer” control in the same fresh Present session. All three are **PASS, Present clicked**:
+
+| Save-failure origin | Clicked return destination | Result |
+|---|---|---|
+| Passport failure [417:683](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-683&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | Passport-origin detail [417:550](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-550&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | **PASS.** Returned to detail with “Back to Passport” source control. |
+| Personal collection failure [417:868](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-868&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | Personal-collection-origin detail [417:735](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-735&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | **PASS.** Returned to detail with “Back to collection” source control. |
+| Discover catalog failure [417:1035](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-1035&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | Catalog-origin detail [417:902](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-902&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) | **PASS.** Returned to detail with “Back to catalog detail” source control. |
+
+The preceding row for these three failure returns is now Present-verified and supersedes the earlier editor-wired-only statement. These are prototype navigation results; save remains explicitly simulated and the release save error has no dedicated retry action. No mobile source was modified and no PR was merged.
