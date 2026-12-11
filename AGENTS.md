@@ -36,3 +36,7 @@ Instructions for any AI coding agent working on BeerPassport. These apply whethe
 ## Handoff
 
 When your session ends, leave a handoff using `templates/session-handoff-template.md`: what you actually changed, the repositories/branches/commits involved, test results, decisions made, outstanding issues, and the next recommended action.
+
+## Frontend workflow (approved 2026-12-11)
+
+Follow [the frontend transition audit and plan](product/redesign/FRONTEND_WORKFLOW_TRANSITION.md). Reuse approved references, semantic tokens and components; preserve authentication, APIs, navigation and accessibility. Implement in React Native, keep deterministic previews isolated from production, and run inexpensive checks before bounded native visual review. Use Figma selectively and Chrome for web or specific needs. Preserve existing design artifacts and document evidence and unresolved decisions. The CTO approves the reference implementation before broad migration and remains the sole merge decision maker.
