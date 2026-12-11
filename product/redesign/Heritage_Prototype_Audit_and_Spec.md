@@ -829,3 +829,52 @@ Verification classification: Present-clicked routes are listed above; editor wir
 #### Continuation tool log
 
 This resumed update used 7 GitHub MCP calls (four reads/status checks and audit/PR update calls as a pair, plus one additional reread), one running-summary update, and no new Figma MCP calls in this final reconciliation segment. Total across the full continuation remains approximately 41 MCP calls; no quota/rate-limit blocker occurred. Chrome Present corrections included one initial click on the badge-loading row before the intended badge-error row; the correct error route and retry were then clicked successfully. PR #38 remains open and unmerged.
+
+### Present follow-up — Passport and collection query routes (2026-12-11)
+
+This addendum supersedes the editor-wired-only status for the listed frames. Existing rows P-03 and C-03 in the 52-row matrix now have Present evidence below. Favorites query frames added here are prototype examples for the release's separate Favorites query; they do not assert that app loading/error timing or server data was simulated.
+
+**Current source:** release/2.0 SHA [05ba9fa1d9fe24dc9775668eeff60606755ee482](https://github.com/FrankPizz10/beer-passport/commit/05ba9fa1d9fe24dc9775668eeff60606755ee482). Compared with 639d747649de342a7eef15b4f37734a30ddf4f5f, the branch contains PR #76 and #77; the relevant diff is iOS simulator Swift Package resolution/preflight and artifact-cache recovery in scripts/ios-simulator.sh. No beer, Passport, collection, Like, Unlike, or Tried-removal behavior changed. Current behavior remains: Like may create a user-beer record; Unlike clears liked while retaining the row and Tried value; removing Tried deletes the whole user-beer record. No mobile code was changed here.
+
+#### Clicked routes in Chrome Present
+
+| Natural source | Clicked control | Destination | Result |
+|---|---|---|---|
+| Passport Tried 302:2120 | Reviewer Passport loading control, body | 581:1090 | PASS; no result is shown until read completes; Tried selected. |
+| 581:1090 | Reviewer Return, body | 302:2120 | PASS. |
+| Passport Tried 302:2120 | Reviewer error preview, label | 581:1131 | PASS; unavailable does not imply empty/not-started. Tried selected. |
+| 581:1131 | Reviewer Retry, body | 302:2120 | PASS; Tried selected on return. |
+| Home 302:1818 → Discover → Passport → Favorites 557:996 | Favorites loading preview, body and label (separate clicks) | 625:1234 | PASS both; Favorites visibly selected. |
+| 625:1234 | Return to loaded Favorites, body | 557:996 | PASS. Label click was attempted but did not yield a confirmed destination; keep label-only return check open. |
+| Favorites 557:996 | Favorites error preview, body and label (separate clicks) | 625:1265 | PASS both; Favorites remains selected; error is not empty. |
+| 625:1265 | Retry loaded Favorites, body and label (separate clicks) | 557:996 | PASS; returns to Favorites origin. |
+| Passport → My Passport 302:2316 → personal detail 302:2350 | Progress-loading preview, body; Return CTA, body and label | 581:1472 → 302:2350 | PASS; completion unknown until server read. |
+| 302:2316 | Progress-error preview, body; Retry CTA, body | 581:1525 → 302:2350 | PASS; no “not started” implication. CTA label not separately confirmed. |
+| 302:2316 | Personal beer-list successful-empty preview, body; Return CTA, body | 581:1578 → 302:2350 | PASS; query succeeded and returned empty. |
+| 302:2316 | Personal beer-list error preview, body; Retry CTA, label | 581:1631 → 302:2350 | PASS; summary and beer-list reads are distinct. |
+| Home → Discover → Browse → All Collections 302:1924 | Catalog detail loading preview, label | 584:1198 | PASS. |
+| 584:1198 | Return to catalog collection, label | 339:328 | PASS. |
+| 302:1924 | Catalog progress-error preview, body; Retry CTA, body | 584:1251 → 339:328 | PASS; unavailable progress does not mean not started. |
+| 302:1924 | Catalog beer-list successful-empty preview, body; Return CTA, label | 584:1304 → 339:328 | PASS; empty is distinct from error. |
+| 302:1924 | Catalog beer-list error preview, body; Retry CTA, body | 584:1357 → 339:328 | PASS; progress summary is a separate read. |
+
+Personal and Catalog query examples preserve different destinations: personal CTAs return to 302:2350; catalog CTAs return to 339:328. Failed reads are not represented as zero progress, “not started,” a successful empty list, or no earned badge.
+
+#### Frame updates and wiring evidence
+
+Favorites loading/error examples were added as 625:1234 and 625:1265, with preview controls 625:1296 and 625:1298. The selector shows Favorites selected; the retry/return parent action targets populated Favorites 557:996, while Tried targets 302:2120. The outer button owns the click reaction and its label has no reaction. Existing Personal and Catalog state CTAs retain the parent-only pattern. These are editor-structure observations; the destinations in the table are separate Present clicks.
+
+Chrome Present exposed that the reviewer-only query explanation overlapped the state title in four Personal query frames and four Catalog query frames. Those eight duplicate notes were removed; reviewer labels remain on Return/Retry buttons. This structural edit is saved. A post-edit Present visual recapture of these eight frames remains open, so the visual repair is not claimed verified yet.
+
+#### Evidence limits and open defects
+
+- **Open check:** Favorites loading Return button label-only result is not confirmed. Its body route passes. Favorites error preview body/label and Retry body/label pass.
+- **Open visual check:** Re-open the eight Personal/Catalog query frames in Present after removing the duplicate note and confirm titles are unobstructed; captures before the edit showed overlap.
+- **Present-clicked:** only rows and exact controls named in the table. The remaining Passport list/detail query route bodies, Retry body/label, and catalog return targets are distinct evidence.
+- **Editor wiring:** frame IDs, selected-state fills, parent-only interaction ownership, and the eight removed text nodes were inspected/edited via Figma MCP. Editor wiring alone is not counted as a Present click.
+- Prototype read/loading/empty/error states are reviewer examples. No backend state or persistence was exercised. No live awards, native share sheet, OS/device text scaling, grayscale parity, or accessibility behavior is claimed.
+- Night tokens, save-timeout recovery, and pint backing remain separate proposals.
+
+#### Tool log for this continuation
+
+11 Figma MCP calls were used for bounded inspection/edit/readback, and 1 running-summary update. The first structure read did not emit its value because the script omitted the required return; the corrected call returned it. A clone-placement read found the two new preview controls on the page canvas rather than inside Passport content; both were reparented into the Favorites screen body and then visibly checked in Present. No quota/rate-limit error occurred. Chrome Present used fresh sessions. GitHub MCP reads/writes update this matrix and PR description; no merge was performed.
