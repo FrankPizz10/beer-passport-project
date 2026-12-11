@@ -1,0 +1,487 @@
+# Heritage Prototype Audit and Pilot Specification
+
+**Audit date:** 2026-12-10  
+**App redesign baseline:** `FrankPizz10/beer-passport` branch `release/2.0`, commit [`349950abbbe7ccb77fd79a4f4f5212cdbd83717f`](https://github.com/FrankPizz10/beer-passport/commit/349950abbbe7ccb77fd79a4f4f5212cdbd83717f)  
+**Hub source:** `FrankPizz10/beer-passport-project`, handoff branch `docs/heritage-prototype-agent-handoff`, handoff commit `e33d5bcf66339f6ec9ef68b52d5b1208dac86d97`  
+**Figma file:** [BeerPassport — Heritage Prototype](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=94-415)  
+**Prototype:** [01 · Grayscale clickable flow](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=2-2&starting-point-node-id=2%3A2&show-proto-sidebar=1)  
+**Concept:** [Copy of Target - Heritage Primary Flow Concept.png](https://drive.google.com/file/d/1qjnkMmxPpum8CWexDf-zTSdJK9UWgc6t/view)
+
+## Outcome and evidence boundary
+
+The current Figma file could be inspected in Chrome, including both prototype flow starts and the editor’s Prototype panel. Figma MCP file operations (metadata, interaction context, library listing, and read access) returned `INVALID_ARGUMENT`; the editor also displayed the Starter plan tool-call limit. No Figma node was changed. This report is therefore a frame-level repair and build specification, not a claim that the prototype has been repaired or that a color pilot has been committed.
+
+Evidence was recorded from the live Figma Present view and the app source at the pinned release SHA. Prototype Orchard Amber values are placeholders. They do not prove catalog availability, counts, awards, or network behavior. Product truth/handoff statements are kept separate from app-source contract evidence below.
+
+## Existing file map
+
+Figma pages:
+
+1. `01 · Grayscale clickable flow`
+2. `02 · Heritage Day + Night proposals`
+3. `03 · Editable components`
+
+The existing grayscale file has a main app flow and a separately presented `Collections + badges · grayscale` flow. Main frame names include `00 Login`, `00 Create New Account`, `00 Complete Profile`, `01 Home`, `02 Discover`, `03 Beer Detail · Not tried`, `03 Beer Detail · Tried`, `03 Beer Detail · Load error`, `06 Tried · Saving`, `07 Tried · Saved`, `04 Passport · Tried`, `04 Passport · Tried empty`, `05 Updates · Empty`, `18 All Collections`, `19 Category`, `20 Brewery`, `21 Friends`, `22 Search Users`, `23 Friend Profile`, `24 Profile`, `25 Account`, plus tried-saved recovery variants for Home, Browse, Search, Updates, and Load error. The collection flow contains `15 Your Badges`, `16 Collection Detail · In progress`, and `17 Collection · complete + badge earned`.
+
+The proposal page includes Day/Night Home and Passport art and a collections/badges group. It is not a complete interactive app and its Day Home frame (node `2:484`) is 390 × 844 with fill `#F7F1E5`, which does not match the current app theme contract’s Day canvas `#FAF7F1`. The concept is a visual direction, not evidence of implementation or approval of every screen detail.
+
+## Journey evidence from Chrome
+
+### Main grayscale journey
+
+- Start frame `2:2` is a sign-in screen. Its copy calls the flow a prototype and says collection/badge dependencies are open.
+- Home `94:411` → Discover `2:12` was followed using the Home discovery CTA.
+- Discover displays an illustrative Orchard search result and explicitly says text entry is not simulated. Result opens Beer Detail `2:17`.
+- Beer Detail includes Back, an unavailable-art fallback, Orchard Amber sample facts, and Mark tried. Like, Unlike, Share, and Un-try are absent from this frame.
+- Mark tried opens `2:27` Saving. Saving says wait for confirmation, but then auto-advances after a short delay. The prototype has no live service.
+- Saved confirmation `2:32` says the beer was saved in this prototype session. View Passport opens `2:42`.
+- Passport shows an illustrative session-only Tried row, not a server-backed account.
+- Passport’s collections link reaches the separate collection flow at `37:655`. It displays sample progress (2 of 4) and earned/not-yet badges, while also noting illustrative states and server-confirmed award status. Those values are not verified.
+- The row’s View action and collection-flow See all transition were not confirmed in the Present walk; mark them unverified and retest after wiring.
+
+### Editor connection evidence
+
+On page 01, selecting Home child `Find a beer` at node `223:327` exposed a Prototype-panel interaction `Click → 24 Profile`. A second Home child with the same visible label, node `266:371`, exposed `Click → 04 Passport · Tried`. These duplicate labels/actions are inconsistent with the intended discovery entry and make the next destination ambiguous. Keep one clearly named Discover CTA linked to `02 Discover`, and label the Tried shortcut separately. Verify every link in the editor after the design is editable again.
+
+## Screen, control, and state matrix
+
+Status key: **Shipped** = source code at pinned release SHA contains the app behavior; **Prototype** = directly observed in current grayscale; **Planned** = requested Heritage redesign or handoff requirement; **Unverified** = contract/deployment/visual wiring not confirmed. Shipped here means present in source, not independently tested against production services.
+
+| Journey / screen | Controls and expected transition | States to represent | Truth / evidence status |
+|---|---|---|---|
+| Home | Discover CTA → Discover catalog; Continue collection → personal collection detail; Recent Tried card → beer detail; tab bar → Home, Discover, Updates, Passport | Loading/error where data exists; empty/recent; collection preview only from server result | Four tab destinations are shipped. Discover and collection/home content wiring in prototype requires repair; concept’s 12/24 and 50% are illustrative. |
+| Discover catalog | Search beer/brewery; browse styles, breweries, collections; result → beer detail; tab bar persists | Initial, query/loading, results, empty, recoverable request error, browse lists | Typed discovery search/browse routes exist in app source. Deployment/server route availability is unverified. Prototype Orchard text entry is not simulated. |
+| Beer detail — not tried | Back to source; Mark tried; Like; Share | Loading, loaded; missing beer; transient read error; retry; action pending; mutation error | Beer and user-beer reads exist. Try, Like, Unlike, Un-try upserts/deletion exist in app source. Native Share uses canonical beer URL. |
+| Beer detail — tried | Un-try; Unlike; Like if currently unliked; Share; Back to origin | Tried/liked combinations; pending mutation; confirmed; failure retains actual server state | Prototype has only Mark tried in observed not-tried frame. Separate Try/Like semantics are shipped. Do not infer collection membership from try mutation: server ignores `collection_id`. |
+| Tried save | Saving indicator; disable duplicate submit; wait for server response | Pending; success; failure/retry; preserved source context | App source uses server mutation and confirmation. Prototype auto-confirms without service; replace automatic timer with explicit prototype transition labelled as simulated, or keep a manual click-through confirmation that does not imply a real response. |
+| Tried save recovery | Retry mutation; return to beer detail or source list; no duplicate save | Error copy/action; retry pending; retry success; retry failure | Retry and return-to-source requirements are planned. Current named retry frames exist but were not exercised in Present. |
+| Save confirmed | Passport CTA; return to source CTA | Confirmed only after response; no badge/progress claims unless independently returned | Prototype session confirmation is not server confirmation. App code must present success only after server response. |
+| Passport — personal | Tabs/filter Tried and Favorites; beer row → detail; collections shortcut → personal collection list; empty state | Loading, populated, empty, partial read failure | Tried and Favorites sources exist. Prototype only showed one illustrative tried item. |
+| Passport collections — personal | Collection row → personal collection detail; back returns to Passport | In progress/complete only from verified data; empty and error | Legacy collection routes exist; completion rules and personal completion semantics require server verification. |
+| Collection detail | Beer list → beer detail; back to personal collections; progress summary | Loading/error/empty; progress server-confirmed only | Existing collection flow is separate from main flow. Join it with explicit Passport personal collection entry and a Discover catalog entry to all collections. |
+| Collection catalog — Discover | Browse all available collections; collection → catalog detail; back to Discover | Loading/results/empty/error | Required distinction from the user’s Passport. Existing All Collections frame exists, but link is not validated. |
+| Badges | Earned badge detail and criteria; back to Passport | Server-returned earned only; unearned only if supported by contract; loading/error/empty | Badge read endpoints exist. Award triggers, idempotency, historic rules, and per-collection progress are not established by mobile inventory. No invented confetti/progress. |
+| Updates | Open update; mark viewed; tab unread count; back to Updates | Empty, unread, read, read failure | Notification count/read routes exist; semantics for particular events and payload deep links need confirmation. |
+| Brewery / category | Browse list/detail, beer rows to beer detail, back to source | Loading/results/empty/error | Screens exist in app inventory; exact backend coverage and all transitions need row-level editor audit. |
+| Friends / Search Users / Friend Profile | Search, open profile, add/remove friend or request, back | No result, private profile, pending request, confirmed relation, failure | Friend API exists; a private-profile 202 response can mean follow request. Existing client may discard that distinction; do not show immediate friend-added success without response mapping. |
+| Profile / Account | Edit profile, account settings, sign out; auth navigation | Incomplete profile, save, error, signed out | Screens/routes exist in app inventory. Audit controls and exact mutation contracts in a separate journey pass. |
+| Login / Create Account / Complete Profile | Submit, validation, recovery, next auth step | Field errors, busy, service error, success route | Screens are present; current Figma start uses illustrative content. Auth provider/error details need direct source-level row audit before final prototype wiring. |
+| Update Required | Update action / exit path | Required, supported, unavailable | Frame exists; exact app policy/platform actions need confirmation. |
+
+### Required state transitions for the pilot
+
+1. Discover result → beer detail opened with a **source key** (Discover search, browse style, browse brewery, Home recent, Passport Tried, or collection).
+2. Try pending → confirmed success only after response; failure → actionable error with Retry and Return to source/detail. Retry starts a fresh request; it does not advance state by timer.
+3. Tried + Like/Unlike are independent. Like and Unlike update only favorite status. Un-try removes Tried status and returns to the previous source context; define how liked state is preserved from actual server response before drawing the confirmation.
+4. Share opens the native share sheet in app; prototype may use a labelled share-sheet overlay and close/return affordance.
+5. Back preserves query, browse category, and scroll position when feasible; return-to-source is explicit on recovery and confirmation.
+6. Passport contains the personal Tried/Favorites and personal collections entry. Discover contains the global collection catalog. The two collection destinations must not share fake personal progress data.
+7. Awards and progress display only if returned from verified server contracts. Mark unresolved rows as “contract not verified” in prototype annotations, never as earned/complete.
+
+## Figma repair and build instructions
+
+### Repair grayscale before coloring
+
+1. On page 01 rename the duplicated Home action nodes to `Discover a beer` and `Continue a collection` (or similar visible, distinct action labels). Set Discover CTA → `02 Discover`; collection CTA → personal collection detail, not catalog.
+2. Preserve the four app destinations and use labels Home, Discover, Updates, Passport. Add active, inactive, unread badge, and accessibility label variants to tab component.
+3. Ensure every beer detail has a source-return destination. Add Like, Unlike, Un-try, and Share controls to both tried and not-tried variants with correct state-specific labels.
+4. Replace automatic save timer with manual, clearly labelled prototype transitions: pending → success or error. Wire error Retry → pending; Back to beer and Return to source should be distinct actions.
+5. Connect Passport Tried row to beer detail and preserve Passport as return source. Connect Passport personal Collections → personal collection list/detail. Add a separate Discover → All Collections catalog route. Label each entry `Personal` or `Catalog`.
+6. Connect every screen’s tab bar and Back control. Audit collection See all, collection item View, and all Retry links in Present.
+7. Preserve only server-confirmed values in collection and badge states. Until contracts are verified, use neutral unearned placeholder examples with explicit annotation, or omit the state.
+
+### Heritage foundation page and editable components
+
+Create/normalize semantic color variables, text styles, spacing, radius, and icon slots on page 03. Use Auto Layout and constraints rather than flattened screenshots. Recommended pilot base frame is **390 × 844 pt** (existing proposal device frame), with safe-area status inset 59 pt and home-indicator inset 34 pt as a starting iPhone presentation assumption; verify in target device before final implementation. Bottom tab bar is fixed to safe-area bottom. Main content scrolls vertically between header and tab bar; background/banner art scrolls with content unless the screen explicitly uses a pinned header. Use horizontal scrolling only for category chips/compact collection cards. Keep 16–24 pt page gutters, 8 pt spacing rhythm, touch targets at least 44 × 44 pt, and responsive width constraints. These layout values are **proposed pilot specs**, not measurements of the existing Figma except the 390 × 844 proposal frame.
+
+Token roles should use the current app theme contract documented at app SHA above:
+
+| Token role | Day | Night | Usage |
+|---|---|---|---|
+| Canvas | `#FAF7F1` | `#081723` | Screen background |
+| Surface | `#FFFCF5` | `#142F44` | Cards, sheets |
+| Header / primary action | `#142F44` | `#142F44` | Primary button, app header |
+| Header text | `#FAF7F1` | `#FAF7F1` | Header on navy |
+| Banner | `#081723` | `#142F44` | Hero/banner field |
+| Primary text | `#1C2732` | `#FAF7F1` | Titles/body emphasis |
+| Supporting text | `#586572` | `#C0C7C8` | Secondary labels |
+| Earned decoration | `#D5B06B` | `#EECC70` | Confirmed stamp/badge only |
+| Gold linework | `#9E6E18` | `#D5B06B` | Decorative line art |
+| Error | `#A6313B` | `#FF9C9C` | Error text/state |
+| Success | `#28634C` | `#82C6A2` | Confirmed action state |
+| Boundary | `#93846C` | `#65717A` | Dividers/borders |
+| Beer amber (decorative) | `#F1A104` | `#F1A104` | Illustration only; never text/status/surface |
+
+Typography: Fraunces for display titles; platform sans (SF on iOS, Roboto on Android) for controls/body. Fraunces is specified but no bundled font asset was confirmed. Preserve accessible contrast and do not use color alone for status. The proposal Day Home fill `#F7F1E5` must be reconciled to the app’s `canvas.day` token.
+
+### Discover → Passport pilot frames
+
+Build editable Day and Night variants for these frames, then use approved patterns for the rest:
+
+- **Discover catalog:** 390 × 844; title and search, optional quick browse chips, curated sections; vertical content scroll; fixed four-tab bar. Separate Loading/Results/Empty/Error components. Beer result image ratio and list-card height should adapt to source art; do not crop the beer title/brand.
+- **Beer detail:** same device frame; hero/banner across content width, beer art layered into open left half, lighthouse art on right. Facts and action section in vertical scroll; sticky bottom action only if it does not cover content. Include Mark tried/Tried, Like/Unlike, Share and source Back.
+- **Tried saving / recovery:** modal or full page must communicate pending/failure. Retry is enabled only after failure. Return-to-source preserves source. Success illustration/stamp appears only after confirmed mutation; in a prototype label it as simulated.
+- **Passport personal:** personal Tried/Favorites summaries and beer rows; explicit Collections section below; fixed tabs. Empty state must not suggest a fake item.
+- **Collections catalog/detail:** separate Discover catalog from Passport personal view. Use server-backed progress only; otherwise leave progress/earned variants as annotated contract-pending frames.
+- **Share overlay:** native share sheet in app is the real behavior. Figma can represent an overlay and close affordance, annotated “OS share sheet; visual approximation.”
+
+## Asset provenance and placement register
+
+All source assets below were found in the user-provided Google Drive library. Link each file into the Figma component description or asset register and retain its source filename. **Rights/license status is not verified** beyond access to the owner-supplied Drive library. Intrinsic pixel dimensions were not returned by Drive metadata, so do not infer resolution or transparency.
+
+| Asset / source | Drive link | Placement / crop | Fallback and notes |
+|---|---|---|---|
+| Heritage Primary Flow concept | [PNG](https://drive.google.com/file/d/1qjnkMmxPpum8CWexDf-zTSdJK9UWgc6t/view) | Reference only: Home, Discover, detail, recovery, Passport | Source for visual direction; sample metrics are illustrative, not content data. |
+| Day lighthouse banner, “Banner - Lighthouse Coast - Day (Navy on Cream).png” | [PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view) | Beer detail full-width hero, cover/contain with lighthouse anchored right; preserve blank left area for pint art | 332,274 bytes; original filename `banner-cream-lighthouse.png`; do not stretch. |
+| Night lighthouse banner, “Banner - Lighthouse Coast - Night (Gold on Navy).png” | [PNG](https://drive.google.com/file/d/1TqQX1Q9WIq5k2cFpDyv4taBWBMdUjj3c/view) | Night hero, same anchor/crop as Day | 305,738 bytes; original dimensions not exposed. |
+| Standard pint, “Glassware - Standard Pint.png” | [PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view) | Beer/detail hero, layered in blank left banner area; contain, center/bottom align | 1,495,792 bytes; preview shows cream/paper backing; transparency not verified. If absent, show neutral outlined pint silhouette and “Beer artwork unavailable.” |
+| UI icon set | [Drive folder](https://drive.google.com/drive/folders/11LwSYYpxmobZfB9UVU5FDoYhRvJUP4sm) | 24 px visual size, 44 pt control hit area; use consistent stroke weight | Home [icon](https://drive.google.com/file/d/1f0aNRQiPvbqdF4sAnOr-MqfyWR8LDUJN/view), Search [icon](https://drive.google.com/file/d/1KWElj7xcI31xMEGdqB0q3sB8Zrs0bs7G/view), Compass [icon](https://drive.google.com/file/d/1uc06vl9URQ89HUx2kF3rQxTZPmDszZvN/view), Brewery [icon](https://drive.google.com/file/d/1LJgwS1MnnEjRETpb2d2pKc5YZGOPSoag/view), Heart [icon](https://drive.google.com/file/d/13Hgx9WSgvtNR4qY8HEDSEQno2x7yCR_q/view), Share [icon](https://drive.google.com/file/d/16oEYfsC0g730GaAtAJJYGP02HfK_Q9n6/view), Check [icon](https://drive.google.com/file/d/1YwQj0HmTZEi5f-w08DnkQ_N1T41H8YkH/view), Bookmark [icon](https://drive.google.com/file/d/1qf5CHK5kvuEsSED4v9V-Vt0pjkChgMJ_/view), Person [icon](https://drive.google.com/file/d/1yzqO5VIgDPYNYl4007WCvbo0eh3wf1tK/view), Refresh [icon](https://drive.google.com/file/d/1m2De5GDqBBPqb-jMg5oJ5cfHXSImJQez/view). |
+| Passport covers and stamps | [Drive folder](https://drive.google.com/drive/folders/16-H3_E8ut0S2Y1KoMqr0YOsF6m1Vy5gt) | Passport cover art is decorative only; stamp overlays only for server-confirmed Tried/award states. Use contain, preserve border and aspect ratio. | Day cover A Navy Hop [PNG](https://drive.google.com/file/d/1hFtQc7IYgNOaOtSSMdvUzanw5pjaNOIJ/view); cover B Navy Lighthouse [PNG](https://drive.google.com/file/d/1-hhlbZjqy3qoDEZ4k8BWbnHTDTEmKkVG/view); cover C Cream Hop [PNG](https://drive.google.com/file/d/1w1N1anNCZpDMhXRWNyTpHFTFHcWTaIfi/view); cover D Navy Eagle Seal [PNG](https://drive.google.com/file/d/1g1gKxLXlIDwH70xrtnAmL7gRbH1GZ3tJ/view); 12-stamp Day sheet [PNG](https://drive.google.com/file/d/19dfwB1jK0Y9dxi8MGXJ_lx9hTPwP1lGJ/view); Lighthouse stamp [PNG](https://drive.google.com/file/d/1iluDXHNiTUcHz9q1umG8oAE2nlpxbwbv/view); Hop stamp [PNG](https://drive.google.com/file/d/1Pzr4BZfW0r1-ycg5080r1ri7h76A2gFd/view); Mountain stamp [PNG](https://drive.google.com/file/d/164UqKszKSwsh2QNdbgdCFV1RQv2vxBW6/view); Night stamp sheet [PNG](https://drive.google.com/file/d/119XNunkKu59vj7ho6D3BZ_2vGa2OMnV2/view). |
+| Passport spread assets | [Drive folder](https://drive.google.com/drive/folders/16-H3_E8ut0S2Y1KoMqr0YOsF6m1Vy5gt) | Optional later journey, not required for Discover→Passport pilot | Day stamp grid [PNG](https://drive.google.com/file/d/1AwlJndCCroV_U7Pvs4NgMGm3yw2s7TEC/view); Day US map [PNG](https://drive.google.com/file/d/1pPY7zakvanqr256zqKKezknfcgdOd2im/view). |
+
+## Contract and product-decision ledger
+
+- **Try / Like / Unlike / Un-try:** typed app mutations exist. User-beer upsert and delete are explicit actions. Confirm UI only after response; maintain separate tried and liked state.
+- **Beer detail:** typed beer and user status reads exist; distinguish no user row (not tried) from read failure.
+- **Passport Tried/Favorites:** existing endpoint families are read by the app. Show returned state only.
+- **Search/browse:** typed discovery endpoints are in app source. Confirm route deployment before treating results as production-available.
+- **Share:** app invokes the native share sheet with a canonical beer URL; web landing is not part of this visual audit.
+- **Collections:** legacy collection endpoint family exists. Completion rules, personal-vs-catalog semantics, and exact per-collection progress need confirmation.
+- **Badges:** user badge reads exist. Award triggers, idempotency, historical criteria, and badge progress guarantees are unverified. Never draw an award based solely on a local action.
+- **Friends:** private profile may return a follow request state (202); client status mapping needs confirmation before visual “Added” success.
+- **Updates:** notification count/view endpoints exist, while event semantics and destination mapping need follow-up.
+- **No want-to-try endpoint or rating/review contract** was identified in the audited mobile inventory. Do not introduce those as shipped behavior.
+- **Theme:** current app docs describe approved semantic Day/Night tokens, but this Figma proposal page has stale values. Align proposal to the current app theme and confirm Fraunces availability before production.
+
+## QA record and remaining work
+
+**Completed evidence checks:** pinned app SHA on GitHub; read handoff and hub source docs; read app source/theme docs; opened the concept and source artwork in Drive; walked main grayscale Home→Discover→detail→save→Passport; entered collection/badges flow; inspected actual editor prototype destinations for the duplicated Home actions.
+
+**Not verified:** no Figma edits saved; no complete editor audit of every inventory screen; no visual regression walk after repairs; no mobile implementation checks; collection `See all` and row `View` destinations remain unconfirmed; no live backend/deployed service interaction; artwork intrinsic dimensions/transparency/license; precise safe-area values on target devices. No invented claim should imply these checks passed.
+
+**Review sequence for Frank:** review the frame-level repair plan and the proposed Day/Night Discover→Passport pilot patterns; approve or revise the semantic use of passport stamps and cover art. After approval, apply the pattern to remaining journeys in handoff/roadmap order: account/auth, Updates, brewery/category browse, friends/social, profile/account settings, then system/update-required states. Keep each future PR against app `release/2.0`; this hub specification PR targets the hub repo’s default documentation branch.
+
+## Source references
+
+- [Heritage Prototype reconciliation and redesign handoff](https://github.com/FrankPizz10/beer-passport-project/blob/docs/heritage-prototype-agent-handoff/product/redesign/Heritage_Prototype_Agent_Handoff.md)
+- [Product truth and core flows](https://github.com/FrankPizz10/beer-passport-project/blob/docs/heritage-prototype-agent-handoff/product/redesign/BeerPassport_Product_Truth_and_Core_Flows.md)
+- [Roadmap](https://github.com/FrankPizz10/beer-passport-project/blob/main/ROADMAP.md)
+- [Current state](https://github.com/FrankPizz10/beer-passport-project/blob/main/CURRENT_STATE.md)
+- [App Heritage theme contract at pinned release](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/docs/heritage-theme.md)
+
+
+## 2026-12-10 continuation — Figma edits and current review state
+
+**App baseline rechecked:** mobile `release/2.0` is pinned at `349950abbbe7ccb77fd79a4f4f5212cdbd83717f`. All behavior below is source-at-SHA evidence unless explicitly marked as Present observation. The user confirmed `release/2.0` is the redesign branch and all app PRs target it; the current artifact is hub documentation PR #36, so it remains on the hub repo's documentation branch and is not merged.
+
+### Clickable artifact links
+
+- [Figma editor — Heritage Prototype](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2387)
+- [01 · Grayscale repaired working copy — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&starting-point-node-id=302%3A935&show-proto-sidebar=1)
+- [03 · Heritage interactive pilot — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2387&page-id=302%3A1737&starting-point-node-id=302%3A1738&show-proto-sidebar=1)
+- [02 · Heritage color pilot — static proposal reference](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-484)
+
+The original grayscale page and original color proposal page were left in place. Two duplicate work pages were made for reversible edits. In the repaired grayscale copy, the second Home action whose visible label is “See your badges” but whose component instance name was “Find a beer” now routes to `15 Your Badges`; Present was used to confirm that screen, and its Back control returned Home. The duplicate action is no longer routed into Passport Tried. The copied Passport frame title/section names now say “My collections & badges,” “My collections,” and “My badges.” One copied Passport note now says progress and earned badges must use server-confirmed responses.
+
+The interactive pilot is a copy of the repaired flow. The root frame fill for Discover, all three Beer Detail variants, Tried Saving, Tried Saved, Passport Tried, Passport Tried Empty, Your Badges, in-progress Collection Detail, and complete Collection Detail is `#FAF7F1`. These remain editable 390 × 844 frames; existing clipping is on. The copied Home remains 390 × 1125 and therefore scrolls; it has not yet been normalized to the device-height pilot. The canvas fill is the only applied color treatment on the interactive page: its text/cards/buttons remain grayscale, it does not yet place the lighthouse/pint art, and it is **not a complete Heritage color pilot**. Present opens the main flow at sign-in, with a separate collection flow; an entry-at-Discover start was not added. Do not treat this as an approved design or a release-ready handoff.
+
+### Updated row-level screen/control/state matrix
+
+Evidence labels: **SRC** = app source at pinned SHA; **PRES** = directly clicked/observed in Figma Present; **EDIT** = editor connection or editable frame inspection; **REQ** = handoff/product requirement only; **OPEN** = not verified. “Simulated” means a visual prototype branch, never a live backend response.
+
+| ID | Surface / control or state | Expected destination / effect | Evidence / disposition |
+|---|---|---|---|
+| H-01 | Home: Find a beer / Discover CTA | Discover catalog; preserve tab navigation | EDIT: duplicate visible action was found; one action correctly targets Discover. PRES: Home → Discover was walked in original flow. |
+| H-02 | Home: See your badges / collection shortcut | Personal Passport collection/badge view | EDIT: copied action routes to Your Badges and was renamed at screen level; PRES: tapped and saw Your Badges, Back returned Home. Destination semantics still need Frank review because that button's copy says badges, while screen combines both. |
+| H-03 | Home: tab Home | Home root | SRC: four-root tab navigator. OPEN: every tab instance not retested. |
+| H-04 | Home: tab Discover | Discover | SRC. REQ: persist query/category and tab state where feasible. |
+| H-05 | Home: tab Activity, proposed visible label Updates | Notifications/activity | SRC: Activity route; user-facing rename is a proposal from product packet, not release parity. |
+| H-06 | Home: tab Passport | personal Tried/Favorites/collections | SRC. |
+| H-07 | Home: profile/account control | Profile then Account | SRC route inventory; individual Present target OPEN. |
+| D-01 | Discover: query entry and submit | typed beer/brewery/style search | SRC: typed discovery/search UI and API path. PRES: Orchard text is static and text entry is not simulated. |
+| D-02 | Discover: clear query | clear query and return to browse results | REQ based on packet; exact release control behavior OPEN. |
+| D-03 | Discover: style/category row | Category; return to Discover | SRC: Category route. Exact browse shelf linkage OPEN. |
+| D-04 | Discover: brewery row | Brewery; return to Discover | SRC: Brewery route. Exact browse shelf linkage OPEN. |
+| D-05 | Discover: beer result | shared Beer detail, source=Discover search/browse | PRES: Orchard sample result opened detail in original grayscale. Release detail uses `Beer` route. |
+| D-06 | Discover: Explore all collections | All Collections catalog view | SRC: AllCollections screen/route; REQ: distinct global catalog. Prototype link after copied edits OPEN. |
+| D-07 | Discover: catalog collection row | shared Collection detail, source=Discover catalog | SRC: Collection route. Collection row/See all prototype wiring OPEN. |
+| D-08 | Discover: query loading / empty / request error | retain query; retry or edit/browse | SRC has request/query states; frame-by-frame parity and Present destinations OPEN. |
+| B-01 | Beer detail: Back | Return to exact source surface/context | SRC: navigation goBack. Search/query and scroll restoration OPEN. |
+| B-02 | Beer detail: Mark tried (not tried) | userbeer upsert; success only after response | SRC: setUserBeer; sample is not connected to server. |
+| B-03 | Beer detail: pending tried write | disable duplicate action; wait | SRC: mutation pending/loading. Figma Saving auto-advances without a request and is simulation only (EDIT/PRES). |
+| B-04 | Beer detail: confirmed tried | show Tried / confirmation, then Passport or source return | SRC: confirmation gated by mutation success. Prototype confirmation is illustrative, not server-confirmed. |
+| B-05 | Beer detail: Like | upsert liked=true | SRC: Like action and top bookmark affordance. Separate Tried intention retained. |
+| B-06 | Beer detail: Unlike | upsert liked=false | SRC: unlike action at both top bookmark and action area. |
+| B-07 | Beer detail: remove from Tried | delete userbeer row | SRC: Tried button becomes remove action. Whether liked state survives removal is not established by the delete semantics; proposed behavior needs contract review. |
+| B-08 | Beer detail: Share | OS share sheet with canonical beer URL | SRC: React Native Share; Figma needs annotated visual overlay. Prototype control absent in observed frame. |
+| B-09 | Beer detail: beer read pending | skeleton/status; keep Back | SRC hook state. Exact prototype state destination OPEN. |
+| B-10 | Beer detail: beer read failure / Retry | refetch beer; preserve source | SRC Retry control and refetch. Figma Load error frame exists; Present retry not exercised. |
+| B-11 | Beer detail: user status read failure / Retry | refetch Tried/Liked state separately from beer | SRC separate userBeer query and retry. Distinct Figma branch is required; not verified. |
+| S-01 | Tried Saving | simulated pending branch, no timed success claim | EDIT: copied frame exists; original prototype auto-advances. Must replace timer or visibly label simulation; not repaired yet. |
+| S-02 | Tried save success | show only when simulated/confirmed; offer View Passport and Return to source | SRC confirmation after successful mutation. Prototype link to Passport observed; return-to-source action not verified. |
+| S-03 | Tried save definitive failure | retry mutation or return to detail/source | REQ; mutation error is shown in BeerScreen source. Figma retry variant exists but retry/back links OPEN. |
+| S-04 | Tried save ambiguous timeout | check Passport before retry to avoid duplicate; do not claim success/failure | REQ from clickable packet; mobile reconciliation flow not verified. Proposed; no production contract proof. |
+| P-01 | Passport Tried/Favorites selector | switch between separate lists | SRC: local selector and distinct tried/liked queries. |
+| P-02 | Passport beer row | shared Beer detail, source=Passport | SRC. Back-to-Passport via stack expected; PRES not re-run. |
+| P-03 | Passport list pending/error/retry/empty | preserve selected segment; retry only failed query | SRC query/profile states. Figma empty frame exists; individual states OPEN. |
+| P-04 | Passport personal collections | In-progress and Not-started under My collections | SRC at pinned SHA: collections list combined with badge records; no badge row means Not-started only after both reads succeed. |
+| P-05 | Passport earned badges | earned server-returned items under My badges | SRC: only `earned` records; don't represent Not-yet as an earned badge. |
+| P-06 | Passport collection/badge reads loading/error/retry | distinguish failed read from no progress | SRC: explicit pending and retry cards. Figma variants and click destinations OPEN. |
+| C-01 | Discover all-collections catalog | global collection browse, no personal progress implied | SRC route. Separate from Passport personal collections; exact catalog contents require API verification. |
+| C-02 | Passport collection row | personal collection detail; Back→Passport | SRC callback from PassportCollectionsSections. Prototype route OPEN. |
+| C-03 | Collection detail beer row | shared Beer detail; Back→collection | SRC route inventory. Return source preservation OPEN. |
+| C-04 | Collection progress/completion | server-confirmed only | SRC: server-backed collection/badge queries; do not compute from local Tried. Figma 2/4 and 6/6 are samples and must remain explicitly illustrative until data fixture/contract verified. |
+| C-05 | Collection award/badge | show only earned server response | SRC: `earned` filter in Passport; award rule itself remains backend contract. Figma complete screen is illustrative. |
+| U-01 | Updates destination/list | Activity notifications | SRC route; event semantics and all row actions still OPEN. |
+| U-02 | Updates empty/unread/read/count/retry | show API response; mark read where supported | SRC endpoint family noted in prior audit; detailed interaction audit OPEN. |
+| R-01 | Category list/item | Category → Beer | SRC routes; row-level source/back audit OPEN. |
+| R-02 | Brewery list/detail/beer row | Brewery → Beer | SRC routes; row-level state audit OPEN. |
+| R-03 | Friends list / add/remove/request | friend state from server response; 202 means pending request when applicable | SRC route/API inventory. Client presentation of pending response OPEN. |
+| R-04 | Search Users/query/result | search profile; result → Friend Profile | SRC routes. Query privacy and result errors OPEN. |
+| R-05 | Friend Profile/private profile | profile visibility and request state | SRC: private requests may be pending (202); don't display confirmed friend from pending. OPEN integration behavior. |
+| R-06 | Profile edit / Account / sign out | save account data / auth transition | SRC routes; per-control contract/Present audit OPEN. |
+| A-01 | Login / Create Account / Complete Profile | submit, validate, provision, navigate | SRC route inventory; validation/provider controls OPEN. |
+| A-02 | Update Required gate | policy-specific update/exit action | Figma/inventory lead; exact platform behavior not confirmed in this pass. |
+| X-01 | Native share / OS/back / deep link entry | platform overlay and validated route intake | Native Share is SRC; back stack tested only on badge screen; deep-link route handled by app pipeline, prototype entry OPEN. |
+
+**Coverage note:** This is an initial row-level matrix across the handoff inventory, not a claim that every action has been click-tested. App route coverage is source-backed where marked SRC; remaining rows explicitly say OPEN/REQ. Full counts by each hidden/child control require the remaining screen-by-screen editor audit.
+
+### Heritage layout and token register — current evidence vs specification
+
+The actual existing copied pilot frames observed in the editor are 390 × 844, vertical prototypes with Clip content enabled. Home is 390 × 1125, so it is taller and scroll-dependent. These are design px in Figma, not verified runtime points. The prototype’s fixed navigation, safe-area inset, scroll container, 44 pt hit areas, narrow-width wrapping, and dynamic type have not been inspected or verified. Existing static concept frames are not proof of reusable Auto Layout.
+
+Use the app-pinned semantic role values below as the styling target; values are source verified in `theme/palette.ts`, but assignment to this Figma pilot is **proposed** except the cream root fills listed above.
+
+| Role | Day | Night | Intended use |
+|---|---|---|---|
+| Canvas | `#FAF7F1` | `#081723` | screen |
+| Surface | `#FFFCF5` | `#142F44` | cards/sheets |
+| Header/action/ink | `#142F44` | `#142F44` | structure/primary action |
+| Body text | `#1C2732` | `#FAF7F1` | primary text |
+| Secondary text | `#586572` | `#C0C7C8` | metadata |
+| Earned ornament | `#D5B06B` | `#EECC70` | confirmed earned state only |
+| Error | `#A6313B` | `#FF9C9C` | error |
+| Success | `#28634C` | `#82C6A2` | confirmed success |
+| Boundary | `#93846C` | `#65717A` | relevant edges |
+| Banner | `#081723` | `#142F44` | hero/banner |
+| Gold line | `#9E6E18` | `#D5B06B` | decorative line |
+| Beer amber | `#F1A104` | `#F1A104` | illustration only |
+
+Typography source says Fraunces for display and platform sans for body, but no bundled Fraunces file was confirmed. Figma text style creation, dark mode, component variants, contrast audit, 44×44 hit-target verification, 320/360-width variants, and large text remain pending Frank’s design review and follow-up edit.
+
+### Asset/spec register with inspected app-side intrinsic data
+
+| ID / asset | Source and repository copy | Intrinsic data inspected | Intended placement / crop / fallback |
+|---|---|---|---|
+| ART-01 Lighthouse Coast Day | [Drive source](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view); `beer-passport/assets/beer-detail/lighthouse-coast-day.png` | 2187 × 528 px, RGB, no alpha, 4.142:1 (read-only `file` inspection of release checkout) | Existing BeerScreen hero uses resizeMode contain; art spans its hero slot, preserve source ratio and right-side lighthouse focal. |
+| ART-02 Standard Pint | [Drive source](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view); `beer-passport/assets/beer-detail/standard-pint.png` | 1920 × 1280 px, RGB, no alpha, 1.5:1. It is an opaque RGB export, not a transparent cutout. | Existing BeerScreen layers pint above banner with contain; source asset includes its own background, so check seam against banner before enlarging. Fallback is app detail unavailable-art treatment/neutral placeholder; exact exported artwork bounds not measured. |
+| ART-03 Lighthouse Coast Night | [Drive source](https://drive.google.com/file/d/1TqQX1Q9WIq5k2cFpDyv4taBWBMdUjj3c/view) | Drive metadata does not expose dimensions; app-side Night copy was not found in `assets/beer-detail` | Later Night hero proposal only; verify exported pixels and rights before implementation. |
+| ART-04 Heritage concept board | [Drive source](https://drive.google.com/file/d/1qjnkMmxPpum8CWexDf-zTSdJK9UWgc6t/view) | Reference only; intrinsic metadata not inspected here | Visual direction only; don't use flattened frame as UI asset. |
+| ART-05 nav icons | [UI icon Drive folder](https://drive.google.com/drive/folders/11LwSYYpxmobZfB9UVU5FDoYhRvJUP4sm) | Individual icon source file dimensions/revisions not inspected | Candidate 24 px art within ≥44 pt hit areas; app uses icon library today. Select an exact source/placement in future editable library. |
+| ART-06 Passport covers/stamps | [Passport art folder](https://drive.google.com/drive/folders/16-H3_E8ut0S2Y1KoMqr0YOsF6m1Vy5gt) | Intrinsic dimensions, alpha, exact revision and rights not yet inspected | Keep as later optional decorative art; use stamps only after server-confirmed Tried/award. |
+
+Drive owner-supplied files were visually opened in Chrome in the prior audit, but Drive access does not establish redistribution rights. The current Figma edits do not place these images; license basis, Drive revision history, rendered bounds and device-crop review remain open.
+
+### Click-through QA and next gate
+
+- **PASS (Present observation):** Original main grayscale Home → Discover → Orchard result → Beer detail → Mark tried → Saving → Saved → Passport was previously walked. All sample beer data/session success are simulation.
+- **PASS (Present observation):** On the repaired copy, See your badges opened Your Badges; Back returned Home.
+- **PASS (editor inspection):** copied root frames report 390 × 844 and `#FAF7F1`; Home remains 390 × 1125.
+- **NOT RUN:** a full Present pass on every repaired-copy edge; success/failure retry routes; Like/Unlike/un-try/Share because those controls are absent from the grayscale detail; source return from Search/Browse/Passport/Collection; tab persistence; narrow viewport and large text; simulator comparison; collection row View and See all.
+- **BLOCKED BY SCOPE/DECISION:** The request requires pilot review by Frank before remaining journeys are styled. Current interactive page only has canvas fills and still starts at sign-in. No approval for product changes, ambiguous save reconciliation, Night token approval, or art licensing is recorded here.
+- **Next review requested:** Please review the repaired-copy routes/labels and the interactive page’s partial cream treatment; decide whether the combined “My collections & badges” entry should remain a single destination; approve/revise the day token treatment and resolve whether the save-timeout/check-Passport path is a design-only simulation or should map to an existing recovery response. After review, finish inner component styles and art placement, then apply approved patterns in roadmap order. No app source was changed and no PR was merged.
+
+
+### Figma pilot edit correction — final editor inspection
+
+On the interactive page, the selected `02 Discover` frame’s `Screen body` group uses Auto Layout vertical, width 390, height 702, 24 px horizontal padding, 16 px vertical padding, 16 px gap, Clip content on. Its existing four grayscale selection colors were remapped in place: `#1F1F1F → #1C2732` (primary ink), `#FFFFFF → #FFFCF5` (surface), `#404040 → #142F44` (navy structure/action), and `#999999 → #586572` (secondary text). The selected body group’s color summary confirmed those four values. Other frames only have the cream root fill recorded above; do not generalize this four-color treatment to them yet.
+
+**Theme documentation discrepancy:** `theme/palette.ts` at the pinned SHA labels `heritageDay*` and `heritageNight*` as the approved semantic palette synced to the December concept/artwork. The same SHA’s `AGENTS.md` says current dark values are structural placeholders and explicitly not approved. Follow the palette values as code evidence, but treat whether those Night values are design-approved for this Figma pilot as an open CTO decision; no dark style was applied.
+
+
+## Figma execution update — 2026-12-10
+
+The Figma working copies were edited in Chrome and reopened in fresh Present tabs. Original pages remain intact.
+
+### Saved starts and review paths
+
+- [Grayscale Home start — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) opens Home in fresh Chrome. Present confirms Home → Discover using “Discover a beer”. A prior Home → Your Badges → Home walk is recorded above.
+- [Heritage Day Home start — Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) opens Home in fresh Chrome. A stale 302:1738 link opened sign-in; the verified Home link uses 302:1818.
+- [Grayscale sign-in review](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-357&page-id=302%3A356&starting-point-node-id=302%3A357&show-proto-sidebar=1) and [Passport collections showcase](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&page-id=302%3A356&starting-point-node-id=302%3A935&show-proto-sidebar=1) remain separate named flows in the Present flow menu: “Sign in · grayscale review” and “Passport · collections showcase”. The Heritage page flow menu also has “Sign in · grayscale review”, “Passport · collections showcase”, and “Home · Main journey”.
+- [Editable Heritage Day Home](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737) is 390 × 1125 px and vertically scrolls. Its Day canvas/card palette is visible in Present. [Editable Discover frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1947&page-id=302%3A1737) is node 302:1947, 390 × 844 px, with vertical content and clipped frame. [Editable Passport](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737) distinguishes “My collections” from “My badges” under “My Passport” in the editor. The combined destination remains a separate review/proposal from the two Passport sections.
+
+### Present observations and outcomes
+
+| Check | Result | Evidence |
+|---|---|---|
+| Fresh grayscale Present entry | PASS: Home is visible at the saved Home start | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Grayscale Home → Discover | PASS: Discover screen opens | same Present link |
+| Discover query and browse | PARTIAL: “Orchard” query text explicitly is static and text entry is not simulated | Discover frame in Present |
+| Grayscale Discover result → beer detail | PASS on fresh Present re-run: Home → Discover node 302:566 → “View beer” → detail node 302:622. This supersedes the earlier inconclusive black-canvas walk. | [Grayscale Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Heritage pilot Discover result → beer detail | PASS: Present navigated from the pilot Home through Discover to Beer Detail node 302:2003 after “View beer”; editor Prototype panel independently showed On click → Navigate to → 03 Beer Detail · Not tried | [Pilot Discover frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1947&page-id=302%3A1737) and [detail in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2003&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Fresh Heritage Home entry | PASS: 302:1818 shows the Heritage Home, with cream canvas and navy feature card | [Present link](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Pilot beer detail art | PASS for current composition in fresh Present: real Day banner and Standard Pint render, title/brewery/facts/copy/Mark tried remain readable, and the opaque pint backing is deliberately outlined. Missing-art fallback is hidden only in normal detail and remains in its separate variant. Home still shows its line-art placeholder. |
+| Like/Unlike, remove Tried, Share, mutation retry, save failure/success, Passport return | NOT VERIFIED in Present; no claim of repair. |
+| Discover catalog and Passport personal collection return routes | NOT VERIFIED in Present; the source contract and distinct frame labels remain in the 52-row matrix. |
+| Four tab destinations, all Home hotspots, narrow layout, large text | NOT RUN in this pass. |
+| Simulator / live backend | NOT RUN; source inspection is recorded separately and sample progress/awards are illustrative only. |
+
+### Day art placement specification and current Figma render
+
+The release source at the pinned SHA uses the full-width Day lighthouse in a 250 px-tall Beer Detail hero with resizeMode contain, then layers the pint above it. On a 390 px-wide frame, the Day banner’s 2187 × 528 source ratio yields a 390 × 94.2 px fitted image, centered within the 390 × 250 px hero. Standard Pint is an opaque 1920 × 1280 RGB source in a 148 × 164 px contain box; at native ratio its fitted image is 148 × 98.7 px, centered in its box. Source layout puts this box above the banner, bottom-anchored with a -14 px bottom margin. The Standard Pint’s opaque backing makes the contact edge a seam risk; use a deliberate cream mask/card that matches the image backing and overlaps the banner, rather than implying transparency. Keep the existing unavailable-art placeholder for the missing-art variant. These are app-source geometry and recommended placement specs, not observed Figma render bounds.
+
+Drive provenance: [Lighthouse Coast Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), 2187 × 528 px, RGB/no alpha; [Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), 1920 × 1280 px, RGB/no alpha. Exact Figma crop/anchor/render bounds, final mask, Night treatment, asset rights, and 320/360-width or large-text clipping remain open.
+
+This update supersedes the initial “no Figma node changed” statement for subsequent work: Home flow starts, flow names, the copied Passport heading/section labels, and Day palette fills were edited. It does not mean the grayscale journey or color pilot is fully repaired. No app code changed; mobile PRs, if separately authorized, target app release/2.0. This documentation remains in hub PR #36, based on hub main; it has not been merged.
+
+
+### Figma Day artwork execution — fresh Present observation
+
+The real Lighthouse Coast Day and Standard Pint files were inserted into editable frame `03 Beer Detail · Not tried` (node `302:2003`) on the interactive pilot page. The normal detail's `Original missing-art fallback` group is hidden; the missing-art frame and retained layer are still available as review variants.
+
+- **Banner:** Drive source [Lighthouse Coast Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), app source `beer-passport/assets/beer-detail/lighthouse-coast-day.png`, intrinsic 2187 × 528 px RGB/no alpha (4.142:1). Figma rendered as contain at X=0, Y=84, W=343.79, H=83 design px in the 390 × 844 frame on the latest editor selection; right-side lighthouse is preserved, with 46.21 px of unused frame width. No crop. This is below the app source's full-width 390 × 94.2 fitted target.
+- **Pint:** Drive source [Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), app source `beer-passport/assets/beer-detail/standard-pint.png`, intrinsic 1920 × 1280 px RGB/no alpha (1.5:1). Current image layer bounds are X=218, Y=84, W=148, H=99 design px; contain/no crop. It is right-aligned with 24 px right inset (source app intent is centered), and has an inside 1 px `#93846C` stroke as a deliberate outline around its opaque cream backing.
+- **Layer and seam inspection:** the pint overlaps the banner on the right; its opaque cream backing remains visibly distinct at the boundary, and its frame demarcates the backing. Current fresh Present shows the title and brewery text obscured and only the ABV/fact line visible above body copy. Thus seam treatment is visible but composition is **FAIL** for readable beer identity. The frame must be restructured so the art sits in a dedicated hero region before the title rows, and title/brand remain exposed at narrow and normal widths. Do not report the color pilot as complete.
+- **Fallback:** the missing-art card is hidden in the normal frame only; use the existing `03 Beer Detail · Load error` / unavailable-art variant when art is missing. Home still contains its lighthouse line-art placeholder.
+- **Fresh Present path:** new Chrome tab opened the verified Heritage Home start, then clicked “Discover a beer” to node `302:1947`, then “View beer” to `302:2003`. This is **PASS** for the pilot route and **FAIL** for the detail art composition in that exact saved render. Grayscale Present was not re-run in this continuation.
+- **Viewport and type:** narrow frame and large-text clipping were not evaluated in this Present run. No simulator/backend run was performed. Source inspection at pinned app SHA remains a separate evidence class; prototype values remain illustrative and must not stand in for server-confirmed progress/awards.
+
+This execution update supersedes prior claims that artwork was unplaced or the Figma image chooser was blocked. It records the actual partial placement and its current visible failure. No mobile code was changed.
+
+
+## Latest saved-state audit — 2026-12-10
+
+This section supersedes the earlier unplaced-art and detail-composition-failure observations above. It records new Chrome Present walks after the saved Figma edits. The release-source and simulator evidence classes remain separate.
+
+### Day detail and source return
+
+In a fresh Present tab, Home `302:1818` → Discover `302:1947` via “Discover a beer” → Beer Detail `302:2003` via “View beer” **PASS**. The saved Day render shows Orchard Amber, Example Brewery, beer style/ABV, description, illustrative-data note, Mark tried, and helper copy without overlap. Detail Back returns to the same Discover screen **PASS**. The search query is still static text (“Orchard”); typed entry is not simulated.
+
+Measured in Figma Design at the 390 × 844 frame:
+
+| Layer | X / Y | W / H | Crop / anchor / order | Source and fallback |
+|---|---:|---:|---|---|
+| Banner - Lighthouse Coast - Day (Navy on Cream) | 0 / 84 px | 390 / 94 px | Contain; no crop; left edge spans full frame, lighthouse focal remains on right; banner behind pint | [Drive Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), app copy `assets/beer-detail/lighthouse-coast-day.png`, intrinsic 2187 × 528 RGB/no alpha. If unavailable, the normal detail does not show this layer; use the separate missing-art treatment. |
+| Glassware - Standard Pint | 218 / 84 px | 148 / 99 px | Contain; no crop; right anchored with 24 px right inset; pint above banner; inside 1 px `#93846C` stroke around opaque backing | [Drive Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), app copy `assets/beer-detail/standard-pint.png`, intrinsic 1920 × 1280 RGB/no alpha. Keep the existing unavailable-art fallback on the separate variant. |
+
+The measured banner is the 390 × 94 px contain fit expected from its 4.142:1 source ratio. Pint artwork is 148 × 99 px and has a visibly opaque cream rectangle; the stroke frames its boundary where it overlaps the banner. Source app layout centers the pint image box; this Figma pilot places it right with a 24 px inset to preserve the left-aligned copy. That anchor is a design choice for review, not a source-code match. The crop is zero on both layers. Detail text positions in the editable Screen body: title Y=190, brewery Y=232, style/ABV Y=250, description Y=280, illustrative note Y=340, Mark tried Y=400, helper text Y=460 (design px). Home art remains a placeholder.
+
+### Grayscale journey re-run
+
+Fresh Chrome Present opened the grayscale Home start and confirmed:
+
+| Check | Outcome | Evidence |
+|---|---|---|
+| Home → Discover | PASS | [Grayscale Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Discover “View beer” → Beer Detail | PASS: node 302:566 → 302:622; the earlier black-canvas/not-confirmed result is superseded | same Present link |
+| Beer Detail → Mark tried → Saving | PASS: clicked Mark tried and reached Saving node 302:656 | [Saving frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-656&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Saving → Tried saved | PASS: Present auto-advanced to node 302:672 after its brief pause | [Saved frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-672&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Tried saved → View Passport | PASS: reached Passport node 302:739 | [Passport frame in Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-739&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Tried saved → Back to Discover | Visible control at confirmation; **not clicked in this walk** | Same saved frame |
+| Passport “View collections & badges” → collection showcase | PASS: reached node 302:935; this is a combined showcase proposal with separate My collections/My badges sections and sample statuses | [Collection showcase](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-935&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Passport collection “View” → collection detail | PASS: reached node 302:969; sample progress reads 2 of 4 / 50% and explicitly states it is illustrative | [Collection detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-969&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Collection detail Back → source collection view | FAIL / not confirmed: clicking the visible “‹ PASSPORT” label did not navigate in Present | same detail link |
+
+The save flow explicitly says it automatically confirms after a pause and that no live service is connected. This is a **prototype simulation**, not release behavior; the proposed timeout / “Check Passport” path remains separate and unverified. Likewise, visible “2 of 4”, 50%, and earned/not-yet examples do not assert server awards. The source contract evidence for progress/awards stays authoritative and no simulator/backend was used.
+
+### Day pilot Discover catalog entry
+
+Fresh Day Present: Discover `302:1947` → Browse → Collections catalog `302:1924` → first “View collection” → detail `302:2350` **PASS for entry**. The shared detail header is labeled “‹ Passport” and did not navigate when clicked; it cannot yet satisfy the required source-aware return for Discover catalog vs Passport personal collections. The same destination therefore remains a combined-route proposal until separate return destinations are wired and tested. The grayscale collection entry is likewise only a combined showcase proposal, not proof of separate server-backed personal/catalog behavior.
+
+### Not verified in this continuation
+
+Like/Unlike, removal from Tried, native Share overlay, beer-read retry, Tried/Liked-read retry, save failure/retry, source-preserving continuation from success, Passport collection catalog/personal view separation, Home hotspots beyond Discover/Your Badges, all four tabs, narrow layout, large type, and collection-detail return remain not verified. No simulator or backend was run. Source code at the pinned SHA verifies implemented contracts only; it does not prove Present or service behavior. The 52-row matrix retains source-backed vs observed vs planned/unverified labels.
+
+
+## Collection return verification update — 2026-12-10
+
+**Editor observation:** On `03 · Heritage interactive pilot`, the `‹ PASSPORT` text control on `16 Collection Detail · In progress` previously had no prototype interaction. A click navigation was added to `04 Passport · Tried`. This is a direct return to the Passport frame and is not source-aware for both catalog and personal collection entry points.
+
+**Fresh Present observation:** Opened the pilot detail in the Home · Main journey Present, tapped `‹ PASSPORT`, and Present reached node `302:2120`, showing Passport / Beers you’ve tried. **PASS for returning to Passport.** This does not verify a separate Passport personal-collection detail route. The target is still the grayscale-style Passport frame (gray background and “Illustrative example · session only”), and the collection detail header still says `GRAYSCALE FLOW`; therefore this return-link repair does not complete the Heritage Day Passport styling or source-aware collection split.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Collection detail `‹ PASSPORT` interaction exists | PASS in editor; click → Navigate to `04 Passport · Tried` | [Editable collection detail](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2356&page-id=302%3A1737) |
+| Detail → Passport return | PASS in saved Present; landed at `302:2120` | [Pilot collection detail Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Day Passport visual treatment | FAIL / outstanding: return target visibly remains grayscale-style; no Night/Day style parity inferred | [Passport editable frame](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737) |
+| Catalog vs personal collection detail | PARTIAL: both currently converge on shared detail; catalog source-aware return and distinct personal route remain outstanding | [All Collections catalog](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737) |
+
+No simulator or server was used; collection counts, earned awards, completion status, and recoveries remain illustrative in the prototype. Earlier unverified rows remain unverified unless this section names a passing check.
+
+
+### Pilot label correction
+The collection-detail status label was changed in Figma from `GRAYSCALE FLOW` to `HERITAGE DAY` and reopened in Present at node `302:2350`; the new label is visible. This is a copy label only: the collection frame’s layout/colors and Passport destination remain grayscale-style, so do not treat it as Day visual completion. Updated editable frame: [Collection detail](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737).
+
+
+## Day journey and collection loop verification — 2026-12-10
+
+This update records saved Figma edits and fresh Chrome Present sessions. It supersedes earlier “not verified” rows only where listed below. It does not claim mobile service execution or that the whole detail/recovery control set is complete.
+
+### Saved prototype edits
+
+- In the `07 Tried · Saved` confirmation, “Back to Discover” now navigates to `02 Discover`, and “View Passport” now navigates to the Day `15 Your Badges` frame (node `302:2316`). These are explicit prototype destinations. The same shared confirmation has one Discover return target; other source contexts still need source-specific instances/targets if used from Passport, Home, or browse.
+- Both collection routes now use distinct instances of the same collection-detail design. The Discover catalog button opens `18 Collection Detail · Catalog` (node `339:328`), whose `‹ DISCOVER` control returns to `18 All Collections` (node `302:1924`). Passport “My collections → View” opens the personal detail (node `302:2350`), whose `‹ PASSPORT` control returns to the Day personal Passport (node `302:2316`). My collections and My badges remain separate sections.
+- The Passport target shows “HERITAGE DAY”, distinct “My collections” and “My badges”, sample “2 of 4” collection progress and an earned sample badge. The collection-detail label and personal/catalog return controls are visible. These sample values are illustrative; no server or simulator was called.
+
+### Fresh Present results
+
+| Check | Result | Present evidence |
+|---|---|---|
+| Discover catalog → catalog detail | PASS: fresh tab started at catalog `302:1924`; “View collection” opened `339:328`; header visibly says `‹ DISCOVER`. | [Catalog start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) · [Catalog detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=339-328&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) |
+| Catalog detail → catalog | PASS: `‹ DISCOVER` returned to `302:1924`. | [Catalog return](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1924&page-id=302%3A1737&starting-point-node-id=302%3A1924&show-proto-sidebar=1) |
+| Passport personal collection → detail → Passport | PASS: Day Passport `302:2316` → “View” → `302:2350` → `‹ PASSPORT` → `302:2316`. | [Day Passport start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) · [Personal detail](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2350&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Home → Discover → beer detail | PASS in fresh tab: Home `302:1818` → Discover `302:1947` → detail `302:2003`. | [Day Home start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Mark tried → simulated saving → confirmation | PASS in fresh Present: Mark tried opens the Saving frame; the prototype timer auto-advances to `07 Tried · Saved`. “No live service is connected” is visible in the saving frame. | [Day save start](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2003&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) · [Saved state](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2053&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Saved confirmation → Day Passport | PASS: clicked “View Passport”; Present reached `302:2316` and showed the Day personal collections/badges view. | [Day Passport](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2316&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Saved confirmation → Discover | PASS: editor destination was changed to `02 Discover`. Present control is labelled “Back to Discover”. (The cross-entry route beyond the Discover source was not re-tested.) | [Editable saved confirmation](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2053&page-id=302%3A1737) |
+| Recovery, Like/Unlike, removal from Tried, Share, beer-read/Tried-read retries | NOT RUN / not complete in this pass. No passing claim. | See the frame/control gaps below. |
+| Narrow screen and large-text example | NOT RUN in this pass. | No responsive/text scaling claim. |
+| Grayscale full journey | NOT re-run in this continuation. | Earlier grayscale evidence remains separate and unchanged. |
+| Simulator/backend | NOT RUN. | Present simulation and sample progress are not server evidence. |
+
+### Pilot asset register update
+
+| Asset | Exact saved placement in Day detail `302:2003` | Source, crop, stacking, fallback |
+|---|---|---|
+| Lighthouse Coast Day banner | 390 × 94 design px at X=0, Y=84 in the 390 × 844 frame. | [Drive Day PNG](https://drive.google.com/file/d/1npXqwP3TXeSzDWsh45_MzY9ilCAgbBT_/view), source 2187 × 528 px RGB/no alpha; contain, zero crop, full-width with lighthouse focal on right; banner behind pint. Use the separate missing-art variant if art is unavailable. |
+| Standard Pint foreground | 148 × 99 design px at X=218, Y=84; right anchor leaves 24 px inset. | [Drive Standard Pint PNG](https://drive.google.com/file/d/1UDlWLItY7KUmobiteljsIgho2TBwAgpv/view), source 1920 × 1280 px RGB/no alpha; contain, zero crop, above banner, inside 1 px `#93846C` boundary frames opaque cream backing. The fallback remains separate and is not overlaid on the normal detail path. |
+
+### Remaining gaps by frame and control
+
+- `03 Beer Detail · Not tried (302:2003)` — only “Mark tried” is currently exposed in this Day path. Like, Unlike, removal from Tried, Share overlay, beer-read retry and Tried/Liked-read retry are still absent or not verified in the color pilot. Detail Back was previously verified to Discover, but return paths from Passport and collection detail are not exercised here.
+- `06 Tried · Saving` / `07 Tried · Saved` — the saved states still have grayscale surfaces. The auto-confirm simulation must remain visibly identified; this is not the app’s server mutation result. The confirmation’s current explicit Back target is Discover and should be duplicated or otherwise made source-aware for any other origin.
+- `03 Beer Detail · Load error` and recovery variants — Retry, failure and original-source return paths were not run in this pass.
+- `01 Home (302:1818)` — hero still has “LIGHTHOUSE - COAST line-art placeholder”; hero does not yet use the actual Day artwork.
+- All pilot frames — narrow viewport and large text remain unchecked; four tabs, Home hotspots outside the tested Discover CTA, Share, state-control coverage and grayscale matching remain open.
+- `18 Collection Detail · Catalog (339:328)` shares the design and has a fixed Discover return target. `16 Collection Detail · In progress (302:2350)` is a separate personal instance with a fixed Passport return target. This intentionally preserves origin per instance; exact Present loop evidence is above.
+
+This update records actual saved Figma edits and Present observations. The native app remains untouched. Source inspection, Present observations, and simulator/backend checks are separate evidence classes; no award/progress values in this prototype are server-confirmed.
+
+### Latest continuation — detail controls and recovery (2026-12-10)
+
+This pass reopened the two working copies in fresh Chrome Present tabs and distinguished saved editor wiring from clicks in Present.
+
+| Check | Result and evidence |
+|---|---|
+| Day Home start | PASS: fresh Present opened 01 Home (302:1818). Home still visibly contains the LIGHTHOUSE - COAST line-art placeholder; replacement with selected Day artwork is not done. [Day Home Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-1818&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Day Home → Discover | PASS: clicked Discover a beer; Present reached 02 Discover (302:1947). |
+| Day Search result → beer detail | PASS: clicked View beer; Present reached 03 Beer Detail · Not tried (302:2003). Scroll exposes Mark tried and Like. At initial scroll position, the action area is below the fold; it is reachable by scrolling. |
+| Like destination | EDITOR WIRED; PRESENT CLICKED; VISUAL PARITY FAIL. Duplicated Like control node 346:338, label Like, X=24/Y=468, 342×52. Click destination set in Prototype inspector to 03 Beer Detail · Tried; Present reached 302:2282, showing B/P Beer artwork unavailable placeholder and grayscale styling rather than Heritage Day. Do not count Like/Unlike complete. [Like control in editor](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=346-338&page-id=302%3A1737) · [Observed Present target](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-2282&page-id=302%3A1737&starting-point-node-id=302%3A1818&show-proto-sidebar=1) |
+| Grayscale Home → Discover | PASS in fresh Present: Home 302:437 opened; Discover CTA click reached 302:566. [Grayscale Home Present](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=302-437&page-id=302%3A356&starting-point-node-id=302%3A437&show-proto-sidebar=1) |
+| Day recovery and save | Prior Present evidence remains: Mark tried → simulated Saving → Saved → View Passport reached Day Passport. This continuation did not re-run those clicks. Day card edits on Saving (302:2037) and Saved (302:2061) are editor-saved with #FFFCF5 surfaces and #93846C inside strokes; Present rendering of these edits is not rechecked. |
+| Read retries, save failure, status failure, Unlike, remove Tried, Share | NOT COMPLETE / no passing Present evidence. The beer-load retry surface exists at 03 Beer Detail · Load error; separate Tried/Liked-status read failure and save-mutation failure states with shipped behavior are not verified. No verified Unlike state, Tried record deletion return state, or native Share overlay in Day. |
+| Back from Search, Browse, Passport, collection detail; saved return per origin | NOT RUN in this continuation. Previously recorded Discover/catalog and Passport/personal collection loops remain as specified above; these do not establish all beer detail and saved-confirmation source returns. |
+| Narrow frame / large text | NOT RUN. |
+| Simulator/backend | NOT RUN. Present progress, Like, Tried, and save are illustrative only; no server or award claim. |
+
+### Current control/state gaps by node
+
+- 01 Home (302:1818): replace Lighthouse Coast placeholder with source artwork; preserve fallback only in missing-art variant.
+- 03 Beer Detail · Not tried (302:2003): Like 346:338 is a duplicated visual control, currently reaches grayscale 302:2282. It needs a Day-styled liked/record-present state and an explicit Unlike/delete-record transition. Add and Present-verify Share overlay and separate Tried/Liked status-read failure/retry.
+- 03 Beer Detail · Tried (302:2282): current target displays B/P placeholder artwork and grayscale styling. It does not meet Day detail parity. Add a distinct Unlike affordance/state and a remove-Tried action that remains on detail while representing deleted record.
+- 03 Beer Detail · Load error: beer-read failure has separate copy and Retry affordance in the existing frame; click behavior and recovery return to source need fresh Present verification.
+- 06 Tried · Saving (302:2037) and 07 Tried · Saved (302:2061): Day card colors/strokes were editor-saved, but not rechecked in Present this continuation. Saving remains labeled simulation, not the release server response. Release save failure has no dedicated retry action; proposed retry or timeout/Check Passport flow must remain labeled proposal.
+- All return origins and all recovery controls: exact source-preserving targets and click evidence still needed; present states alone do not verify behavior.
+- Responsive review: no narrow viewport or large-text run in this continuation.
+
+Source behavior remains pinned to release/2.0 SHA 349950abbbe7ccb77fd79a4f4f5212cdbd83717f and mobile PR #71. The release implementation allows Like to create a user-beer record, clears only the liked flag on Unlike, deletes the user-beer record when Tried is removed, refetches beer/status read queries on distinct Retry controls, uses native Share, and reports save mutation errors without a dedicated retry control. Present observations above are prototype behavior only; simulator/backend evidence is absent.
