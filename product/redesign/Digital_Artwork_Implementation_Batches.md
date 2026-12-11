@@ -53,6 +53,8 @@ One admin PR against master with the tool, manifest schema and examples, tests, 
 
 **Acceptance:** one coherent design with sample inputs and resolved outputs for a beer override, style default, category default, generic fallback, collection scene/stamp, absent asset, and Night variant absence. Review the current app and admin API contracts and check against in-flight Figma work.
 
+**Deliverable:** [Digital_Artwork_Mapping_Contract.md](Digital_Artwork_Mapping_Contract.md) (2026-12-11, proposed for Frank's review): roles and valid targets, per-role precedence with variant fallback, brewery-precedence recommendation, data model and stamp-uniqueness constraints, slot specifications traced to audit frames with provisional values labeled, admin preview requirements, worked examples with additive API shape, review workflows, and the TD-7 replacement proposal with Frank's decision list.
+
 ## Batch 3 — Canonical server data foundation
 
 **Depends on reviewed Batch 2 contract.** From current server release/2.0, make a server PR into release/2.0 for the minimum additive Prisma schema and canonical migration supporting asset identities, versioned variants, role-specific assignments and auditable assignment history. Establish referential integrity, active/published uniqueness, role validation, concurrency semantics, soft retirement, and reversible assignment history. Decide on typed foreign keys or another integrity-preserving design; avoid polymorphic references without enforceable ownership.
