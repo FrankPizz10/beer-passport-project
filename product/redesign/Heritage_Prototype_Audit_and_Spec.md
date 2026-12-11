@@ -845,7 +845,7 @@ This addendum supersedes the editor-wired-only status for the listed frames. Exi
 | Passport Tried 302:2120 | Reviewer error preview, label | 581:1131 | PASS; unavailable does not imply empty/not-started. Tried selected. |
 | 581:1131 | Reviewer Retry, body | 302:2120 | PASS; Tried selected on return. |
 | Home 302:1818 → Discover → Passport → Favorites 557:996 | Favorites loading preview, body and label (separate clicks) | 625:1234 | PASS both; Favorites visibly selected. |
-| 625:1234 | Return to loaded Favorites, body | 557:996 | PASS. Label click was attempted but did not yield a confirmed destination; keep label-only return check open. |
+| 625:1234 | Return to loaded Favorites, body | 557:996 | PASS. Return label click was confirmed in a fresh Present route: 625:1234 → 557:996. |
 | Favorites 557:996 | Favorites error preview, body and label (separate clicks) | 625:1265 | PASS both; Favorites remains selected; error is not empty. |
 | 625:1265 | Retry loaded Favorites, body and label (separate clicks) | 557:996 | PASS; returns to Favorites origin. |
 | Passport → My Passport 302:2316 → personal detail 302:2350 | Progress-loading preview, body; Return CTA, body and label | 581:1472 → 302:2350 | PASS; completion unknown until server read. |
@@ -868,8 +868,8 @@ Chrome Present exposed that the reviewer-only query explanation overlapped the s
 
 #### Evidence limits and open defects
 
-- **Open check:** Favorites loading Return button label-only result is not confirmed. Its body route passes. Favorites error preview body/label and Retry body/label pass.
-- **Open visual check:** Re-open the eight Personal/Catalog query frames in Present after removing the duplicate note and confirm titles are unobstructed; captures before the edit showed overlap.
+- Favorites loading Return body and label both pass to 557:996. Favorites error preview body/label and Retry body/label both pass.
+- **Post-edit visual evidence:** Chrome Present screenshots of progress-error Personal 581:1525 and progress-error Catalog 584:1251 show unobstructed titles and no duplicate reviewer note. Direct Present navigation to the other six frames was attempted, but the capture remained in Figma’s black loading view; their title layout remains not visually confirmed. The text-note removal itself is structurally confirmed for all eight.
 - **Present-clicked:** only rows and exact controls named in the table. The remaining Passport list/detail query route bodies, Retry body/label, and catalog return targets are distinct evidence.
 - **Editor wiring:** frame IDs, selected-state fills, parent-only interaction ownership, and the eight removed text nodes were inspected/edited via Figma MCP. Editor wiring alone is not counted as a Present click.
 - Prototype read/loading/empty/error states are reviewer examples. No backend state or persistence was exercised. No live awards, native share sheet, OS/device text scaling, grayscale parity, or accessibility behavior is claimed.
@@ -877,4 +877,4 @@ Chrome Present exposed that the reviewer-only query explanation overlapped the s
 
 #### Tool log for this continuation
 
-11 Figma MCP calls were used for bounded inspection/edit/readback, and 1 running-summary update. The first structure read did not emit its value because the script omitted the required return; the corrected call returned it. A clone-placement read found the two new preview controls on the page canvas rather than inside Passport content; both were reparented into the Favorites screen body and then visibly checked in Present. No quota/rate-limit error occurred. Chrome Present used fresh sessions. GitHub MCP reads/writes update this matrix and PR description; no merge was performed.
+This continuation used 11 Figma MCP calls, 16 GitHub MCP calls, and 1 running-summary update (28 total). Two Figma scripting attempts did not return the intended inspection data (missing return and an unavailable nodeRepl identifier); the corrected read succeeded. The clone-placement read found both new Favorites preview controls on the page canvas; they were reparented into the Passport screen body and verified. Two GitHub calls failed schema validation due to incorrect PR parameter names; corrected calls completed the audit and PR updates. No Figma quota/rate-limit blocker occurred. Chrome Present confirmed all requested route destinations listed above. No merge was performed.
