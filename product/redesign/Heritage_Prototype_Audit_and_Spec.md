@@ -796,4 +796,4 @@ The next Day slice should add the missing P-01/P-03/P-04/P-05/P-06 and C-01/C-02
 
 ### Tool log for this continuation
 
-Figma MCP used 16 calls total including session creation. Two edit/read attempts failed on incorrect or unavailable node IDs; both were corrected by setting the pilot page and resolving exact nested label IDs. **No quota/rate-limit error occurred.** Chrome Present used eight fresh tabs, including one initial Passport capture that rendered black and was rerun successfully in a fresh scrolled session. The audit separates Present clicks from structural readback.
+This continuation used 29 MCP calls total: 16 Figma calls including session creation, nine GitHub reads/writes, and one running-summary update, plus three earlier GitHub calls recorded before this final addendum. Two Figma ID attempts did not complete; both were corrected by setting the pilot page and resolving exact nested label IDs. **No quota/rate-limit error occurred.** Chrome Present used eight fresh tabs, including one initial Passport capture that rendered black and was rerun successfully in a fresh scrolled session. The audit separates Present clicks from structural readback.
