@@ -264,8 +264,12 @@ These are database-enforced, not service conventions:
   aborts with a conflict.
 - **Publish versus retirement locking:** every transaction that
   publishes, retires, or rolls back takes row locks in one global
-  order: asset row, then version row, then assignment rows, then the
-  artwork revision counter. Publication locks the asset and version
+  order: asset rows, then version rows, then assignment rows, then the
+  artwork revision counter. Within each class, rows are locked in
+  ascending primary-key order, so two transactions touching overlapping
+  sets of assets, versions, or assignments always contend for the same
+  first row instead of crossing. The revision counter is a single row
+  and always last. Publication locks the asset and version
   rows and re-checks assignability (2.5) under those locks; asset or
   version retirement takes the same locks before changing status.
   Exactly two outcomes are possible: retirement commits first and the
@@ -274,9 +278,16 @@ These are database-enforced, not service conventions:
   with the new pin resolving under the retired-version rule (2.5).
   There is no interleaving where a publication slips past a retirement
   check. The fixed lock order prevents deadlocks between concurrent
-  publish, retire, and rollback transactions; a transaction that still
-  deadlocks against unrelated work aborts and is reported as a
-  conflict, never retried silently.
+  publish, retire, and rollback transactions that follow it. A
+  database-detected deadlock can still occur against work outside this
+  protocol; the victim transaction aborts in full (no state change, no
+  audit rows, no revision increment) and the reviewer receives the same
+  conflict response as a uniqueness race, with guidance to re-check the
+  current published state and re-confirm. Publication is never retried
+  automatically after a deadlock, because the state it was confirmed
+  against may have changed. Batch 3 acceptance includes a forced
+  deadlock test proving the abort, the conflict response, and the
+  absence of partial audit.
 
 ### 2.4 Collection stamp uniqueness
 
@@ -717,16 +728,39 @@ response carries `artwork_revision`. Cache keys for resolved artwork
 include the revision, so any publication invalidates resolved-artwork
 caches deterministically without enumerating affected beers; derivative
 bytes stay immutable and cacheable by hash regardless of revision.
-Client revalidation is specified, not left to taste: every
-artwork-bearing response carries `artwork_revision`, and list and
-detail responses use it in their HTTP validator (ETag), so conditional
-requests revalidate cheaply. A client that sees a revision newer than
-the one its cached resolved artwork was fetched under discards those
-cache entries and refetches resolved artwork on the next surface load;
-it never mixes roles resolved under two revisions on one surface.
-Stale-while-revalidate is permitted for at most one surface load, so a
-publication or rollback is visible by the second view at the latest,
-and derivative bytes remain immutable and hash-addressed throughout.
+Client revalidation is specified, not left to taste:
+
+- **When:** on app foreground, on each surface load that displays
+  artwork, whenever any response carries an `artwork_revision` newer
+  than the cached one, and when cached resolved artwork exceeds a
+  provisional 24-hour TTL. Revalidation is piggybacked on the surface's
+  normal data request where one exists; artwork never triggers a
+  standalone polling loop.
+- **How:** conditional request using the revision-bearing ETag. A 304
+  refreshes the TTL and keeps cached resolution; a 200 replaces it
+  atomically per surface, never mixing roles resolved under two
+  revisions on one surface. Derivative bytes are immutable and
+  hash-addressed, so revalidation moves metadata, not image payloads,
+  unless assignments actually changed.
+- **Offline:** cached resolved artwork and cached derivatives keep
+  rendering with no expiry while offline; missing derivatives fall back
+  to bundled art per role. Staleness is unbounded offline by necessity.
+  On reconnect, the next surface load revalidates before treating
+  cached resolution as current.
+- **Failed requests:** a failed revalidation (network error, 5xx)
+  keeps serving the last good resolved artwork, retries with backoff
+  on later surface loads, and never blanks a surface or drops to
+  initials while a previous resolution exists. A derivative that fails
+  to load renders bundled fallback for that role only and is retried on
+  a later load, not in a tight loop.
+- **Freshness promise, qualified:** when the client is online and
+  revalidation succeeds, a publication or rollback is visible by the
+  second view of an affected surface at the latest
+  (stale-while-revalidate bounded to one surface load). Offline or
+  failing requests extend staleness until the first successful
+  revalidation; the promise bounds client behavior, not network
+  availability, and no surface ever shows a mix of two revisions.
+
 Admin preview always resolves at the current revision plus the draft
 under review, labeled as such.
 
@@ -918,7 +952,10 @@ conversion, duplicate non-transfer, and failed-import retention;
 artwork-revision increment exactly once per committed publication;
 generic-versus-designated stamp collision refusal in both directions;
 publish-versus-retire races resolving to exactly one of the two
-specified outcomes with no deadlock under the fixed lock order; and
+specified outcomes; multi-row lock acquisition in stable
+primary-key order within each lock class; a forced database deadlock
+aborting cleanly with a conflict response, no partial audit, and no
+automatic retry; and
 rollback to a retired version refused, then succeeding after audited
 un-retirement. Batch 3 does not depend on final Figma dimensions, delivery
 choice, or vault import. Provisional Figma values (slot aspects, hero
