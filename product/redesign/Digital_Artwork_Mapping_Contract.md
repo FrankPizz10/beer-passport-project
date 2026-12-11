@@ -66,12 +66,15 @@ Only these combinations are valid; the database enforces them (section 2).
 | Category | default | default | no | no | no |
 | Brewery | brewery surfaces only (see 1.4) | no | no | no | no |
 | Collection | designated scene | no | designated stamp (unique) | no | no |
-| Global component | default | default | no | designated cover | designated |
+| Global component | default | default | generic stamp only (2.4) | designated cover | designated |
 
 Global components are named slots, not rows a reviewer invents:
 `home.hero`, `screen.empty_state`, `screen.recovery`, `app.icon`,
 `app.splash`, `passport.cover`, plus the per-role global defaults
-`global.scene.default` and `global.glassware.default`.
+`global.scene.default`, `global.glassware.default`, and
+`global.stamp.generic` (the shared generic fallback stamp, 2.4). The
+generic stamp slot is the only global target valid for the
+`collection_stamp` role, and it is not a collection designation.
 
 Assignments key on stable database IDs (beer, style, category, brewery,
 collection), never on names or filenames. Nothing is inferred from a
@@ -259,6 +262,21 @@ These are database-enforced, not service conventions:
 - **Concurrency guard:** status-predicate updates, matching the existing
   admin decision pattern; a concurrent transition matches zero rows and
   aborts with a conflict.
+- **Publish versus retirement locking:** every transaction that
+  publishes, retires, or rolls back takes row locks in one global
+  order: asset row, then version row, then assignment rows, then the
+  artwork revision counter. Publication locks the asset and version
+  rows and re-checks assignability (2.5) under those locks; asset or
+  version retirement takes the same locks before changing status.
+  Exactly two outcomes are possible: retirement commits first and the
+  publication then sees the retired state and is refused with a clear
+  error, or publication commits first and retirement proceeds afterward
+  with the new pin resolving under the retired-version rule (2.5).
+  There is no interleaving where a publication slips past a retirement
+  check. The fixed lock order prevents deadlocks between concurrent
+  publish, retire, and rollback transactions; a transaction that still
+  deadlocks against unrelated work aborts and is reported as a
+  conflict, never retried silently.
 
 ### 2.4 Collection stamp uniqueness
 
@@ -270,9 +288,18 @@ compare), but publishing a second collection with an already-published
 stamp is refused with a conflict naming the owning collection.
 
 Enforcement: partial unique index on `artwork_assignments (asset_id)
-WHERE role = 'collection_stamp' AND status = 'published'`. Variants and
-versions of the same stamp identity do not create loopholes, because
-uniqueness is on the asset, not the version.
+WHERE role = 'collection_stamp' AND status = 'published'`. The index
+deliberately spans both collection targets and the
+`global.stamp.generic` slot, which reconciles the two rules: a stamp
+asset may be published in exactly one place, either as one collection's
+designated stamp or as the shared generic stamp, never both and never
+for two collections. Publishing the generic stamp therefore cannot
+collide with a designation, and designating the current generic stamp
+for a collection is refused until the generic slot is moved to another
+asset. Variants and versions of the same stamp identity do not create
+loopholes, because uniqueness is on the asset, not the version. Until a
+generic assignment is published, the bundled hop stamp fills the slot
+client-side under the same `generic_fallback` labeling.
 
 Exceptions and legacy handling:
 
@@ -341,7 +368,14 @@ Exceptions and legacy handling:
   version of the same assignment) in one transaction, recorded as
   `rolled_back` with the superseded reference. Because versions and
   derivatives are immutable and hash-pinned, rollback restores exact
-  bytes, not a re-render.
+  bytes, not a re-render. Rollback is a publication and obeys the same
+  assignability gates: if the version being rolled back to has since
+  been retired, the rollback is refused, naming the retired version.
+  The explicit recovery paths are un-retiring that version (a
+  `retired` to `approved` transition, audited, refused while its asset
+  is retired) and then rolling back, or publishing a replacement
+  assignment instead. Rollback never silently resurrects retired art,
+  and a refused rollback changes nothing.
 - **Retire an asset or version:** blocks new assignments and new
   publications; existing published assignments keep resolving until
   replaced, so retirement never blanks a live surface. Admin shows
@@ -661,7 +695,14 @@ global glassware default = `glassware:standard-pint` v2.
    who earned the badge; earned status shows as text. When a designated
    stamp is published later, that user immediately sees it in earned
    treatment.
-8. **Missing Night variant.** `scene:daytona` v1 has Day only. A Night
+8. **Generic stamp collision.** The hop stamp asset is published in
+   `global.stamp.generic`. A reviewer tries to designate it for
+   collection `Hop Trail`: publication is refused by the uniqueness
+   index, naming the generic slot. Moving the generic slot to the
+   anchor stamp first frees the hop stamp for designation. At no point
+   do two collections, or a collection and the generic slot, share a
+   published stamp asset.
+9. **Missing Night variant.** `scene:daytona` v1 has Day only. A Night
    request resolves the same assignment and serves the Day variant with
    `variant_fallback: "day_for_night"`; presentation on a Day matte card
    is the pending visual proposal from 1.5. It does not substitute the
@@ -676,9 +717,18 @@ response carries `artwork_revision`. Cache keys for resolved artwork
 include the revision, so any publication invalidates resolved-artwork
 caches deterministically without enumerating affected beers; derivative
 bytes stay immutable and cacheable by hash regardless of revision.
-Clients may cache resolved artwork per revision and must revalidate
-when a response shows a newer revision. Admin preview always resolves
-at the current revision plus the draft under review, labeled as such.
+Client revalidation is specified, not left to taste: every
+artwork-bearing response carries `artwork_revision`, and list and
+detail responses use it in their HTTP validator (ETag), so conditional
+requests revalidate cheaply. A client that sees a revision newer than
+the one its cached resolved artwork was fetched under discards those
+cache entries and refetches resolved artwork on the next surface load;
+it never mixes roles resolved under two revisions on one surface.
+Stale-while-revalidate is permitted for at most one surface load, so a
+publication or rollback is visible by the second view at the latest,
+and derivative bytes remain immutable and hash-addressed throughout.
+Admin preview always resolves at the current revision plus the draft
+under review, labeled as such.
 
 Fallback behavior is one matrix for every surface; no surface invents
 its own:
@@ -725,9 +775,14 @@ duplicate review, and historical image decisions are preserved exactly.
    decision approves content and records that inherited art was shown.
    No per-beer assignment row is created for inherited art.
 4. Choosing an override opens a role-compatible picker (published
-   assets of the right role only), previews draft versus inherited, and
-   on approval creates and publishes the beer override assignment in the
-   same audited flow. Overrides are deliberate and rare by design.
+   assets of the right role only) and previews draft versus inherited.
+   What approval records depends on whether a canonical beer exists:
+   for an existing beer, approval creates and publishes the override
+   assignment in the same audited flow; for a discovery candidate with
+   no beer ID yet, approval records an override intent and conversion
+   to a published assignment happens only inside the import
+   transaction (6.5). Candidate approval alone never publishes an
+   assignment. Overrides are deliberate and rare by design.
 5. Missing style/category art shows the generic fallback with a warning
    and a link to create the default; it never blocks beer approval
    solely for lack of custom art.
@@ -859,8 +914,13 @@ winner, one conflict response, and no partial audit; stamp-uniqueness
 arbitration across two collections; lifecycle gates (draft assignment
 previewing draft art, publication refusing unapproved asset or version,
 retired version still resolving for existing pins); candidate intent
-conversion, duplicate non-transfer, and failed-import retention; and
-artwork-revision increment exactly once per committed publication. Batch 3 does not depend on final Figma dimensions, delivery
+conversion, duplicate non-transfer, and failed-import retention;
+artwork-revision increment exactly once per committed publication;
+generic-versus-designated stamp collision refusal in both directions;
+publish-versus-retire races resolving to exactly one of the two
+specified outcomes with no deadlock under the fixed lock order; and
+rollback to a retired version refused, then succeeding after audited
+un-retirement. Batch 3 does not depend on final Figma dimensions, delivery
 choice, or vault import. Provisional Figma values (slot aspects, hero
 heights, stamp sizes, gutters) are rechecked against the colored pilot
 frames before Batch 7 mobile integration, and any change updates
