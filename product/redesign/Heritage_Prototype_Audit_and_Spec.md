@@ -1,7 +1,7 @@
 # Heritage Prototype Audit and Pilot Specification
 
 **Audit date:** 2026-12-10  
-**App redesign baseline:** `FrankPizz10/beer-passport` branch `release/2.0`, commit [`349950abbbe7ccb77fd79a4f4f5212cdbd83717f`](https://github.com/FrankPizz10/beer-passport/commit/349950abbbe7ccb77fd79a4f4f5212cdbd83717f)  
+**App redesign baseline:** `FrankPizz10/beer-passport` branch `release/2.0`, originally audited at [`349950abbbe7ccb77fd79a4f4f5212cdbd83717f`](https://github.com/FrankPizz10/beer-passport/commit/349950abbbe7ccb77fd79a4f4f5212cdbd83717f); current source rechecked at [`639d747649de342a7eef15b4f37734a30ddf4f5f`](https://github.com/FrankPizz10/beer-passport/commit/639d747649de342a7eef15b4f37734a30ddf4f5f)  
 **Hub source:** `FrankPizz10/beer-passport-project`, handoff branch `docs/heritage-prototype-agent-handoff`, handoff commit `e33d5bcf66339f6ec9ef68b52d5b1208dac86d97`  
 **Figma file:** [BeerPassport — Heritage Prototype](https://www.figma.com/design/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=94-415)  
 **Prototype:** [01 · Grayscale clickable flow](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=2-2&starting-point-node-id=2%3A2&show-proto-sidebar=1)  
@@ -622,7 +622,7 @@ Source-specific Back-to-beer checks in the preceding 2026-12-11 table are Presen
 
 ### Visual and asset handoff
 
-The existing Day Home and beer-detail artwork placements remain the current approved pilot placements: Lighthouse Coast Day source 2187 × 528 px RGB/no alpha, Home slot 302 × 72 design px FIT/no crop; detail banner X=0/Y=84 at 390 × 94 FIT/no crop. Standard Pint is 1920 × 1280 px RGB/no alpha, detail X=218/Y=84 at 148 × 99 contain/no crop, above the banner. Its opaque cream backing is visibly bounded against the hero; proposed treatment is retain the 1 px `#93846C` outline and review a transparent cutout or a tightly matched cream matte before wider rollout. The pilot’s primary surfaces, cards, borders, type, navigation, and buttons use the Heritage Day styling visible in Home, Discover, detail, Passport, and collection frames. Detached nested controls remain a maintainability cost; after fixing these reaction conflicts, define a small documented button pattern that keeps hit area and label under one tested action without reintroducing inherited reactions.
+The current Day Home and beer-detail artwork placements are the pilot treatment proposed for Frank’s visual review: Lighthouse Coast Day source 2187 × 528 px RGB/no alpha, Home slot 302 × 72 design px FIT/no crop; detail banner X=0/Y=84 at 390 × 94 FIT/no crop. Standard Pint is 1920 × 1280 px RGB/no alpha, detail X=218/Y=84 at 148 × 99 contain/no crop, above the banner. Its opaque cream backing is visibly bounded against the hero; proposed treatment is retain the 1 px `#93846C` outline and review a transparent cutout or a tightly matched cream matte before wider rollout. The pilot’s primary surfaces, cards, borders, type, navigation, and buttons use the Heritage Day styling visible in Home, Discover, detail, Passport, and collection frames. Detached nested controls remain a maintainability cost; after fixing these reaction conflicts, define a small documented button pattern that keeps hit area and label under one tested action without reintroducing inherited reactions.
 
 ### Prioritized rollout from the 52-row matrix
 
@@ -648,7 +648,7 @@ Do not expand the current pass to all remaining screens. Deliver each batch as a
 3. Decide whether a save timeout gets a new Check Passport/retry recovery; this changes behavior beyond current release and needs server semantics.
 4. Confirm Updates vs Activity naming and any product copy that differs from app behavior.
 5. Confirm Night token ownership and contrast direction.
-6. Confirm the opaque pint treatment (outlined cream matte vs approved transparent-cutout asset).
+6. Review the opaque pint backing treatment (outlined cream matte as shown, or a transparent cutout if an approved source asset becomes available).
 
 ### Tool and work log
 
@@ -704,3 +704,94 @@ A visual follow-up remains: the reviewer label, Back link, and title on My Passp
 
 - Figma MCP: 13 calls total (11 successful, 2 failed edit attempts, no quota-blocked call). First edit attempt was rejected because the NODE reaction omitted transition (validator: Required value missing at [0].action.transition). Second attempt returned: “Please update the actions field instead of the action field in order to prevent data loss.” The edit succeeded after supplying the reaction actions array with transition: null. No rate/quota error occurred.
 - Chrome Present: six fresh tabs covering the paths above. Browser screenshots were used for routine checks; Figma MCP was used for targeted edits and structural reads.
+
+
+## Passport and collections follow-up — 2026-12-11
+
+This section supersedes earlier Passport/catalog interaction verification limits and the prior “tight header” note. It reports structural Figma inspection separately from Chrome Present clicks. It also starts the bounded Passport and collections design batch; the matrix below records what the existing Day frames cover and what still needs a Day state design.
+
+### Current release source and behavior boundary
+
+The working mobile checkout is clean on `release/2.0` at `639d747649de342a7eef15b4f37734a30ddf4f5f`. The earlier audit SHA `349950abbbe7ccb77fd79a4f4f5212cdbd83717f` is an ancestor. The release branch has advanced through PR #75; relevant theme docs now say legacy aliases are Day-only and will not adapt to Night. The Like/Tried/Share contract relevant here is unchanged: Like posts an upsert with `liked=true` and can create a user-beer row; Unlike writes `liked=false` and retains the row’s Tried field; removing Tried deletes the user-beer row. No mobile code was changed in this design continuation.
+
+### Interaction pattern and structural readback
+
+Cloned detail controls repeatedly carried nested label reactions that could override the larger visible action. The reusable Figma pattern is now:
+
+1. Put one click reaction on the complete outer button hit area, with the per-source destination set on that button instance.
+2. Keep the nested label reaction-free. A click on the label then bubbles to the outer hit area and cannot invoke an inherited older destination.
+3. After cloning, inspect the parent and child reaction lists; test both the button body and label in Present before treating the clone as verified.
+4. Keep source-specific button instances detached where needed to prevent component-level inherited reactions. Do not reconnect a clone to an old component reaction merely to restore a component link.
+
+In the four unliked and four liked Day detail frames, nested label reactions were cleared from the Mark tried/Tried, Like/Unlike, and Share controls (24 label nodes total). Outer control reactions were retained, including each source-specific state and Share destination. Back labels had no nested reaction; the parent Back reactions remain source-specific. No component links were restored. Several source-specific buttons remain detached; the exact count of detached nodes was not re-measured. A maintainable follow-up is to create a reaction-free shared button component and apply a single outer reaction per instance, then regression-test each source route.
+
+### Chrome Present: fresh source-origin detail checks
+
+These checks began in two new Chrome Present tabs at Home after the parent-only pattern was applied. “Destination” is the visible Present frame URL after the click.
+
+| Source frame / natural entry | Clicked control | Destination | Result |
+|---|---|---|---|
+| Home `302:1818` → Passport tab → Passport `302:2120` → View beer → Passport-origin detail `417:550` | Like label | Liked Passport detail `417:586` | PASS, visible detail remains Orchard Amber and shows Unlike. |
+| `417:586` | Unlike button body | Passport-origin detail `417:550` | PASS, shows Like. |
+| `417:550` | Like button body | `417:586` | PASS. |
+| `417:586` | Unlike label | `417:550` | PASS. |
+| `417:550` | Back to Passport button | Passport list `302:2120` | PASS, returns to the Passport Tried origin. |
+| Home `302:1818` → Discover CTA `302:1947` → Discover tab → catalog list `302:1924` → View collection → catalog detail `339:328` → Orchard Amber row → catalog-origin detail `417:902` | Like label | Liked catalog detail `417:938` | PASS, shows Unlike. |
+| `417:938` | Unlike button body | Catalog-origin detail `417:902` | PASS, shows Like. |
+| `417:902` | Like button body | `417:938` | PASS. |
+| `417:938` | Unlike label | `417:902` | PASS. |
+| `417:902` | Back to catalog detail button | Catalog detail `339:328` | PASS, returns to the global catalog collection. |
+
+The personal path was also re-entered naturally after the header edit: Passport `302:2120` → My Passport `302:2316` → Coastal Classics View → personal detail `302:2350` → Orchard Amber row → personal beer detail `417:735`. Like label `417:735` → `417:771`; Unlike body `417:771` → `417:735`; Like body `417:735` → `417:771`; Unlike label `417:771` → `417:735`; Back button `417:735` → personal collection detail `302:2350`. All five results passed. This personal path and the catalog path remain separate.
+
+The first attempted Passport Present label click left a black canvas and unchanged frame URL `417:550`; it was inconclusive. A fresh session with the action controls fully scrolled into view then passed all body/label checks and Back. Treat the first capture as a transient verification anomaly, not as a confirmed interaction failure.
+
+### Header spacing and responsive specimen evidence
+
+The My Passport header in `302:2316` is now stacked with the reviewer label at y=51, Back at y=70, and “My Passport” at y=98. Personal collection detail `302:2350` uses reviewer label y=51, Back y=73, and title y=104. The two screens were viewed in Present after the spacing edit; the reviewer note, Back link, and title are individually legible with no visible overlap.
+
+The existing Figma specimens demonstrate only these frame behaviors:
+
+- **320 px detail specimen `417:1145`:** on first view, lower actions sit below the visible viewport. A vertical scroll reveals Mark tried, Like, Share, the approximation note, and the four bottom tabs. The controls are reachable and fit the 320 px frame width. This does not demonstrate native device text scaling.
+- **Large-text specimen `417:1183` (390 × 890):** the beer title and facts wrap; scrolling reveals the action buttons and bottom tabs. In the observed lower view, only the trailing word “approximation.” is visible immediately below Share; the full Share explanation was not visible in that capture and its clearance from the Share button is tight. Do not treat this static specimen as system text-scaling verification.
+
+The Day detail screens identify Share as a visual native-share approximation; there was no operating-system share sheet, persistence, backend, or live award check.
+
+### Passport and collections matrix reconciliation
+
+This is a row-level update to the existing 52-row matrix. “Grayscale” describes the earlier clickable source copy; “Day” describes the editable Heritage interactive pilot. A Present result is not inferred from a matching editor reaction.
+
+| Matrix row | Grayscale source comparison | Release/2.0 source comparison | Day frame/state and evidence | Status / remaining Day work |
+|---|---|---|---|---|
+| P-01 Tried/Favorites selector | Passport Tried exists (`2:42`); grayscale does not demonstrate a Favorites selector in the observed frame. | `YourBeersScreen` exposes separate Tried and Favorites selections and separate queries. | Tried list `302:2120` is Present-visible; linked beer route passed. No Day Favorites selector/list frame is present. | **PARTIAL.** Design Favorites and selected/unselected segment states using the Day Passport card/nav pattern. |
+| P-02 Passport beer row and return | Tried row is present in grayscale Passport `2:42`. | Row navigates to Beer detail; stack Back returns to the prior Passport context. | Natural Home→Passport→View beer reached `417:550`; Back returned to `302:2120`. | **PASS for Tried route.** Favorites-origin detail should reuse the same source-key pattern after Favorites design exists. |
+| P-03 Passport loading/error/empty | Grayscale includes Tried empty `2:37`; no separately observed Passport request-error variant. | `YourBeersScreen` supports profile/query loading, profile/query error with Retry, and empty Tried or Favorites results. | Day Tried empty frame `302:2070` and populated Tried `302:2120` exist. No Day Favorites-empty, list-loading, or read-error frame was found in the interactive pilot. | **PARTIAL.** Complete Day loading/error and distinct empty Tried/Favorites states; retry must preserve selection. |
+| P-04 My collections | Grayscale collections/badges flow includes `37:655`, in-progress `37:700`, and complete `37:746`; values are illustrative. | `PassportCollectionsSections` derives personal started/not-started groups from collection plus badge reads; failed reads must not be presented as “not started.” | Day My Passport `302:2316` shows separate My collections and My badges sections; My Passport→collection route `302:2316`→`302:2350` was Present-clicked via View. | **PARTIAL.** Day sample in-progress card is present; add source-backed not-started, loading, empty, and separate collection/progress read-error states. |
+| P-05 My badges | Grayscale badge overview `37:655` and completed/earned example `37:746`; examples are not live awards. | `YourBadgesScreen` and `PassportCollectionsSections` read badge states from the server; only returned state may be shown. | Day `302:2316` includes sample “First Pour / Earned” and “Style Explorer / Not yet”; text labels states illustrative/server-confirmed. | **PARTIAL.** Keep counts/awards illustrative; reconcile whether the summary surface includes unearned badge previews with the exact response contract and show Retry/empty states. |
+| P-06 Passport collection/badge read states | Grayscale frames show populated/sample states, not the source’s read pending/error branches. | Collections and badges queries expose pending/error/refetch paths; empty/not-started requires successful reads. | Day `302:2316` is populated-only; no Day loading/error/empty-read variants were found. | **OPEN Day states.** Add section-level pending/error and successful empty states without treating failed reads as zero progress. |
+| C-01 Discover catalog | Grayscale has All Collections `49:417` as global catalog. | `AllCollectionsScreen` supports loading, retryable error, empty, and result list. | Fresh Home→Discover `302:1947`→Discover tab→All Collections `302:1924` was clicked; global browse is clearly labelled Collections. | **PASS loaded loop;** catalog loading/empty/error Day states remain to be designed/reconciled. |
+| C-02 Personal collection entry/detail/return | Grayscale personal collection entry and detail are separate from All Collections. | Passport collection row opens collection by ID; detail is reached on the navigation stack. | My Passport `302:2316` View→personal detail `302:2350`; Back on beer detail `417:735` returned to `302:2350`. | **PASS loaded path.** Add explicit collection Back-to-Passport verification and Day query-state variants. |
+| C-03 Collection beer row/detail/return | Grayscale collection detail lists member beers; row behavior is source-specific. | Collection beer row opens shared Beer screen; goBack returns to collection detail. | Personal detail `302:2350` Orchard row→`417:735` and Back→`302:2350`; catalog detail `339:328` Orchard row→`417:902` and Back→`339:328`. Both clicked in fresh Present. | **PASS loaded paths.** Preserve each origin when building any recovery variants. |
+| C-04 Progress/completion | Grayscale `37:700`/ `37:746` show in-progress/complete samples. | Progress is badge/server-derived; completion must not be computed from local Tried state. | Day personal `302:2350` shows 2 of 4 and 50%; its note says sample progress and server provides completion state. | **PASS as labelled prototype sample only.** Counts are illustrative, not live. |
+| C-05 Badge award | Grayscale completed state shows an earned-badge example. | Badge award/earned field comes from server; award criteria remain a backend contract. | Day personal detail badge preview and My Passport badges are visibly marked sample/illustrative. | **PASS as labelled sample only.** Live awards are not verified. |
+
+The next Day slice should add the missing P-01/P-03/P-04/P-05/P-06 and C-01/C-02 read states before calling this batch complete. Reuse the Day 4-tab bar, cream canvas, navy action buttons, outlined surface cards, typography, vertical scroll rules, and parent-only button pattern. Grayscale parity remains row-by-row work and is not complete.
+
+### Product decisions and visual proposals
+
+- **Tried removal:** maintain the app’s release wording that the Tried action removes the user-beer record. Do not add copy that implies the Like survives the delete. Any different behavior requires Frank’s decision and a source change.
+- **Sample data:** Passport counts, collection progress, earned/not-earned examples, and awards are illustrative. They do not claim saved user data or live server results.
+- **Outlined pint backing:** the current outlined cream backing is a pilot treatment proposed for Frank’s visual review. It is not described as approved. A transparent cutout or matched matte would require a suitable source asset and review.
+- **Night tokens and save-timeout recovery:** remain separate product decisions and are not changed here.
+
+### Evidence classification and unresolved limits
+
+- **Present-clicked:** Passport-origin Like/Unlike body and label (417:550↔417:586), Passport Back (417:550→302:2120), personal collection-origin Like/Unlike body and label (417:735↔417:771), personal Back (417:735→302:2350), catalog-origin Like/Unlike body and label (417:902↔417:938), and catalog Back (417:902→339:328). My Passport collection View and collection beer rows were followed naturally.
+- **Editor structure only:** parent-only reaction pattern and preserved source destinations on all four detail contexts were read structurally. Source-specific browse reactions and detached component status were not fully re-audited in this continuation. Any route not named in the Present table is not claimed clicked.
+- **Source contract:** mobile `release/2.0` at SHA `639d747649de342a7eef15b4f37734a30ddf4f5f`; baseline SHA remains the earlier ancestor. No app changes were made.
+- **Simulation / device limits:** Figma states and sample counts are prototype illustrations. Persistence, backend mutation behavior, native sharing, live awards, and operating-system text scaling remain app/device verification.
+- **Unresolved design gap:** the Day Passport/collection batch is not complete until the source-supported Favorites and loading/empty/error variants in the reconciliation table are designed and Present-checked. The active loaded paths are verified.
+
+### Tool log for this continuation
+
+Figma MCP used 15 calls total including session creation. Two edit/read attempts failed on incorrect or unavailable node IDs; both were corrected by setting the pilot page and resolving exact nested label IDs. **No quota/rate-limit error occurred.** Chrome Present used seven fresh tabs, including one initial Passport capture that rendered black and was rerun successfully in a fresh scrolled session. The audit separates Present clicks from structural readback.
