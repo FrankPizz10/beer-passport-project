@@ -742,6 +742,8 @@ These checks began in two new Chrome Present tabs at Home after the parent-only 
 | `417:938` | Unlike label | `417:902` | PASS. |
 | `417:902` | Back to catalog detail button | Catalog detail `339:328` | PASS, returns to the global catalog collection. |
 
+The Browse-origin detail was also rechecked after clearing its nested reactions in a fresh Home-started Present tab: Home `302:1818` → Discover `302:1947` → Browse `417:330` → Orchard Amber → detail `417:360`. Like label `417:360` → liked `417:396`; Unlike body `417:396` → unliked `417:360`; Like body `417:360` → `417:396`; Unlike label `417:396` → `417:360`; Back `417:360` → Browse `417:330`. All five results passed after the parent-only pattern was applied.
+
 The personal path was also re-entered naturally after the header edit: Passport `302:2120` → My Passport `302:2316` → Coastal Classics View → personal detail `302:2350` → Orchard Amber row → personal beer detail `417:735`. Like label `417:735` → `417:771`; Unlike body `417:771` → `417:735`; Like body `417:735` → `417:771`; Unlike label `417:771` → `417:735`; Back button `417:735` → personal collection detail `302:2350`. All five results passed. This personal path and the catalog path remain separate.
 
 The first attempted Passport Present label click left a black canvas and unchanged frame URL `417:550`; it was inconclusive. A fresh session with the action controls fully scrolled into view then passed all body/label checks and Back. Treat the first capture as a transient verification anomaly, not as a confirmed interaction failure.
@@ -794,4 +796,4 @@ The next Day slice should add the missing P-01/P-03/P-04/P-05/P-06 and C-01/C-02
 
 ### Tool log for this continuation
 
-Figma MCP used 15 calls total including session creation. Two edit/read attempts failed on incorrect or unavailable node IDs; both were corrected by setting the pilot page and resolving exact nested label IDs. **No quota/rate-limit error occurred.** Chrome Present used seven fresh tabs, including one initial Passport capture that rendered black and was rerun successfully in a fresh scrolled session. The audit separates Present clicks from structural readback.
+Figma MCP used 16 calls total including session creation. Two edit/read attempts failed on incorrect or unavailable node IDs; both were corrected by setting the pilot page and resolving exact nested label IDs. **No quota/rate-limit error occurred.** Chrome Present used eight fresh tabs, including one initial Passport capture that rendered black and was rerun successfully in a fresh scrolled session. The audit separates Present clicks from structural readback.
