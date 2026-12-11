@@ -547,3 +547,20 @@ Present clicks exposed stale inherited reactions on nested button-label instance
 - Large-text review is a visual specimen only; secondary-action clickability at operating-system text scaling is not established.
 - Night styling is a separate review item and is not included in this Day continuation.
 - The grayscale journey was not changed in this continuation; its existing evidence and audit rows remain separate.
+
+### Origin-specific save-failure routing follow-up — 2026-12-10
+
+A final structural read found stale inherited label reactions on each cloned save-failure frame. Those child reactions could route to the shared Saving frame even though the outer buttons had source-specific targets. The eight visible buttons were detached from their component instances, stale child reactions cleared, and the secondary labels corrected to name their true origin. This repairs the source context while keeping the failure copy aligned with release behavior (save not confirmed; no dedicated retry control).
+
+| Failure frame | Back to beer detail | Secondary return |
+|---|---|---|
+| Browse `417:493` | `417:360` | Return to Browse `417:330` |
+| Passport `417:683` | `417:550` | Return to Passport `302:2120` |
+| Personal collection `417:868` | `417:735` | Back to collection `302:2350` |
+| Discover catalog collection `417:1035` | `417:902` | Back to catalog `339:328` |
+
+**Present results:** clicked Browse failure → Back to beer → Browse-origin beer detail (PASS); Browse failure → Return to Browse (PASS); Passport failure → Return to Passport (PASS); personal-collection failure → Back to collection detail (PASS); catalog failure → Back to catalog detail (PASS). Main Search/Discover save failure `411:383` → Back to beer `302:2003` and Return to Discover `302:1947` also passed after its label reaction repair. The three source-specific Back-to-beer routes outside Browse have correct editor destinations and cleared inherited label reactions, but were not separately clicked in Present; treat those as **editor-wired**, not Present-verified.
+
+Present starts: [Browse save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-493&page-id=302%3A1737&starting-point-node-id=417%3A493&show-proto-sidebar=1) · [Passport save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-683&page-id=302%3A1737&starting-point-node-id=417%3A683&show-proto-sidebar=1) · [Personal-collection save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-868&page-id=302%3A1737&starting-point-node-id=417%3A868&show-proto-sidebar=1) · [Catalog save failure](https://www.figma.com/proto/pCcCoU0GnL98jS7Ose8sVO/BeerPassport-%E2%80%94-Heritage-Prototype?node-id=417-1035&page-id=302%3A1737&starting-point-node-id=417%3A1035&show-proto-sidebar=1).
+
+No backend/simulator call occurred; failures and returns remain illustrative Figma behavior.
