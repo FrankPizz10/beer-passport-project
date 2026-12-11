@@ -98,6 +98,8 @@ Compare signed private delivery against CDN delivery of approved derivatives, in
 
 API changes should be additive and versioned or otherwise backward compatible. Specify the resolved scene and foreground separately, variant, version, placement metadata or placement-contract version, and fallback. Keep old clients functional; preserve the existing image fields and behavior until a measured migration and deprecation plan is approved. Handle absent/malformed/deleted/retired art, failed processing, concurrent assignment changes, and batch queries without per-card request explosions.
 
+For agent-ready milestones and the first implementation handoff, see [Digital Artwork Implementation Batches](Digital_Artwork_Implementation_Batches.md).
+
 ## Work sequence and acceptance
 
 1. **Inventory and placement specification:** inventory all vault folders with source IDs, dimensions, transparency, sheet/individual status, Day/Night pairs, ownership/permission records, and proposed role. Map Figma components to image slots, safe areas, overlay clearances, and fallbacks. Produce a reviewed candidate list, not an automatic production import.
