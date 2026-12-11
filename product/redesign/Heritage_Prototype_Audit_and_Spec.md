@@ -653,3 +653,54 @@ Do not expand the current pass to all remaining screens. Deliver each batch as a
 ### Tool and work log
 
 Figma MCP calls used in this continuation: **16 total** (one session create, two metadata reads, one interaction-context read, twelve screenshot requests); **2 screenshot calls failed** with rate/quota limits. No further Figma MCP edits were attempted after that limit. Chrome Present/editor was used for visible checks; a few CUA operations also failed due unsupported tab-visibility arguments or invalid click targeting, and the nested-label repair remains incomplete as documented. No mobile code, tests, PR merge, simulator, or backend activity occurred.
+
+## Day interaction repair follow-up — 2026-12-11
+
+This section supersedes the preceding unresolved Browse and personal-collection Like-label defect. The saved prototype now aligns each source-specific button body and nested label to one destination.
+
+### Repaired editor wiring and structural readback
+
+Figma MCP inspection found stale grayscale label reactions (302:2282) on the Like control for all four source-specific Day detail clones, and on each corresponding Unlike control. The personal-collection Like parent also had no action. Reactions are repaired; a final structural readback confirmed matching parent/label destinations for Like and Unlike and preserved source-specific Back targets:
+
+| Detail origin | Like body + label | Unlike body + label | Back |
+|---|---|---|---|
+| Browse 417:360 | Liked 417:396 | Detail 417:360 | Browse 417:330 |
+| Passport 417:550 | Liked 417:586 | Detail 417:550 | Passport 302:2120 |
+| Personal collection 417:735 | Liked 417:771 | Detail 417:735 | Personal collection 302:2350 |
+| Discover catalog collection 417:902 | Liked 417:938 | Detail 417:902 | Catalog detail 339:328 |
+
+No component link was restored to achieve this. The Like/Unlike reactions were set directly on the detached/present controls. This also completed the missing Like parent action on personal-collection detail.
+
+### Fresh Chrome Present results
+
+All checks used new Chrome Present tabs, beginning at Home where noted.
+
+| Natural path / control clicked | Result |
+|---|---|
+| Home 302:1818 → Discover 302:1947 → Browse 417:330 → Orchard Amber 417:360; click Like label | PASS → visibly liked Browse detail 417:396. |
+| Same natural Browse path in a separate fresh tab; click Like button body | PASS → 417:396. |
+| From those Browse liked states, click Unlike label and body in separate tabs | PASS → unliked Browse detail 417:360. |
+| From Browse detail, click Back to Browse | PASS → Browse list 417:330. |
+| Home → Passport 302:2120 → My Passport 302:2316 → Coastal Classics 302:2350 → Orchard Amber 417:735; click Like label | PASS → visibly liked personal detail 417:771. |
+| Same natural personal-collection path in a separate fresh tab; click Like button body | PASS → 417:771. |
+| From personal liked states, click Unlike label and body in separate tabs | PASS → unliked personal detail 417:735. |
+| From personal detail, click Back to collection | PASS → 302:2350. |
+| Discover 302:1947 → Browse 417:330; click “Browse: styles & collections” | Initially no navigation. This visible catalog-entry control had no editor reaction. It is now wired to 302:1924 on both parent and nested label and was clicked in a fresh Present tab: PASS → Collections 302:1924. |
+| Catalog loop in a separate fresh tab: Home → Discover, scroll to bottom, click Discover tab → Collections 302:1924; click View collection → catalog detail 339:328; click ‹ Discover | PASS → 302:1924. Catalog detail remains distinct from personal collection detail 302:2350. |
+
+The two fresh Browse journeys, two fresh personal-collection journeys, the catalog loop, and the new catalog-entry check used six fresh Chrome Present tabs. The catalog/list values and all liked states remain prototype samples, not service results.
+
+### Preserve source behavior and decisions
+
+No remove-Tried control or copy was changed in this repair. Its “Tried record removed” messaging remains consistent with pinned release source behavior: removing Tried deletes the user-beer record; do not imply that Like remains stored on that record. No mobile code, tests, Night tokens, or timeout-recovery behavior changed. The opaque pint backing with a 1 px #93846C outline remains a proposal for Frank’s visual review, not an approved permanent treatment. Night tokens and timeout recovery stay with their separate product decisions.
+
+### Remaining observations and limits
+
+No Like/Unlike nested-reaction defect remains in the four inspected source-specific Day detail clones. Present clicked both button body and label for Browse and personal collection Like and Unlike; the Passport and catalog clone pairs were structurally checked after repair but not separately body/label-clicked in Present. Their source-specific Back targets were structurally confirmed; fresh Present clicking of the Passport and catalog beer-detail Back controls is not claimed by this follow-up. Existing simulated-state, persistence/backend, native-share, OS text scaling, and award limits remain as stated above.
+
+A visual follow-up remains: the reviewer label, Back link, and title on My Passport / collection detail are tightly stacked at the top of their frames. This interaction repair did not change those layouts.
+
+### Tool log for this follow-up
+
+- Figma MCP: 13 calls total (11 successful, 2 failed edit attempts, no quota-blocked call). First edit attempt was rejected because the NODE reaction omitted transition (validator: Required value missing at [0].action.transition). Second attempt returned: “Please update the actions field instead of the action field in order to prevent data loss.” The edit succeeded after supplying the reaction actions array with transition: null. No rate/quota error occurred.
+- Chrome Present: six fresh tabs covering the paths above. Browser screenshots were used for routine checks; Figma MCP was used for targeted edits and structural reads.
