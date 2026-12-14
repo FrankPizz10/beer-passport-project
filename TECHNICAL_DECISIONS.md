@@ -106,3 +106,8 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 ## Superseded
 
 None.
+
+
+## Launch decision cross-reference — 2026-12-14
+
+Frank's accepted release sequencing, navigation, artwork launch scope, installed-client compatibility window and recovery objectives are recorded in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md). They govern relaunch scope and do not replace the historical TD records above. DEC-005 is the accepted RPO/RTO target for launch; its 24-hour RPO supersedes the conflicting 15-minute target stated in open Admin PR #46, which remains for review and was not changed by this documentation assignment.
