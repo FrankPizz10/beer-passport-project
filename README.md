@@ -18,13 +18,13 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 |---|---|
 | [README.md](README.md) | This entry point |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Durable product context: purpose, features worth preserving, goals, constraints, non-goals |
-| [CURRENT_STATE.md](CURRENT_STATE.md) | Operational snapshot: phase, completed work, findings, decisions, blockers, next action |
+| [CURRENT_STATE.md](CURRENT_STATE.md) | Historical/operational snapshot; see launch status for active release coordination |
 | [ROADMAP.md](ROADMAP.md) | Phased relaunch roadmap consolidating the improvement plan and the code audit |
 | [AUDIT.md](AUDIT.md) | Full preservation of the initial code audit findings with severity and verification status |
 | [REPOSITORIES.md](REPOSITORIES.md) | Inventory of the five existing repositories: purpose, tech, entry points, commands, gaps |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture as verified in October 2026 (legacy shape; see SYSTEM_OVERVIEW.md for the current production view) |
 | [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) | Cross-project system overview verified 2026-12-06: production architecture, release paths, AWS state, status matrix |
-| [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Decisions actually made, with status, rationale, and evidence |
+| [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Existing technical decisions, with status, rationale, and evidence |\n| [LAUNCH_STATUS.md](LAUNCH_STATUS.md) | Current launch state, blockers, handoffs and next action |\n| [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) | Dependency-aware release task ledger |\n| [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md) | Owner-accepted launch decisions |
 | [product/redesign/](product/redesign/README.md) | Heritage Passport redesign plan, product truth, core journeys, prototype packet, and implementation work packets |
 | [AGENTS.md](AGENTS.md) | Instructions every AI coding agent must follow when working on BeerPassport |
 | [decisions/](decisions/) | Durable per-decision records |
