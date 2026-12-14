@@ -36,3 +36,12 @@ Instructions for any AI coding agent working on BeerPassport. These apply whethe
 ## Handoff
 
 When your session ends, leave a handoff using `templates/session-handoff-template.md`: what you actually changed, the repositories/branches/commits involved, test results, decisions made, outstanding issues, and the next recommended action.
+
+
+## Launch coordination
+
+At session startup, read [LAUNCH_STATUS.md](LAUNCH_STATUS.md), identify the assigned task in [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md), and read its dependencies plus [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md). Continue to follow all repository-specific mandatory reading and existing safety, privacy, Git, testing, documentation and approval requirements.
+
+Before implementing any task, check existing branches, open PRs, recently merged PRs and relevant implementation documentation for overlapping work. Prefer completing, correcting or verifying existing work. Never independently recreate functionality that already exists without documenting why reuse is unsuitable. If a task is partially implemented, scope the assignment to its remaining acceptance criteria. Do not close, merge, modify or replace an existing PR unless separately authorized.
+
+Verify current remote branch heads and PR status before work. Avoid repeating completed investigations. Use one bounded task per implementation PR. Return verification evidence and proposed backlog status changes; never mark incomplete work DONE. Production actions and merges require explicit owner authorization; Frank merges. Routine launch status updates may be batched by the release coordinator to reduce unnecessary documentation PRs.

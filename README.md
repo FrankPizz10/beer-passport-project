@@ -18,13 +18,16 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 |---|---|
 | [README.md](README.md) | This entry point |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Durable product context: purpose, features worth preserving, goals, constraints, non-goals |
-| [CURRENT_STATE.md](CURRENT_STATE.md) | Operational snapshot: phase, completed work, findings, decisions, blockers, next action |
+| [CURRENT_STATE.md](CURRENT_STATE.md) | Historical/operational snapshot; see launch status for active release coordination |
 | [ROADMAP.md](ROADMAP.md) | Phased relaunch roadmap consolidating the improvement plan and the code audit |
 | [AUDIT.md](AUDIT.md) | Full preservation of the initial code audit findings with severity and verification status |
 | [REPOSITORIES.md](REPOSITORIES.md) | Inventory of the five existing repositories: purpose, tech, entry points, commands, gaps |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture as verified in October 2026 (legacy shape; see SYSTEM_OVERVIEW.md for the current production view) |
 | [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) | Cross-project system overview verified 2026-12-06: production architecture, release paths, AWS state, status matrix |
-| [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Decisions actually made, with status, rationale, and evidence |
+| [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) | Existing technical decisions, with status, rationale, and evidence |
+| [LAUNCH_STATUS.md](LAUNCH_STATUS.md) | Current launch state, blockers, handoffs and next action |
+| [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) | Dependency-aware release task ledger |
+| [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md) | Owner-accepted launch decisions |
 | [product/redesign/](product/redesign/README.md) | Heritage Passport redesign plan, product truth, core journeys, prototype packet, and implementation work packets |
 | [AGENTS.md](AGENTS.md) | Instructions every AI coding agent must follow when working on BeerPassport |
 | [decisions/](decisions/) | Durable per-decision records |
@@ -35,10 +38,11 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 ## How to begin
 
 1. If you are an AI coding agent, read [AGENTS.md](AGENTS.md) first and follow it exactly.
-2. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), then [CURRENT_STATE.md](CURRENT_STATE.md), then [ROADMAP.md](ROADMAP.md).
-3. Consult [REPOSITORIES.md](REPOSITORIES.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the repositories your task touches.
-4. Check [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and the [decisions/](decisions/) folder before proposing architectural changes.
-5. Use the templates in [templates/](templates/) for new tasks and session handoffs.
+2. Read [LAUNCH_STATUS.md](LAUNCH_STATUS.md), then the assigned [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) task and [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
+3. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [CURRENT_STATE.md](CURRENT_STATE.md), and [ROADMAP.md](ROADMAP.md) as applicable.
+4. Consult [REPOSITORIES.md](REPOSITORIES.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the repositories your task touches.
+5. Check [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and the [decisions/](decisions/) folder before proposing architectural changes.
+6. Use the templates in [templates/](templates/) for new tasks and session handoffs.
 
 ## Source material
 
