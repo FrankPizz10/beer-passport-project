@@ -29,14 +29,14 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 - **BP-000:** IN_PROGRESS until this PR merges.
 - **BP-001:** DONE. Mobile PR [#78](https://github.com/FrankPizz10/beer-passport/pull/78) merged to `release/2.0` at `99a5f1da8b8f1debe1712685f677da7fd6a19ce1`. Frank confirms the iOS simulator is running, local Docker services work, and the development database is seeded. These are owner-confirmed observations, not independent test claims.
 - **BP-002:** READY for read-only production deployment/migration evidence reconciliation.
-- **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase standing and active Apple Developer membership; credential, entitlement, and account-access checks remain.
+- **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase setup and standing, active Apple Developer membership, and that the existing Expo project is accessible. Credential, entitlement, account-access, EAS environment/configuration, signing and remote-counter checks remain.
 - **BP-004:** READY for source configuration work. Existing mobile PR #58 addresses only the Xcode image pin; see PR reconciliation below.
 - **BP-101:** READY for local implementation after checking the existing Heritage work listed below. It is the next recommended mobile task.
 
 ## Release blockers
 
 - The deployed API revision and full production migration state are not established by the [iOS release runbook](operations/IOS_APP_STORE_RELEASE_RUNBOOK.md).
-- EAS environment/configuration, worker build settings, signing, remote counters and non-production API/Firebase isolation still need verification. Current iOS marketing version/build are owner-confirmed as 1.0.12 (17); no V2 version is selected.
+- The existing Expo project is accessible per Frank; EAS environment/configuration, worker build settings, signing, remote counters and non-production API/Firebase isolation still need verification. Current iOS marketing version/build are owner-confirmed as 1.0.12 (17); no V2 version is selected.
 - Firebase billing standing, Apple App Store Connect access/record/signing details, and applicable service credentials/entitlements still need their documented checks. Membership alone does not establish signing readiness.
 - Backup/restore feasibility against the accepted 24-hour RPO and 4-hour RTO has not been demonstrated. Existing backup PR #46 says 15 minutes; reconcile that statement with DEC-005 before treating it as the target.
 - Installed-client compatibility, privacy/data-integrity gates, live link checks, native regression, signed candidate, TestFlight and store package remain open.
