@@ -35,10 +35,11 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 ## How to begin
 
 1. If you are an AI coding agent, read [AGENTS.md](AGENTS.md) first and follow it exactly.
-2. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), then [CURRENT_STATE.md](CURRENT_STATE.md), then [ROADMAP.md](ROADMAP.md).
-3. Consult [REPOSITORIES.md](REPOSITORIES.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the repositories your task touches.
-4. Check [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and the [decisions/](decisions/) folder before proposing architectural changes.
-5. Use the templates in [templates/](templates/) for new tasks and session handoffs.
+2. Read [LAUNCH_STATUS.md](LAUNCH_STATUS.md), then the assigned [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) task and [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
+3. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [CURRENT_STATE.md](CURRENT_STATE.md), and [ROADMAP.md](ROADMAP.md) as applicable.
+4. Consult [REPOSITORIES.md](REPOSITORIES.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the repositories your task touches.
+5. Check [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) and the [decisions/](decisions/) folder before proposing architectural changes.
+6. Use the templates in [templates/](templates/) for new tasks and session handoffs.
 
 ## Source material
 
