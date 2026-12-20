@@ -6,6 +6,8 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 
 ## Accepted
 
+[Decision 008](decisions/008-api-and-database-contracts.md) records approved API, schema and release ownership.
+
 ### TD-1: Targeted relaunch, not a rewrite
 
 - **Status:** accepted

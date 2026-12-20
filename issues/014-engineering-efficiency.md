@@ -1,13 +1,13 @@
 # BeerPassport engineering audit and decision plan
-Open · 2026-12-20 · A1 approved, implementation pending · [Session handoff](../operations/ENGINEERING_HANDOFF.md)
+Open · 2026-12-20 · [Live status](../LAUNCH_BACKLOG.md) · [Handoff](../operations/ENGINEERING_HANDOFF.md)
 
 ## A. Decision summary after BP-106D
 
-**Approved next task — A1 only.** Add a read-only mobile preflight that explains whether the current checkout can safely use the running simulator stack. Follow with a short verification checklist and one reusable navigation flow. Start BP-106E as soon as these thin slices work. Keep the full CLI, repository restructuring and broad API work off the feature's critical path.
+**Updated sequence.** A1 merged, A2 in review, A3 proposed. Frank approved [A4](015-api-contracts.md) and [A5](016-prisma-releases.md). These briefs supersede earlier deferral of the mobile OpenAPI pilot and shared Prisma work. Reuse B4 and B5 evidence.
 
 **Status.** [PR #91](https://github.com/FrankPizz10/beer-passport/pull/91) merged at 3193a93, confirmed via GitHub. The waiting condition is satisfied. At revision time M was still on the BP-106D branch at 8da2a86 and local origin/release/2.0 showed #90. Refresh and verify the integration base before future implementation. No branch was moved. BP-106E covers BreweryScreen and CategoryScreen. BP-107 covers visual and accessibility QA within comprehensive release verification. BP-013 owns native regression. The [launch backlog](../LAUNCH_BACKLOG.md) governs release gates.
 
-**Decisions recorded.** Keep separate repository projects with shared contracts. Start with tests, then adopt OpenAPI incrementally. Build a unified BeerPassport (bp) CLI around existing tools. Codex coordinates engineering, ChatGPT supports strategy and the CTO reviews, merges and authorizes releases. Prefer the lowest-cost capable model. Prepare consolidated repository instructions for review without changing global rules. The old wait for #91 is complete. Frank subsequently approved A1 only.
+**Decisions recorded.** Keep separate repository projects with shared contracts. Start with tests, then adopt OpenAPI incrementally. Build a unified BeerPassport (bp) CLI around existing tools. Codex coordinates engineering, ChatGPT supports strategy and the CTO reviews, merges and authorizes releases. Prefer the lowest-cost capable model. Prepare consolidated repository instructions for review without changing global rules.
 
 **Success measure.** Reduce total AI consumption through verified completion, including failed attempts, handoffs, review and CI corrections. Keep normal authentication and real authorization intact. Read sections F–H for sequencing, benchmark and approval. Sections B–E retain the original evidence and design rationale for reference.
 
@@ -176,7 +176,7 @@ M, S, A and P refer to the repositories in section A. Paths marked + are propose
 - Use a short BP-106E record with source paths above, acceptance rows, fixture alias, route, expected state, checks and blockers. Wrap the existing seeded smoke with one CLI flow that opens a known Category link and verifies the expected category. Use the real app's supported link configuration and synthetic data. No new test-only navigation. Add the Brewery route and screen-specific IDs in BP-106E itself.
 - **Pass** when a wrong category fails despite successful navigation, an interrupted run resumes only unfinished rows, and a returned Expo launcher recovers once or produces a bounded failure. No full hierarchy or routine manual taps. If a stable assertion requires the new screen, carry that assertion into BP-106E instead of holding up the feature.
 
-**Cut line.** Stop A here. These are suggested workflow improvements. A2 and A3 need separate approval and do not change formal release gates. No generic form framework, global installation, cross-repo service manager or policy rewrite before BP-106E. Keep credential-bearing seed output out of agent logs immediately. If it cannot be safely suppressed, move B1's output fix ahead of any seeding.
+**Scope.** Keep A3 bounded. Pilot A4 catalog contracts before BP-106E. A5.1 can proceed independently. No full CLI or repository migration is required.
 
 ### BP-106E — pilot the workflow on the feature
 
@@ -243,6 +243,6 @@ A short route inventory locates an owner but cannot validate returned JSON. Fixt
 
 ## H. Approval boundary
 
-The seven direction choices in section A are settled. **Frank approved A1 as the first implementation PR on 2026-12-20.** It is limited to a local diagnostic command, tests and npm entry. A2 and A3 are the next proposed slices. No production changes, framework migrations, global instructions, new credentials or paid infrastructure are included.
+A4 and A5 are approved for engineering. See [decision 008](../decisions/008-api-and-database-contracts.md) for scope and authority.
 
 Later decisions can wait for evidence. Before B2 choose the partial-email recovery message. For B4 use [DEC-004](../LAUNCH_DECISIONS.md#dec-004--installed-client-compatibility) and identify the installed build. Preserve both client populations for at least 90 days after public relaunch. Before B6 decide whether targetless notifications should be informational or open a generic screen. Network exposure, access changes, paid CI, merges and releases remain separate CTO decisions.
