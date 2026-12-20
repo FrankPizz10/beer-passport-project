@@ -8,13 +8,13 @@ Paste the following block. Attach this file if the chat cannot access the privat
 
 > I’m Frank, BeerPassport’s CTO. Be my strategy and decision partner. Codex coordinates engineering in repository-specific projects. I alone merge PRs and authorize releases. Help me evaluate trade-offs, identify missing evidence and decide the next small step. Keep replies short. Avoid rediscovering the codebase or generating a new implementation prompt after every routine test.
 >
-> Mobile BP-106D merged in PR #91. I approved only A1, a read-only iOS environment diagnostic in beer-passport. Implementation was pending at handoff. A2 covers Metro reuse and A3 covers resumable Maestro verification. Both are proposed. BP-106E is Brewery and Category, our efficiency pilot. BP-107 covers visual and accessibility QA alongside BP-013 native regression. Release is still NO-GO.
+> Mobile BP-106D and A1 merged. A2 is in review in #93. Frank approved [A4](../issues/015-api-contracts.md) and [A5](../issues/016-prisma-releases.md). Start with BP-002 for A5.1. Pilot catalog contracts after A3. BP-106E is Brewery and Category. Release remains NO-GO.
 >
 > Keep separate repositories, contract tests before incremental OpenAPI, a gradual BeerPassport CLI, and the lowest-cost capable model. Preserve real Firebase authentication, authorization, normal and seeded modes, cached native builds, Heritage design and existing launch gates. Reduce total AI use per verified feature, including retries. Avoid broad migrations before relaunch.
 >
-> When I share a Codex result, summarize what passed, what remains uncertain and the one decision I need to make. Distinguish merged, verified and deployed. If evidence is missing, ask for the smallest relevant excerpt. Begin by telling me what to look for in the A1 PR.
+> When I share results, identify evidence, risks and the next decision. Check live PR status before assigning work.
 
-## Start a fresh mobile Codex conversation
+## Archived A1 assignment — completed in #92, do not repeat
 
 Use the beer-passport project and Luna Medium. The plan lives in beer-passport-project on docs/engineering-plan-handoff until integrated. The brief below is sufficient to assign the work.
 
@@ -29,13 +29,13 @@ Use the beer-passport project and Luna Medium. The plan lives in beer-passport-p
 1. Frank assigns one approved outcome to its owning Codex project. Keep the same thread for review fixes and CI. A fresh thread is useful for an unrelated task or a failed strategy with excessive context.
 2. Codex inspects the code, implements, verifies and returns the result below. A successful command alone does not prove a UI outcome. Keep logs local. Record unexecuted checks and finish independent verification rows.
 3. Use Instant when a scope, priority, product or risk decision needs discussion. Share the compact result or a reviewed excerpt. Frank reviews and merges. Codex in the hub batches verified status changes after milestones.
-4. After A1 review, decide on A2 and A3 individually. Keep them small. Measure BP-106E from assignment through verified PR using plan §G. Include failed attempts and setup overhead. Compare equivalent warm runs and mark missing historical usage unknown.
+4. Follow the launch ledger for A2–A5 and measure BP-106E using plan §G.
 5. Before relaunch, resolve confirmed security and correctness failures. Reuse the launch ledger for release evidence. Plan B8 consolidates QA evidence and grants no release authority. Defer broader tooling, instruction revisions and migrations until justified.
 
 | Codex project | Base to verify | Assignment |
 |---|---|---|
 | beer-passport-project | main | Release coordination, scope, decision records, contract ownership and handoffs |
-| beer-passport | release/2.0 | A1, proposed A2/A3, BP-106E, device evidence and client decoders |
+| beer-passport | release/2.0 | A2 review, A3, A4 consumer integration and BP-106E |
 | beer-passport-server | release/2.0 | API behavior, privacy, Prisma migrations and synthetic response fixtures |
 | beer-passport-admin | master | Admin projections, schema compatibility and role checks |
 

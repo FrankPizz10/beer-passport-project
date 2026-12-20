@@ -4,6 +4,8 @@
 
 [Issue 014](issues/014-engineering-efficiency.md) sequences a read-only simulator preflight before the next Heritage screens. See the [launch ledger](LAUNCH_BACKLOG.md) for live status.
 
+Frank approved [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md) on 2026-12-20. Start A5.1 with BP-002 in parallel. Pilot catalog contracts after A3.
+
 ## Relaunch roadmap
 
 Phased relaunch roadmap consolidating the improvement plan (`BeerPassport_2_0_Product_and_Engineering_Plan.docx`) and the initial code audit (`BeerPassport_Initial_Code_Audit_Problems_Found.docx`).
