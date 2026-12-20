@@ -1,6 +1,6 @@
 # BeerPassport Launch Status
 
-Last updated: 2026-12-14
+Engineering handoff updated 2026-12-20. Other launch evidence is the 2026-12-14 snapshot.
 Release target: BeerPassport 2.0
 Overall status: PRE-RELEASE — NO-GO
 
@@ -19,19 +19,19 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 ## Active milestone
 
-- **M0 — Launch coordination:** in progress until BP-000 merges.
+- **M0 — Launch coordination:** BP-000 merged in [hub #45](https://github.com/FrankPizz10/beer-passport-project/pull/45).
 - **M1 — Development and production readiness:** open.
-- **M2 — Heritage mobile redesign:** ready to begin alongside M1; local development restoration is complete.
+- **M2 — Heritage mobile redesign:** in progress through BP-106D. Local development restoration is complete.
 - M3 integration/regression, M4 signed build/TestFlight and M5 controlled release have not passed their gates. M6 is post-launch.
 
 ## Current tasks
 
-- **BP-000:** IN_PROGRESS until this PR merges.
+- **BP-000:** DONE. Launch management merged in #45.
 - **BP-001:** DONE. Mobile PR [#78](https://github.com/FrankPizz10/beer-passport/pull/78) merged to `release/2.0` at `99a5f1da8b8f1debe1712685f677da7fd6a19ce1`. Frank confirms the iOS simulator is running, local Docker services work, and the development database is seeded. These are owner-confirmed observations, not independent test claims.
 - **BP-002:** READY for read-only production deployment/migration evidence reconciliation.
 - **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase setup and standing, active Apple Developer membership, and that the existing Expo project is accessible. Credential, entitlement, account-access, EAS environment/configuration, signing and remote-counter checks remain.
 - **BP-004:** READY for source configuration work. Existing mobile PR #58 addresses only the Xcode image pin; see PR reconciliation below.
-- **BP-101:** READY for local implementation after checking the existing Heritage work listed below. It is the next recommended mobile task.
+- **BP-106D** merged in [mobile #91](https://github.com/FrankPizz10/beer-passport/pull/91). **A1** is approved and pending in mobile. BP-106E is the next feature. Earlier Heritage rows and PR notes below require reconciliation before reuse.
 
 ## Release blockers
 
@@ -69,7 +69,7 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 
 ## Next recommended action
 
-Start BP-101 against the existing React Native app: build the Discover reference screen from the approved [Target - Heritage Primary Flow Concept](https://drive.google.com/file/d/1Js4UGtHl98YK26cx-K8OJVAW_kIzuBr9/view), reuse existing semantic themes, shared components and artwork. Reconcile the relevant open PRs and redesign audit first. Preserve existing behavior; obtain Frank's visual approval before propagating the pattern.
+Use the [engineering handoff](operations/ENGINEERING_HANDOFF.md) to begin A1 in a fresh mobile Codex session. Keep the [Heritage design reference](https://drive.google.com/file/d/1Js4UGtHl98YK26cx-K8OJVAW_kIzuBr9/view) for BP-106E. Reconcile prior approvals before expanding design scope.
 
 ## Agent handoff rules
 

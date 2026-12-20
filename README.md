@@ -19,6 +19,7 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 | [README.md](README.md) | This entry point |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Durable product context: purpose, features worth preserving, goals, constraints, non-goals |
 | [CURRENT_STATE.md](CURRENT_STATE.md) | Historical/operational snapshot; see launch status for active release coordination |
+| [Engineering handoff](operations/ENGINEERING_HANDOFF.md) | ChatGPT strategy brief, Codex project routing and [engineering plan](issues/014-engineering-efficiency.md) |
 | [ROADMAP.md](ROADMAP.md) | Phased relaunch roadmap consolidating the improvement plan and the code audit |
 | [AUDIT.md](AUDIT.md) | Full preservation of the initial code audit findings with severity and verification status |
 | [REPOSITORIES.md](REPOSITORIES.md) | Inventory of the five existing repositories: purpose, tech, entry points, commands, gaps |

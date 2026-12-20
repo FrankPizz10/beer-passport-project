@@ -9,4 +9,4 @@ Detailed specifications for substantial tasks: work that spans multiple reposito
 - Link the issue from the relevant [../ROADMAP.md](../ROADMAP.md) item; do not duplicate the roadmap here.
 - Status lives at the top of the file (open / in progress / blocked / done) with a date on each change.
 
-No issues filed yet. Candidates from the audit's P0 list: Docker/secret handling, auth error statuses and server-side authorization, database backup and restore drill.
+For the development workflow pilot, see [014 — Engineering efficiency](014-engineering-efficiency.md).
