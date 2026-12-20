@@ -1,6 +1,6 @@
 # BeerPassport Launch Backlog
 
-Last updated: 2026-12-14
+Engineering update 2026-12-20 · Earlier rows reflect the 2026-12-14 review.
 
 The launch coordinator owns this dependency-aware task ledger. Priorities: P0 safe release, P1 intended relaunch experience, P2 post-launch improvements, P3 future enhancements. Effort is relative (XS/S/M/L/XL), not a schedule. A merged PR is not proof of deployment. Status meanings: PROPOSED, READY, IN_PROGRESS, IN_REVIEW, BLOCKED, VERIFY, DONE, DEFERRED.
 
@@ -10,7 +10,7 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 
 | ID | Priority / milestone | Task | Repositories | Dependencies | Status | Acceptance criteria | Effort | Existing evidence |
 |---|---|---|---|---|---|---|---|---|
-| BP-000 | P0 / M0 | Launch management system | Hub | — | IN_PROGRESS | Status, backlog, decisions and agent instructions are in one reviewable documentation PR; validate task IDs, dependency graph and links | M | This PR |
+| BP-000 | P0 / M0 | Launch management system | Hub | — | DONE | Status, backlog, decisions and agent instructions are in one reviewable documentation PR; validate task IDs, dependency graph and links | M | [Hub #45 merged](https://github.com/FrankPizz10/beer-passport-project/pull/45) |
 | BP-001 | P0 / M1 | Local simulator restoration | Mobile | — | DONE | Local iOS simulator, Docker services and seeded development DB available; broad native regression remains BP-013 | S | Owner-confirmed 2026-12-14; [mobile #78 merged](https://github.com/FrankPizz10/beer-passport/pull/78), merge 99a5f1da8b8f1debe1712685f677da7fd6a19ce1 |
 | BP-002 | P0 / M1 | Production deployment and migration reconciliation | Hub, Server, Admin | — | READY | Reconcile deployed API image/source, migration ledger and production readiness evidence read-only against [release runbook](operations/IOS_APP_STORE_RELEASE_RUNBOOK.md); record discrepancies without claiming continuity from counts alone | M | Runbook §§9, 12; [system overview](SYSTEM_OVERVIEW.md) |
 | BP-003 | P0 / M1 | Owner accounts and service verification | Mobile, Hub | — | IN_PROGRESS | Verify remaining credentials, entitlements, account access and service standing using owner-held consoles; document names/status only, never secret values | S | Owner confirms Firebase standing and active Apple membership; [release runbook](operations/IOS_APP_STORE_RELEASE_RUNBOOK.md) §§10–11 |
@@ -38,7 +38,10 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 | BP-103 | P1 / M2 | Beer detail and recovery | Mobile | BP-101 | IN_PROGRESS | Complete approved detail visual treatment and preserve tried/liked/share behavior; implement only remaining recovery criteria from existing PR/design evidence | M | [Mobile #74 merged](https://github.com/FrankPizz10/beer-passport/pull/74); [Hub #38 open](https://github.com/FrankPizz10/beer-passport-project/pull/38); no broad recreation |
 | BP-104 | P1 / M2 | Saved confirmation and collection progress | Mobile | BP-103 | PROPOSED | Confirm successful save using existing server truth; show correct collection progress/earned state and preserve source return behavior | M | [Mobile #69 merged](https://github.com/FrankPizz10/beer-passport/pull/69); remaining slices in [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) |
 | BP-105 | P1 / M2 | Passport, collections and badges | Mobile | BP-101, BP-104 | IN_PROGRESS | Preserve personal Tried/Favorites and separate My collections/My badges; show only server-backed progress/earned state and correct error/empty/loading recovery | M | [Mobile #71 merged](https://github.com/FrankPizz10/beer-passport/pull/71); [Hub #38 open](https://github.com/FrankPizz10/beer-passport-project/pull/38) records remaining visual checks |
-| BP-106 | P1 / M2 | Remaining screen consistency | Mobile | BP-102, BP-105 | PROPOSED | Apply Frank-approved reference pattern to remaining required screens without changing behavior except accepted decisions; document uncovered states | L | Heritage screen matrix in [audit](product/redesign/Heritage_Prototype_Audit_and_Spec.md) |
+| BP-106 | P1 / M2 | Remaining screen consistency | Mobile | BP-102, BP-105 | IN_PROGRESS | Apply Frank-approved reference pattern to remaining required screens without changing behavior except accepted decisions; document uncovered states | L | Heritage screen matrix in [audit](product/redesign/Heritage_Prototype_Audit_and_Spec.md) |
+| A1 | P1 / M2 | Read-only mobile doctor | Mobile | BP-001, BP-106D | READY | Report safe reuse, denied access and unknown state without side effects | S | [Approved scope](issues/014-engineering-efficiency.md#f-revised-implementation-order) |
+| BP-106D | P1 / M2 | Heritage authentication and onboarding | Mobile | BP-001 | DONE | Implementation merged. Release verification remains separate | M | [Mobile #91](https://github.com/FrankPizz10/beer-passport/pull/91) |
+| BP-106E | P1 / M2 | Brewery and Category | Mobile | BP-106D | PROPOSED | Complete remaining BP-106 catalog states and verify both entry paths | M | [Pilot E1](issues/014-engineering-efficiency.md#f-revised-implementation-order) |
 | BP-107 | P1 / M3 | Visual and accessibility QA | Mobile | BP-103, BP-104, BP-105, BP-106 | BLOCKED | Verify screen consistency, narrow layouts, large text, accessible controls and state reachability on implementation; get reference-screen approval before broad rollout | M | [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) and [#44](https://github.com/FrankPizz10/beer-passport-project/pull/44) contain partial prototype evidence, not native QA |
 
 ## P2 — Post-launch improvements

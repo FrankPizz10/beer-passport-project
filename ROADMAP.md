@@ -1,5 +1,11 @@
 # Roadmap
 
+## Engineering efficiency — 2026-12-20
+
+[Issue 014](issues/014-engineering-efficiency.md) sequences a read-only simulator preflight before the next Heritage screens. See the [launch ledger](LAUNCH_BACKLOG.md) for live status.
+
+## Relaunch roadmap
+
 Phased relaunch roadmap consolidating the improvement plan (`BeerPassport_2_0_Product_and_Engineering_Plan.docx`) and the initial code audit (`BeerPassport_Initial_Code_Audit_Problems_Found.docx`).
 
 > **Update (2026-12-06):** the "current stage" statement below is
