@@ -759,6 +759,55 @@ sys.exit(b._service_up('mobile', {'mobile': root, 'server': root}))
             with bp_cli._component_lock("admin"):
                 self.assertTrue((locks / "lifecycle.lock").exists())
 
+    def test_shared_stopping_reservation_blocks_borrower_admission(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        lease = {"created": True, "run_id": "shared-run", "state": "stopping",
+                 "identity": {"root": str(self.roots["server"]), "revision": "r",
+                              "device": 1, "inode": 2, "compose_project": "bp-it"}}
+        (run_dir / "shared.json").write_text(json.dumps(lease))
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["mobile"]), "revision": "r", "device": 1, "inode": 2}), \
+                patch.object(bp_cli, "_open_component_guard") as guard, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_up("mobile", self.roots), 3)
+            guard.assert_not_called()
+
+    def test_sigkill_manager_preserves_orphan_lease_and_launcher(self):
+        run_dir = Path(self.temp.name) / "leases"
+        lock_dir = Path(self.temp.name) / "locks"
+        script = """import sys,time,subprocess
+from pathlib import Path
+sys.path.insert(0,sys.argv[1]); import bp_cli as b
+b.RUNS,b.LOCKS=Path(sys.argv[2]),Path(sys.argv[3]); root=Path(sys.argv[4])
+b.probe=lambda *a:('ok','origin'); b.is_expected_origin=lambda *a:True
+b._identity=lambda *a:{'root':str(root),'revision':'r','device':1,'inode':2}
+real=subprocess.Popen
+b.subprocess.Popen=lambda *a,**k:real([sys.executable,'-c','import time; time.sleep(60)'],**k)
+sys.exit(b._service_up('mobile',{'mobile':root,'server':root}))
+"""
+        manager = subprocess.Popen([sys.executable, "-c", script, str(Path(bp_cli.__file__).parent),
+                                    str(run_dir), str(lock_dir), str(self.roots["mobile"])],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(lambda: manager.poll() is None and manager.kill())
+        deadline = time.monotonic() + 5
+        lease = None
+        while time.monotonic() < deadline:
+            try: lease = json.loads((run_dir / "mobile.json").read_text())
+            except (OSError, ValueError): pass
+            if lease and lease.get("socket"): break
+            time.sleep(.02)
+        self.assertTrue(lease and lease.get("socket"))
+        manager.kill(); manager.wait(timeout=5)
+        time.sleep(.1)
+        self.assertTrue((run_dir / "mobile.json").exists())
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", lock_dir), \
+                patch.object(bp_cli, "_identity", return_value=lease["identity"]), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
+        self.assertTrue((run_dir / "mobile.json").exists())
+        # Recovered metadata must never be used to signal a process.
+
 
 if __name__ == "__main__":
     unittest.main()

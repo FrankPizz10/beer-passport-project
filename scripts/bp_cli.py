@@ -377,6 +377,11 @@ def _service_up(component, roots, mode="normal"):
                 print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
                 return 3
             lease = _read_lease(component)
+            if component in ("mobile", "admin"):
+                shared_lease = _read_lease("shared")
+                if shared_lease and shared_lease.get("state") == "stopping":
+                    print("bp: shared service shutdown is in progress; preserving state", file=sys.stderr)
+                    return 3
             if component == "shared":
                 snapshot_diagnostics = []
                 snapshot = _compose_snapshot(root, compose, project,
@@ -593,11 +598,27 @@ def _service_down_owned(component, roots):
             identity = lease.get("identity", {})
             root = roots.get(component, roots["server"])
             current = _identity(root, component, identity.get("mode", "normal"))
-            if not current or any(current.get(k) != identity.get(k) for k in (("root", "revision", "device", "inode") if component == "shared"
-                                                        else ("root", "device", "inode"))):
+            keys = ("root", "revision", "device", "inode") if component == "shared" else ("root", "device", "inode")
+            if not current or any(current.get(k) != identity.get(k) for k in keys):
                 print(f"bp: {component} ownership identity changed; preserving service", file=sys.stderr)
                 return 3
-            if component == "shared":
+            if component != "shared":
+                if component == "mobile" and _read_lease("admin"):
+                    print("bp: admin may depend on the mobile-owned Auth Emulator; stop admin first", file=sys.stderr)
+                    return 3
+                guard = _open_component_guard(component)
+                if guard is not None:
+                    os.close(guard)
+                    print(f"bp: {component} ownership is stale; launcher may remain active. Inspect and reconcile manually", file=sys.stderr)
+                    return 3
+                owner = _guard_owner(component)
+                if (not owner or owner.get("run_id") != lease.get("run_id") or owner.get("manager_pid") != lease.get("manager_pid")
+                        or not isinstance(lease.get("session"), str) or not isinstance(lease.get("socket"), str)):
+                    print(f"bp: {component} manager ownership does not match lease; preserving it", file=sys.stderr)
+                    return 3
+                request = {"run_id": lease["run_id"], "session": lease["session"]}
+                socket_path = lease["socket"]
+            else:
                 borrowers = [name for name in ("mobile", "admin") if _read_lease(name)]
                 if borrowers:
                     print(f"bp: shared service has recorded active borrowers ({', '.join(borrowers)}); preserving it", file=sys.stderr)
@@ -606,35 +627,19 @@ def _service_down_owned(component, roots):
                 if snapshot is None:
                     print("bp: exact owned Compose container set could not be verified; preserving it", file=sys.stderr)
                     return 3
+                _write_lease("shared", {**lease, "state": "stopping"})
                 running_ids = [row["id"] for row in snapshot if row["running"]]
-                if running_ids:
-                    result = _stop_compose_ids(root, running_ids)
-                    if result:
-                        return result
+        if component == "shared":
+            if running_ids and _stop_compose_ids(root, running_ids):
+                return 3
+            with _component_lock(component):
                 stopped = _owned_compose_snapshot(root, identity)
-                if stopped is None or any(row["running"] for row in stopped):
+                current = _read_lease(component)
+                if stopped is None or any(row["running"] for row in stopped) or not current or current.get("run_id") != lease.get("run_id") or current.get("state") != "stopping":
                     print("bp: stopped Compose container set could not be reverified; preserving ownership lease", file=sys.stderr)
                     return 3
                 _write_lease(component, {**lease, "state": "stopped"})
                 return 0
-            else:
-                if component == "mobile" and _read_lease("admin"):
-                    print("bp: admin may depend on the mobile-owned Auth Emulator; stop admin first or verify its dependency is no longer needed", file=sys.stderr)
-                    return 3
-                guard = _open_component_guard(component)
-                if guard is not None:
-                    os.close(guard)
-                    print(f"bp: {component} ownership is stale; launcher may remain active. Inspect and reconcile manually", file=sys.stderr)
-                    return 3
-                owner = _guard_owner(component)
-                if (not owner or owner.get("run_id") != lease.get("run_id")
-                        or owner.get("manager_pid") != lease.get("manager_pid")
-                        or not isinstance(lease.get("session"), str)
-                        or not isinstance(lease.get("socket"), str)):
-                    print(f"bp: {component} manager ownership does not match lease; preserving it", file=sys.stderr)
-                    return 3
-                request = {"run_id": lease.get("run_id"), "session": lease["session"]}
-                socket_path = lease["socket"]
         # Never wait for IPC or manager exit while holding the lifecycle lock.
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
