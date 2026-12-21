@@ -1,6 +1,7 @@
 """Focused tests for the bp command adapter."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -125,6 +126,59 @@ class BpCliTests(unittest.TestCase):
                 result = bp_cli.main(["context", "A4"])
         self.assertEqual(result, 0)
         self.assertIn("015-api-contracts.md", output.getvalue())
+
+    def test_shared_cold_start_records_owned_lease_after_compose(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
+                patch.object(bp_cli, "_port_state", return_value="free"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
+                patch.object(bp_cli, "execute", return_value=0) as execute:
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
+            execute.assert_called_once()
+            lease = json.loads((Path(self.temp.name) / "leases/shared.json").read_text())
+            self.assertTrue(lease["created"])
+            self.assertTrue(lease["identity"]["compose_project"].startswith("beerpassport-local-"))
+
+    def test_busy_foreign_service_is_reused_as_borrowed(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
+                patch.object(bp_cli, "_port_state", return_value="busy"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
+                    patch.object(bp_cli, "execute") as execute, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
+            execute.assert_not_called()
+
+    def test_interrupted_mobile_lease_blocks_duplicate_session(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        (run_dir / "mobile.json").write_text(json.dumps({"run_id": "interrupted", "created": True}))
+        with patch.object(bp_cli, "RUNS", run_dir), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["mobile"])}), \
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_up("mobile", self.roots), 3)
+            execute.assert_not_called()
+
+    def test_shutdown_rechecks_identity_before_stop(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        with patch.object(bp_cli, "RUNS", run_dir):
+            bp_cli._write_lease("shared", {"run_id": "x", "created": True,
+                "identity": {"root": str(self.roots["server"]), "revision": "old",
+                              "device": 1, "inode": 1, "compose_project": "beerpassport-local"}})
+            with patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"]),
+                    "revision": "new", "device": 1, "inode": 1}), \
+                    patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+                execute.assert_not_called()
+            self.assertTrue((run_dir / "shared.json").exists())
 
 
 if __name__ == "__main__":
