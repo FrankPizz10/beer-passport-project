@@ -4,6 +4,9 @@ on:
     paths:
       - scripts/startup.py
       - scripts/test_startup.py
+      - scripts/bp_cli.py
+      - scripts/test_bp_cli.py
+      - docs/cli.md
       - .github/workflows/startup.yml
 permissions:
   contents: read
