@@ -49,6 +49,12 @@ class BpCliTests(unittest.TestCase):
         self.assertEqual(port.call_count, 4)
         self.assertIn("auth-emulator", output.getvalue())
 
+    def test_shared_runtime_defaults_preserve_existing_cli_settings(self):
+        self.assertEqual(bp_cli._shared_runtime(self.roots["server"]), {
+            "compose": self.roots["server"] / "docker-compose.local.yml",
+            "project": "beerpassport-local", "postgres_port": 54329, "api_port": 3000,
+        })
+
     def test_wrapper_group_signal_requires_live_matching_group(self):
         proc = Mock(pid=765, poll=Mock(return_value=None))
         with patch.object(bp_cli.os, "getpgid", return_value=765), patch.object(bp_cli.os, "killpg") as killpg:

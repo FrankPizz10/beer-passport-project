@@ -63,6 +63,12 @@ def _port_state(port):
         sock.close()
 
 
+def _shared_runtime(root):
+    """Shared stack settings; kept in one seam for isolated lifecycle tests."""
+    return {"compose": root / "docker-compose.local.yml", "project": "beerpassport-local",
+            "postgres_port": 54329, "api_port": 3000}
+
+
 def _write_lease(component, value):
     RUNS.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = _lease_path(component)
@@ -88,7 +94,8 @@ def _read_lease(component):
         return {"_invalid": True}
 
 
-def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagnostics=None):
+def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagnostics=None,
+                      postgres_port=54329, api_port=3000):
     """Verify a small allowlist of Compose identities without reading container env."""
     def fail(reason):
         if diagnostics is not None:
@@ -178,8 +185,8 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
             return fail(f"container {cid}: legacy Compose identity is supported only for borrowed PostgreSQL")
         if not all(isinstance(value, dict) for value in (port_bindings, published)) or not isinstance(mounts, list):
             return fail(f"container {cid}: port or volume metadata is unreadable")
-        host_port, container_port = (("54329", "5432/tcp") if service == "postgres"
-                                     else ("3000", "3000/tcp"))
+        host_port, container_port = ((str(postgres_port), "5432/tcp") if service == "postgres"
+                                     else (str(api_port), "3000/tcp"))
         binding = port_bindings.get(container_port) or []
         if len(binding) != 1 or binding[0].get("HostIp") != "127.0.0.1" or str(binding[0].get("HostPort")) != host_port:
             return fail(f"container {cid}: published port mapping is not the expected loopback port")
@@ -195,7 +202,7 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
             if not volume_ok:
                 return fail(f"container {cid}: PostgreSQL is not using the expected persistent volume")
         health = state.get("Health", {}).get("Status", "none") if isinstance(state.get("Health", {}), dict) else "none"
-        verified.append({"id": cid, "service": service, "running": running,
+        verified.append({"id": inspected_id, "service": service, "running": running,
                          "health": health, "config_identity": config_identity})
     return sorted(verified, key=lambda row: (row["service"], row["id"]))
 
@@ -225,12 +232,12 @@ def _compose_health_problem(snapshot):
     return "the required service set is incomplete"
 
 
-def _wait_compose_ready(root, compose, project, timeout=30):
+def _wait_compose_ready(root, compose, project, timeout=30, postgres_port=54329, api_port=3000):
     deadline = time.monotonic() + timeout
     last = None
     while time.monotonic() < deadline:
-        last = _compose_snapshot(root, compose, project)
-        if _compose_healthy(last) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+        last = _compose_snapshot(root, compose, project, postgres_port=postgres_port, api_port=api_port)
+        if _compose_healthy(last) and all(_port_state(p) == "busy" for p in (postgres_port, api_port)):
             return last
         time.sleep(.25)
     return None
@@ -249,8 +256,11 @@ def _stop_compose_ids(root, container_ids, timeout=15):
 
 
 def _owned_compose_snapshot(root, identity, diagnostics=None):
+    runtime = _shared_runtime(root)
     snapshot = _compose_snapshot(root, Path(root) / "docker-compose.local.yml",
-                                 identity.get("compose_project", ""), diagnostics=diagnostics)
+                                 identity.get("compose_project", ""), diagnostics=diagnostics,
+                                 postgres_port=identity.get("postgres_port", runtime["postgres_port"]),
+                                 api_port=identity.get("api_port", runtime["api_port"]))
     if snapshot is None:
         return None
     recorded = identity.get("containers")
@@ -322,7 +332,10 @@ def _component_lock(component):
 
 def _service_up(component, roots, mode="normal"):
     if component == "shared":
-        root, port = roots["server"], 54329
+        root = roots["server"]
+        runtime = _shared_runtime(root)
+        compose, project = runtime["compose"], runtime["project"]
+        port, api_port = runtime["postgres_port"], runtime["api_port"]
         repo = "server"
         script = None
     elif component == "mobile":
@@ -341,13 +354,9 @@ def _service_up(component, roots, mode="normal"):
         print(f"bp: cannot verify the configured {repo} checkout at {root}; preserving services", file=sys.stderr)
         return 2
     if component == "shared":
-        compose = root / "docker-compose.local.yml"
         if not compose.is_file():
             print(f"bp: local server Compose file missing: {compose}", file=sys.stderr)
             return 2
-        # Keep Compose's established project identity so existing named volumes
-        # remain attached to this checkout's local stack.
-        project = "beerpassport-local"
     elif component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
         print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
         return 3
@@ -366,30 +375,39 @@ def _service_up(component, roots, mode="normal"):
                 snapshot_diagnostics = []
                 snapshot = _compose_snapshot(root, compose, project,
                                              allow_legacy_postgres=True,
-                                             diagnostics=snapshot_diagnostics)
+                                             diagnostics=snapshot_diagnostics,
+                                             postgres_port=port, api_port=api_port)
                 if lease:
                     owned = _owned_compose_snapshot(root, lease.get("identity", {}))
                     if any(lease.get("identity", {}).get(k) != identity.get(k)
                            for k in ("root", "revision", "device", "inode")):
                         print("bp: shared lease belongs to another checkout; preserving it", file=sys.stderr)
                         return 3
-                    if owned and _compose_healthy(owned) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+                    if (owned and (lease.get("identity", {}).get("compose_project") != project
+                                   or lease.get("identity", {}).get("port", port) != port
+                                   or lease.get("identity", {}).get("api_port", api_port) != api_port)):
+                        print("bp: owned shared stack settings changed; preserving recorded containers", file=sys.stderr)
+                        return 3
+                    if owned and _compose_healthy(owned) and all(_port_state(p) == "busy" for p in (port, api_port)):
                         print("bp: verified owned shared containers; reusing them")
                         return 0
                     if (owned and all(not row["running"] for row in owned)
-                            and all(_port_state(p) == "free" for p in (54329, 3000))):
+                            and all(_port_state(p) == "free" for p in (port, api_port))):
                         command = ["docker", "compose", "-p", project, "-f", str(compose),
                                    "up", "--no-recreate", "-d", "postgres", "api"]
                         result = execute(command, root)
                         if result:
                             return result
-                        restarted = _wait_compose_ready(root, compose, project)
+                        restarted = _wait_compose_ready(root, compose, project,
+                                                        postgres_port=port, api_port=api_port)
                         if (not _compose_healthy(restarted)
                                 or sorted(row["id"] for row in restarted)
                                 != sorted(row["id"] for row in owned)):
                             print("bp: verified owned containers did not become ready after restart; preserving lease", file=sys.stderr)
                             return 3
                         identity.update({"compose_project": project, "port": port,
+                                         "postgres_port": port,
+                                         "api_port": api_port,
                                          "containers": [row["id"] for row in restarted]})
                         _write_lease(component, {**lease, "identity": identity, "state": "running"})
                         print("bp: restarted exact previously owned Compose containers")
@@ -400,7 +418,7 @@ def _service_up(component, roots, mode="normal"):
                         print("bp: shared lease and live container IDs disagree; preserving both", file=sys.stderr)
                         return 3
                 if _port_state(port) == "busy":
-                    if _compose_healthy(snapshot) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+                    if _compose_healthy(snapshot) and all(_port_state(p) == "busy" for p in (port, api_port)):
                         print("bp: verified healthy Compose project is borrowed; reusing without shutdown ownership")
                         return 0
                     reason = (snapshot_diagnostics[0] if snapshot_diagnostics
@@ -418,11 +436,13 @@ def _service_up(component, roots, mode="normal"):
                 result = execute(command, root)
                 if result:
                     return result
-                snapshot = _wait_compose_ready(root, compose, project)
+                snapshot = _wait_compose_ready(root, compose, project,
+                                               postgres_port=port, api_port=api_port)
                 if not _compose_healthy(snapshot):
                     print("bp: Compose readiness timed out or ownership could not be verified; no lease claimed", file=sys.stderr)
                     return 3
                 identity.update({"compose_project": project, "port": port,
+                                 "postgres_port": port, "api_port": api_port,
                                  "containers": [row["id"] for row in snapshot]})
                 _write_lease(component, {"run_id": _run_id(), "identity": identity, "created": True})
                 return 0
