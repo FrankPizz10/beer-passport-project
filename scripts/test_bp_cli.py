@@ -185,9 +185,10 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "execute", return_value=0) as execute:
             self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
             execute.assert_called_once()
+            self.assertEqual(execute.call_args.args[0][3], "beerpassport-local")
             lease = json.loads((Path(self.temp.name) / "leases/shared.json").read_text())
             self.assertTrue(lease["created"])
-            self.assertTrue(lease["identity"]["compose_project"].startswith("beerpassport-local-"))
+            self.assertEqual(lease["identity"]["compose_project"], "beerpassport-local")
 
     def test_warm_compatible_service_is_reused_as_borrowed(self):
         compose = self.roots["server"] / "docker-compose.local.yml"
@@ -219,12 +220,66 @@ class BpCliTests(unittest.TestCase):
             self.assertEqual(bp_cli._service_up("shared", self.roots), 3)
             execute.assert_not_called()
 
-    def test_compose_snapshot_rejects_foreign_project_label(self):
+    def test_unavailable_compose_inspection_never_starts_or_claims_service(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
+                patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "_port_state", return_value="free"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
+                patch.object(bp_cli, "_compose_snapshot", return_value=None), \
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 3)
+            execute.assert_not_called()
+            self.assertFalse((Path(self.temp.name) / "leases/shared.json").exists())
+
+    def test_compose_snapshot_accepts_established_project_with_matching_source_identity(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        labels = f"short-id00000000|beerpassport-local|postgres|{self.roots['server']}|{compose}|true"
         with patch.object(bp_cli.subprocess, "run", side_effect=[
                 Mock(returncode=0, stdout='{"ID":"short-id","Service":"postgres"}'),
-                Mock(returncode=0, stdout="full-id|foreign-project|postgres|true")]) as run:
-            self.assertIsNone(bp_cli._compose_snapshot(self.roots["server"], Path("compose.yml"), "expected-project"))
+                Mock(returncode=0, stdout=labels),
+                Mock(returncode=0, stdout="healthy")]):
+            snapshot = bp_cli._compose_snapshot(self.roots["server"], compose, "beerpassport-local")
+        self.assertEqual(snapshot, [{"id": "short-id00000000", "service": "postgres", "running": True, "health": "healthy"}])
+
+    def test_compose_snapshot_rejects_expected_project_from_other_checkout(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        labels = f"full-id|beerpassport-local|postgres|/other/checkout|{compose}|true"
+        with patch.object(bp_cli.subprocess, "run", side_effect=[
+                Mock(returncode=0, stdout='{"ID":"short-id","Service":"postgres"}'),
+                Mock(returncode=0, stdout=labels)]) as run:
+            self.assertIsNone(bp_cli._compose_snapshot(self.roots["server"], compose, "beerpassport-local"))
         self.assertEqual(run.call_count, 2)
+
+    def test_compose_snapshot_rejects_foreign_project_label(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        labels = f"full-id|someone-elses-project|postgres|{self.roots['server']}|{compose}|true"
+        with patch.object(bp_cli.subprocess, "run", side_effect=[
+                Mock(returncode=0, stdout='{"ID":"short-id","Service":"postgres"}'),
+                Mock(returncode=0, stdout=labels)]):
+            self.assertIsNone(bp_cli._compose_snapshot(self.roots["server"], compose, "beerpassport-local"))
+
+    def test_compose_snapshot_rejects_expected_project_with_wrong_config_file(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        compose.touch()
+        labels = f"full-id|beerpassport-local|postgres|{self.roots['server']}|/other/compose.yml|true"
+        with patch.object(bp_cli.subprocess, "run", side_effect=[
+                Mock(returncode=0, stdout='{"ID":"short-id","Service":"postgres"}'),
+                Mock(returncode=0, stdout=labels)]):
+            self.assertIsNone(bp_cli._compose_snapshot(self.roots["server"], compose, "beerpassport-local"))
+
+    def test_compose_snapshot_fails_closed_when_inspect_is_unavailable(self):
+        compose = self.roots["server"] / "docker-compose.local.yml"
+        with patch.object(bp_cli.subprocess, "run", side_effect=[
+                Mock(returncode=0, stdout='{"ID":"short-id","Service":"postgres"}'),
+                Mock(returncode=1, stdout="")]):
+            self.assertIsNone(bp_cli._compose_snapshot(self.roots["server"], compose, "beerpassport-local"))
 
     def test_wrong_checkout_is_rejected_before_startup(self):
         compose = self.roots["server"] / "docker-compose.local.yml"

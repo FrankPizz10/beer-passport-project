@@ -1,7 +1,6 @@
 """Thin, repository-local BeerPassport command dispatcher."""
 import os
 import json
-import hashlib
 import time
 import uuid
 import signal
@@ -119,12 +118,19 @@ def _compose_snapshot(root, compose, project):
             return None
         try:
             inspect = subprocess.run(["docker", "inspect", "--format",
-                '{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.State.Running}}', cid],
+                '{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.project.working_dir"}}|{{index .Config.Labels "com.docker.compose.project.config_files"}}|{{.State.Running}}', cid],
                 capture_output=True, text=True, timeout=3, check=False)
             if inspect.returncode != 0:
                 return None
             parts = inspect.stdout.strip().split("|")
-            if len(parts) != 4 or not parts[0].startswith(cid) or parts[1] != project or parts[2] != service:
+            if len(parts) != 6 or not parts[0].startswith(cid) or parts[1] != project or parts[2] != service:
+                return None
+            try:
+                working_dir = str(Path(parts[3]).resolve())
+                config_files = {str(Path(value.strip()).resolve()) for value in parts[4].split(",") if value.strip()}
+            except (OSError, RuntimeError):
+                return None
+            if working_dir != str(Path(root).resolve()) or str(Path(compose).resolve()) not in config_files:
                 return None
             health = subprocess.run(["docker", "inspect", "--format",
                 '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}', cid],
@@ -133,7 +139,7 @@ def _compose_snapshot(root, compose, project):
             return None
         if health.returncode != 0:
             return None
-        verified.append({"id": parts[0], "service": service, "running": parts[3].lower() == "true",
+        verified.append({"id": parts[0], "service": service, "running": parts[5].lower() == "true",
                          "health": health.stdout.strip()})
     return sorted(verified, key=lambda row: (row["service"], row["id"]))
 
@@ -262,7 +268,9 @@ def _service_up(component, roots, mode="normal"):
         if not compose.is_file():
             print(f"bp: local server Compose file missing: {compose}", file=sys.stderr)
             return 2
-        project = "beerpassport-local-" + hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:10]
+        # Keep Compose's established project identity so existing named volumes
+        # remain attached to this checkout's local stack.
+        project = "beerpassport-local"
     elif component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
         print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
         return 3
@@ -298,6 +306,9 @@ def _service_up(component, roots, mode="normal"):
                         print("bp: verified healthy Compose project is borrowed; reusing without shutdown ownership")
                         return 0
                     print("bp: shared port is occupied by an unverified or foreign service; preserving it", file=sys.stderr)
+                    return 3
+                if snapshot is None:
+                    print("bp: Docker Compose ownership inspection is unavailable; preserving all services", file=sys.stderr)
                     return 3
                 if snapshot:
                     print("bp: Compose project has unleased containers; preserving them", file=sys.stderr)
