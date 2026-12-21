@@ -5,6 +5,8 @@ import time
 import uuid
 import signal
 import socket
+import secrets
+import shutil
 import tempfile
 import contextlib
 import fcntl
@@ -88,8 +90,10 @@ def _write_lease(component, value):
 def _read_lease(component):
     try:
         return json.loads(_lease_path(component).read_text())
-    except OSError:
+    except FileNotFoundError:
         return None
+    except OSError:
+        return {"_invalid": True}
     except ValueError:
         return {"_invalid": True}
 
@@ -317,9 +321,9 @@ def _stop_wrapper_owned_group(proc):
 
 @contextlib.contextmanager
 def _component_lock(component):
-    """Atomic advisory lock. The kernel releases it after an interrupted process."""
+    """Serialize lifecycle admission and mutation across all components."""
     LOCKS.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(str(LOCKS / f"{component}.startup.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    fd = os.open(str(LOCKS / "lifecycle.lock"), os.O_CREAT | os.O_RDWR, 0o600)
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -357,9 +361,6 @@ def _service_up(component, roots, mode="normal"):
         if not compose.is_file():
             print(f"bp: local server Compose file missing: {compose}", file=sys.stderr)
             return 2
-    elif component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
-        print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
-        return 3
     if component == "mobile" and mode == "synthetic":
         print("bp: synthetic authenticated mode is explicit; normal mode is unchanged")
     identity = _identity(root, component, mode)
@@ -368,8 +369,13 @@ def _service_up(component, roots, mode="normal"):
     proc = None
     service_guard = None
     run_id = _run_id()
+    listener = None
+    socket_dir = None
     try:
         with _component_lock(component):
+            if component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
+                print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
+                return 3
             lease = _read_lease(component)
             if component == "shared":
                 snapshot_diagnostics = []
@@ -463,21 +469,39 @@ def _service_up(component, roots, mode="normal"):
                 print(f"bp: {component} manager lock is held without a valid lease; preserving it", file=sys.stderr)
                 return 3
             if lease:
-                # The kernel guard is free, so the old manager exited. A stale
-                # PID may now belong to somebody else; discard only our lease.
-                _lease_path(component).unlink(missing_ok=True)
+                print(f"bp: {component} ownership is stale; inspect and reconcile manually before restarting", file=sys.stderr)
+                return 3
+            _write_lease(component, {"run_id": run_id, "identity": identity,
+                                     "state": "starting", "created": True,
+                                     "started": int(time.time())})
+            # A private, unguessable directory keeps the Unix socket path short
+            # enough for macOS while restricting access to this user.
+            socket_dir = Path(tempfile.mkdtemp(prefix="bp-sock-"))
+            socket_path = socket_dir / "control"
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(str(socket_path))
+            os.chmod(socket_path, 0o600)
+            listener.listen(4)
+            listener.settimeout(.1)
+            session = secrets.token_hex(32)
             command = (["npm", "run", "--silent", script] if component == "mobile"
                        else ["bash", "scripts/dev-local.sh"])
             try:
                 proc = subprocess.Popen(command, cwd=root, start_new_session=True)
             except OSError as error:
+                current = _read_lease(component)
+                if current and current.get("run_id") == run_id:
+                    _lease_path(component).unlink(missing_ok=True)
+                listener.close()
+                shutil.rmtree(socket_dir)
                 os.close(service_guard)
                 service_guard = None
                 print(f"bp: cannot start {component}: {error}", file=sys.stderr)
                 return 126
             _write_guard_owner(service_guard, {"manager_pid": os.getpid(), "run_id": run_id})
             _write_lease(component, {"run_id": run_id, "identity": identity,
-                                     "manager_pid": os.getpid(),
+                                     "state": "running", "manager_pid": os.getpid(),
+                                     "socket": str(socket_path), "session": session,
                                      "created": True, "started": int(time.time())})
     except RuntimeError as error:
         if service_guard is not None:
@@ -485,6 +509,10 @@ def _service_up(component, roots, mode="normal"):
         print(f"bp: {error}", file=sys.stderr)
         return 3
     except OSError as error:
+        if listener is not None:
+            listener.close()
+        if socket_dir is not None:
+            shutil.rmtree(socket_dir, ignore_errors=True)
         if proc is not None:
             _stop_wrapper_owned_group(proc)
             proc.wait()
@@ -495,24 +523,59 @@ def _service_up(component, roots, mode="normal"):
     if not proc:
         return 0
 
-    def stop_wrapper_owned_group(_signum, _frame):
-        # The Popen object and fresh session establish this exact group as
-        # wrapper-owned. Never target a group based on the lease alone.
-        _stop_wrapper_owned_group(proc)
+    stop_requested = False
 
-    old_handler = signal.signal(signal.SIGTERM, stop_wrapper_owned_group)
+    def request_local_stop(_signum, _frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    old_handler = signal.signal(signal.SIGTERM, request_local_stop)
     try:
         try:
-            return proc.wait()
+            while proc.poll() is None:
+                if stop_requested:
+                    _stop_wrapper_owned_group(proc)
+                    stop_requested = False
+                try:
+                    connection, _ = listener.accept()
+                except socket.timeout:
+                    continue
+                with connection:
+                    connection.settimeout(.5)
+                    try:
+                        request = json.loads(connection.recv(4096).decode())
+                        with _component_lock(component):
+                            current = _read_lease(component)
+                            owner = _guard_owner(component)
+                            valid = (isinstance(request, dict) and current
+                                     and current.get("run_id") == run_id
+                                     and current.get("session") == session
+                                     and current.get("socket") == str(socket_path)
+                                     and current.get("identity") == identity
+                                     and owner == {"manager_pid": os.getpid(), "run_id": run_id}
+                                     and request == {"run_id": run_id, "session": session})
+                            if component == "mobile" and _read_lease("admin"):
+                                valid = False
+                            stopped = bool(valid and _stop_wrapper_owned_group(proc))
+                        connection.sendall(b"ok\n" if stopped else b"denied\n")
+                    except (OSError, ValueError, UnicodeError, RuntimeError):
+                        pass
+            return proc.returncode
         except KeyboardInterrupt:
-            stop_wrapper_owned_group(signal.SIGTERM, None)
+            _stop_wrapper_owned_group(proc)
             proc.wait()
             return 130
     finally:
         signal.signal(signal.SIGTERM, old_handler)
-        lease = _read_lease(component)
-        if lease and lease.get("run_id") == run_id:
-            _lease_path(component).unlink(missing_ok=True)
+        listener.close()
+        shutil.rmtree(socket_dir, ignore_errors=True)
+        try:
+            with _component_lock(component):
+                lease = _read_lease(component)
+                if lease and lease.get("run_id") == run_id and lease.get("session") == session:
+                    _lease_path(component).unlink(missing_ok=True)
+        except (RuntimeError, OSError):
+            pass  # Preserve uncertain ownership for manual reconciliation.
         if service_guard is not None:
             os.close(service_guard)
 
@@ -521,13 +584,17 @@ def _service_down_owned(component, roots):
     try:
         with _component_lock(component):
             lease = _read_lease(component)
+            if lease and lease.get("_invalid"):
+                print(f"bp: {component} ownership record is inaccessible or invalid; preserving it", file=sys.stderr)
+                return 3
             if not lease or not lease.get("created"):
                 print(f"bp: no owned {component} service recorded; nothing stopped")
                 return 0
             identity = lease.get("identity", {})
             root = roots.get(component, roots["server"])
             current = _identity(root, component, identity.get("mode", "normal"))
-            if not current or any(current.get(k) != identity.get(k) for k in ("root", "revision", "device", "inode")):
+            if not current or any(current.get(k) != identity.get(k) for k in (("root", "revision", "device", "inode") if component == "shared"
+                                                        else ("root", "device", "inode"))):
                 print(f"bp: {component} ownership identity changed; preserving service", file=sys.stderr)
                 return 3
             if component == "shared":
@@ -551,38 +618,44 @@ def _service_down_owned(component, roots):
                 _write_lease(component, {**lease, "state": "stopped"})
                 return 0
             else:
+                if component == "mobile" and _read_lease("admin"):
+                    print("bp: admin may depend on the mobile-owned Auth Emulator; stop admin first or verify its dependency is no longer needed", file=sys.stderr)
+                    return 3
                 guard = _open_component_guard(component)
                 if guard is not None:
-                    # Kernel lock is free: the recorded manager exited. Never
-                    # signal a PID; remove stale metadata only.
                     os.close(guard)
-                    _lease_path(component).unlink(missing_ok=True)
-                    return 0
+                    print(f"bp: {component} ownership is stale; launcher may remain active. Inspect and reconcile manually", file=sys.stderr)
+                    return 3
                 owner = _guard_owner(component)
-                manager_pid = lease.get("manager_pid")
                 if (not owner or owner.get("run_id") != lease.get("run_id")
-                        or owner.get("manager_pid") != manager_pid or not _pid_exists(manager_pid)):
-                    print(f"bp: {component} manager lock owner does not match lease; preserving it", file=sys.stderr)
+                        or owner.get("manager_pid") != lease.get("manager_pid")
+                        or not isinstance(lease.get("session"), str)
+                        or not isinstance(lease.get("socket"), str)):
+                    print(f"bp: {component} manager ownership does not match lease; preserving it", file=sys.stderr)
                     return 3
-                try:
-                    # The guard proves the manager is live; its handler checks
-                    # the Popen object and signals only its own fresh session.
-                    os.kill(manager_pid, signal.SIGTERM)
-                except OSError as error:
-                    print(f"bp: cannot request owned shutdown: {error}", file=sys.stderr)
-                    return 3
-                deadline = time.monotonic() + 5
-                while time.monotonic() < deadline:
-                    guard = _open_component_guard(component)
-                    if guard is not None:
-                        os.close(guard)
-                        _lease_path(component).unlink(missing_ok=True)
+                request = {"run_id": lease.get("run_id"), "session": lease["session"]}
+                socket_path = lease["socket"]
+        # Never wait for IPC or manager exit while holding the lifecycle lock.
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(2)
+                client.connect(socket_path)
+                client.sendall(json.dumps(request).encode())
+                if client.recv(32) != b"ok\n":
+                    raise OSError("manager rejected shutdown")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                guard = _open_component_guard(component)
+                if guard is not None:
+                    os.close(guard)
+                    if _read_lease(component) is None:
                         return 0
-                    time.sleep(.05)
-                print(f"bp: {component} manager did not release ownership within 5 seconds; preserving lease", file=sys.stderr)
-                return 3
-            _lease_path(component).unlink(missing_ok=True)
-            return 0
+                    break
+                time.sleep(.05)
+            raise OSError("manager did not release ownership cleanly")
+        except (OSError, ValueError) as error:
+            print(f"bp: cannot complete owned shutdown: {error}; preserving ownership", file=sys.stderr)
+            return 3
     except RuntimeError as error:
         print(f"bp: {error}", file=sys.stderr)
         return 3

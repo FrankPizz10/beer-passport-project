@@ -3,6 +3,9 @@ import contextlib
 import io
 import json
 import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 import tempfile
 import unittest
@@ -82,7 +85,7 @@ class BpCliTests(unittest.TestCase):
 
     def test_mobile_start_keeps_normal_and_synthetic_modes_distinct(self):
         calls = []
-        process = Mock(pid=3344, wait=Mock(return_value=0))
+        process = Mock(pid=3344, poll=Mock(return_value=0), returncode=0)
         with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
                 patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
@@ -580,7 +583,7 @@ class BpCliTests(unittest.TestCase):
                 execute.assert_not_called()
             self.assertTrue((run_dir / "shared.json").exists())
 
-    def test_stale_pid_clears_lease_without_signalling(self):
+    def test_stale_manager_record_is_preserved_for_manual_reconciliation(self):
         run_dir = Path(self.temp.name) / "leases"
         run_dir.mkdir()
         identity = {"root": str(self.roots["mobile"]), "revision": "r", "device": 1, "inode": 2}
@@ -590,9 +593,9 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_open_component_guard", return_value=91), \
                 patch.object(bp_cli.os, "close"), patch.object(bp_cli.os, "kill") as kill:
-            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
             kill.assert_not_called()
-            self.assertFalse((run_dir / "mobile.json").exists())
+            self.assertTrue((run_dir / "mobile.json").exists())
 
     def test_reused_pid_is_preserved_without_signal(self):
         run_dir = Path(self.temp.name) / "leases"
@@ -604,25 +607,115 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_open_component_guard", return_value=91), \
                 patch.object(bp_cli.os, "close"), patch.object(bp_cli.os, "kill") as kill:
-            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
             kill.assert_not_called()
-            self.assertFalse((run_dir / "mobile.json").exists())
+            self.assertTrue((run_dir / "mobile.json").exists())
 
-    def test_verified_wrapper_process_group_can_be_stopped(self):
+    def test_missing_socket_fails_closed_without_pid_signal(self):
         run_dir = Path(self.temp.name) / "leases"
         run_dir.mkdir()
         identity = {"root": str(self.roots["admin"]), "revision": "r", "device": 1, "inode": 2}
         (run_dir / "admin.json").write_text(json.dumps({"created": True, "run_id": "admin-run", "identity": identity,
-            "pid": 888, "manager_pid": 999}))
+            "manager_pid": 999, "session": "secret", "socket": str(run_dir / "missing")}))
         with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
-                patch.object(bp_cli, "_open_component_guard", side_effect=[None, 91]), \
+                patch.object(bp_cli, "_open_component_guard", return_value=None), \
                 patch.object(bp_cli, "_guard_owner", return_value={"manager_pid": 999, "run_id": "admin-run"}), \
-                patch.object(bp_cli, "_pid_exists", return_value=True), \
-                patch.object(bp_cli.os, "kill") as kill, patch.object(bp_cli.os, "close"), \
-                patch.object(bp_cli.time, "sleep"):
-            self.assertEqual(bp_cli._service_down_owned("admin", self.roots), 0)
-            kill.assert_called_once_with(999, bp_cli.signal.SIGTERM)
+                patch.object(bp_cli.os, "kill") as kill, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("admin", self.roots), 3)
+            kill.assert_not_called()
+            self.assertTrue((run_dir / "admin.json").exists())
+
+    def test_unresponsive_socket_does_not_hold_lifecycle_lock(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        lock_dir = Path(self.temp.name) / "locks"
+        identity = {"root": str(self.roots["admin"]), "revision": "r", "device": 1, "inode": 2}
+        lease = {"created": True, "run_id": "run", "identity": identity,
+                 "manager_pid": 999, "session": "secret", "socket": "/tmp/nonresponsive"}
+        (run_dir / "admin.json").write_text(json.dumps(lease))
+        client = Mock()
+        client.__enter__ = Mock(return_value=client)
+        client.__exit__ = Mock(return_value=False)
+        def connect(_path):
+            with bp_cli._component_lock("admin"):
+                raise bp_cli.socket.timeout("unresponsive")
+        client.connect.side_effect = connect
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", lock_dir), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_open_component_guard", return_value=None), \
+                patch.object(bp_cli, "_guard_owner", return_value={"manager_pid": 999, "run_id": "run"}), \
+                patch.object(bp_cli.socket, "socket", return_value=client), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("admin", self.roots), 3)
+        self.assertTrue((run_dir / "admin.json").exists())
+
+    def test_invalid_lease_fails_closed(self):
+        with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
+                patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "_read_lease", return_value={"_invalid": True}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
+
+    def test_real_socket_authentication_revision_change_and_sentinel(self):
+        run_dir = Path(self.temp.name) / "leases"
+        lock_dir = Path(self.temp.name) / "locks"
+        script = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import bp_cli as b
+b.RUNS, b.LOCKS = Path(sys.argv[2]), Path(sys.argv[3])
+root = Path(sys.argv[4])
+b.probe = lambda *a: ('ok', 'origin')
+b.is_expected_origin = lambda *a: True
+b._identity = lambda *a: {'root': str(root), 'revision': 'old', 'device': 1, 'inode': 2}
+b.subprocess.Popen = lambda *a, **kw: original([sys.executable, '-c', 'import time; time.sleep(60)'], **kw)
+original = __import__('subprocess').Popen
+sys.exit(b._service_up('mobile', {'mobile': root, 'server': root}))
+"""
+        # Save Popen before patching the shared subprocess module in the child.
+        script = script.replace("b.subprocess.Popen = lambda", "original = b.subprocess.Popen\nb.subprocess.Popen = lambda").replace("original = __import__('subprocess').Popen\n", "")
+        manager = subprocess.Popen([sys.executable, "-c", script, str(Path(bp_cli.__file__).parent),
+                                    str(run_dir), str(lock_dir), str(self.roots["mobile"])],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        sentinel = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: sentinel.poll() is None and sentinel.kill())
+        self.addCleanup(lambda: manager.poll() is None and manager.kill())
+        try:
+            deadline = time.monotonic() + 5
+            lease = None
+            while time.monotonic() < deadline:
+                try:
+                    lease = json.loads((run_dir / "mobile.json").read_text())
+                    if lease.get("socket"):
+                        break
+                except (OSError, ValueError):
+                    pass
+                if manager.poll() is not None:
+                    self.fail(manager.stderr.read().decode())
+                time.sleep(.02)
+            self.assertTrue(lease and lease.get("socket"))
+            with bp_cli.socket.socket(bp_cli.socket.AF_UNIX, bp_cli.socket.SOCK_STREAM) as client:
+                client.settimeout(2)
+                client.connect(lease["socket"])
+                client.sendall(json.dumps({"run_id": lease["run_id"], "session": "wrong"}).encode())
+                self.assertEqual(client.recv(32), b"denied\n")
+            self.assertIsNone(manager.poll())
+            changed = {**lease["identity"], "revision": "new"}
+            with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", lock_dir), \
+                    patch.object(bp_cli, "_identity", return_value=changed):
+                self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
+            manager.wait(timeout=5)
+            self.assertIsNone(sentinel.poll())
+            self.assertFalse((run_dir / "mobile.json").exists())
+        finally:
+            if manager.poll() is None:
+                manager.kill()
+            manager.wait(timeout=5)
+            if sentinel.poll() is None:
+                sentinel.kill()
+            sentinel.wait(timeout=5)
+            manager.stderr.close()
 
     def test_foreign_compose_ids_are_never_stopped(self):
         run_dir = Path(self.temp.name) / "leases"
@@ -664,7 +757,7 @@ class BpCliTests(unittest.TestCase):
             self.assertIsNotNone(fd)
             os.close(fd)
             with bp_cli._component_lock("admin"):
-                self.assertTrue((locks / "admin.startup.lock").exists())
+                self.assertTrue((locks / "lifecycle.lock").exists())
 
 
 if __name__ == "__main__":
