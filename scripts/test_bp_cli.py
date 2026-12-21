@@ -242,7 +242,9 @@ class BpCliTests(unittest.TestCase):
         self.assertEqual(postgres["config_identity"], "recognized-legacy-postgres")
 
     def _mixed_compose_snapshot(self, *, wrong_workdir=None, wrong_volume=False,
-                                wrong_port=False, unknown_config=False, allow_legacy=True):
+                                wrong_port=False, unknown_config=False, allow_legacy=True,
+                                api_health=None, postgres_health="healthy",
+                                wrong_project=False):
         root = self.roots["server"]
         compose = root / "docker-compose.local.yml"
         compose.write_text("services:\n  postgres:\n    image: postgres:16\n")
@@ -261,10 +263,23 @@ class BpCliTests(unittest.TestCase):
                         "beerpassport-local_beerpassport-postgres-data",
                         "Destination": "/var/lib/postgresql/data"}] if service == "postgres" else [])
             host = {container_port: [{"HostIp": "127.0.0.1", "HostPort": port}]}
-            health = "healthy" if service == "postgres" else "none"
-            fields = [cid, "beerpassport-local", service, workdir, source,
-                      json.dumps(host), json.dumps(mounts), json.dumps(host), "true", health]
-            replies.append(Mock(returncode=0, stdout="|".join(fields)))
+            labels = {"com.docker.compose.project": "foreign-project" if wrong_project else "beerpassport-local",
+                      "com.docker.compose.service": service,
+                      "com.docker.compose.project.working_dir": workdir,
+                      "com.docker.compose.project.config_files": source}
+            # Shape follows docker inspect's .State object. The API fixture
+            # intentionally has no Health key, matching the observed container.
+            state = {"Status": "running", "Running": True, "Paused": False,
+                     "Restarting": False, "OOMKilled": False, "Dead": False,
+                     "Pid": 1234, "ExitCode": 0, "Error": "",
+                     "StartedAt": "2026-01-01T00:00:00Z",
+                     "FinishedAt": "0001-01-01T00:00:00Z"}
+            health = postgres_health if service == "postgres" else api_health
+            if health is not None:
+                state["Health"] = {"Status": health}
+            fields = [cid, json.dumps(labels), json.dumps(host), json.dumps(mounts),
+                      json.dumps(host), json.dumps(state)]
+            replies.append(Mock(returncode=0, stdout="\n".join(fields)))
         with patch.object(bp_cli.subprocess, "run", side_effect=replies):
             diagnostics = []
             result = bp_cli._compose_snapshot(root, compose, "beerpassport-local",
@@ -276,6 +291,19 @@ class BpCliTests(unittest.TestCase):
         snapshot, diagnostics = self._mixed_compose_snapshot()
         self.assertTrue(bp_cli._compose_healthy(snapshot))
         self.assertEqual(diagnostics, [])
+        self.assertEqual(next(row for row in snapshot if row["service"] == "api")["health"], "none")
+
+    def test_compose_health_states_are_handled_without_optional_template_access(self):
+        for api_health in ("healthy", "unhealthy", "starting", None):
+            with self.subTest(api_health=api_health):
+                snapshot, diagnostics = self._mixed_compose_snapshot(api_health=api_health)
+                self.assertEqual(diagnostics, [])
+                self.assertEqual(bp_cli._compose_healthy(snapshot), api_health in ("healthy", None))
+        for postgres_health in ("healthy", "unhealthy", "starting", None):
+            with self.subTest(postgres_health=postgres_health):
+                snapshot, diagnostics = self._mixed_compose_snapshot(postgres_health=postgres_health)
+                self.assertEqual(diagnostics, [])
+                self.assertEqual(bp_cli._compose_healthy(snapshot), postgres_health == "healthy")
 
     def test_mixed_legacy_stack_is_reused_without_claiming_ownership(self):
         snapshot, _ = self._mixed_compose_snapshot()
@@ -315,6 +343,11 @@ class BpCliTests(unittest.TestCase):
         snapshot, diagnostics = self._mixed_compose_snapshot(unknown_config=True)
         self.assertIsNone(snapshot)
         self.assertIn("config-file identity", diagnostics[0])
+
+    def test_structured_inspection_rejects_wrong_compose_project(self):
+        snapshot, diagnostics = self._mixed_compose_snapshot(wrong_project=True)
+        self.assertIsNone(snapshot)
+        self.assertIn("project label", diagnostics[0])
 
     def test_compose_snapshot_rejects_expected_project_from_other_checkout(self):
         compose = self.roots["server"] / "docker-compose.local.yml"

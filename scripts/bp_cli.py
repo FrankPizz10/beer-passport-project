@@ -121,30 +121,39 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
         service = row.get("Service")
         if not cid or service not in ("postgres", "api"):
             return fail("Docker Compose listed a container without an expected service identity")
-        template = ('{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|'
-                    '{{index .Config.Labels "com.docker.compose.service"}}|'
-                    '{{index .Config.Labels "com.docker.compose.project.working_dir"}}|'
-                    '{{index .Config.Labels "com.docker.compose.project.config_files"}}|'
-                    '{{json .HostConfig.PortBindings}}|{{json .Mounts}}|'
-                    '{{json .NetworkSettings.Ports}}|{{.State.Running}}|'
-                    '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')
+        # Select only non-secret fields. In particular, never serialize .Config,
+        # which includes Env. Serialize .State as JSON and handle optional Health
+        # in Python because Docker's template map may omit that key entirely.
+        template = ('{{.Id}}{{"\\n"}}{{json .Config.Labels}}{{"\\n"}}'
+                    '{{json .HostConfig.PortBindings}}{{"\\n"}}{{json .Mounts}}'
+                    '{{"\\n"}}{{json .NetworkSettings.Ports}}'
+                    '{{"\\n"}}{{json .State}}')
         try:
             inspect = subprocess.run(["docker", "inspect", "--format", template, cid],
                 capture_output=True, text=True, timeout=3, check=False)
         except (OSError, subprocess.TimeoutExpired):
             return fail(f"container {cid}: Docker inspection is unavailable")
         if inspect.returncode != 0:
-            return fail(f"container {cid}: Docker inspection failed")
-        parts = inspect.stdout.strip().split("|")
-        if len(parts) != 10 or not parts[0].startswith(cid):
-            return fail(f"container {cid}: inspection metadata is incomplete")
-        if parts[1] != project:
+            return fail(f"container {cid}: Docker inspection failed (exit {inspect.returncode})")
+        try:
+            metadata_lines = inspect.stdout.rstrip("\n").splitlines()
+            if len(metadata_lines) != 6:
+                raise ValueError("unexpected field count")
+            inspected_id = metadata_lines[0]
+            labels, port_bindings, mounts, published, state = [json.loads(line) for line in metadata_lines[1:]]
+        except (TypeError, ValueError):
+            return fail(f"container {cid}: inspection metadata is incomplete or unreadable")
+        if not inspected_id.startswith(cid):
+            return fail(f"container {cid}: inspection returned a different container ID")
+        if not isinstance(labels, dict) or not isinstance(state, dict):
+            return fail(f"container {cid}: inspection metadata is incomplete or unreadable")
+        if labels.get("com.docker.compose.project") != project:
             return fail(f"container {cid}: Compose project label does not match")
-        if parts[2] != service:
+        if labels.get("com.docker.compose.service") != service:
             return fail(f"container {cid}: Compose service label does not match")
         try:
-            working_dir = str(Path(parts[3]).resolve())
-            config_paths = [str(Path(value.strip()).resolve()) for value in parts[4].split(",") if value.strip()]
+            working_dir = str(Path(labels.get("com.docker.compose.project.working_dir", "")).resolve())
+            config_paths = [str(Path(value.strip()).resolve()) for value in labels.get("com.docker.compose.project.config_files", "").split(",") if value.strip()]
         except (OSError, RuntimeError):
             return fail(f"container {cid}: Compose source paths are invalid")
         if working_dir != str(Path(root).resolve()):
@@ -167,18 +176,15 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
                 return fail(f"container {cid}: Compose config-file identity is not recognized for this service")
         if service == "api" and config_identity != "current":
             return fail(f"container {cid}: legacy Compose identity is supported only for borrowed PostgreSQL")
-        try:
-            port_bindings = json.loads(parts[5]) if parts[5] not in ("", "<no value>") else {}
-            mounts = json.loads(parts[6]) if parts[6] not in ("", "<no value>") else []
-            published = json.loads(parts[7]) if parts[7] not in ("", "<no value>") else {}
-        except ValueError:
+        if not all(isinstance(value, dict) for value in (port_bindings, published)) or not isinstance(mounts, list):
             return fail(f"container {cid}: port or volume metadata is unreadable")
         host_port, container_port = (("54329", "5432/tcp") if service == "postgres"
                                      else ("3000", "3000/tcp"))
         binding = port_bindings.get(container_port) or []
         if len(binding) != 1 or binding[0].get("HostIp") != "127.0.0.1" or str(binding[0].get("HostPort")) != host_port:
             return fail(f"container {cid}: published port mapping is not the expected loopback port")
-        if parts[8].lower() == "true":
+        running = state.get("Running") is True
+        if running:
             active = published.get(container_port) or []
             if len(active) != 1 or active[0].get("HostIp") != "127.0.0.1" or str(active[0].get("HostPort")) != host_port:
                 return fail(f"container {cid}: active published port does not match the expected loopback port")
@@ -188,8 +194,9 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
                             and mount.get("Destination") == "/var/lib/postgresql/data" for mount in mounts)
             if not volume_ok:
                 return fail(f"container {cid}: PostgreSQL is not using the expected persistent volume")
-        verified.append({"id": parts[0], "service": service, "running": parts[8].lower() == "true",
-                         "health": parts[9], "config_identity": config_identity})
+        health = state.get("Health", {}).get("Status", "none") if isinstance(state.get("Health", {}), dict) else "none"
+        verified.append({"id": cid, "service": service, "running": running,
+                         "health": health, "config_identity": config_identity})
     return sorted(verified, key=lambda row: (row["service"], row["id"]))
 
 
