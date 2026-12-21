@@ -4,6 +4,11 @@ on:
     paths:
       - scripts/startup.py
       - scripts/test_startup.py
+      - scripts/bp_cli.py
+      - scripts/test_bp_cli.py
+      - scripts/test_bp_shared_integration.py
+      - docs/cli.md
+      - operations/handoffs/2026-12-21-a33-service-management.md
       - .github/workflows/startup.yml
 permissions:
   contents: read
@@ -16,3 +21,4 @@ jobs:
           persist-credentials: false
       - run: python3 -B scripts/test_startup.py
       - run: python3 -B scripts/test_bp_cli.py
+      - run: BP_RUN_DOCKER_INTEGRATION=1 python3 -B scripts/test_bp_shared_integration.py
