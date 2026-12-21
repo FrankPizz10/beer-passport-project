@@ -377,6 +377,9 @@ def _service_up(component, roots, mode="normal"):
                 print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
                 return 3
             lease = _read_lease(component)
+            if component == "shared" and lease and lease.get("state") == "stopping":
+                print("bp: shared shutdown is in progress; preserving state", file=sys.stderr)
+                return 3
             if component in ("mobile", "admin"):
                 shared_lease = _read_lease("shared")
                 if shared_lease and shared_lease.get("state") == "stopping":
@@ -595,6 +598,9 @@ def _service_down_owned(component, roots):
             if not lease or not lease.get("created"):
                 print(f"bp: no owned {component} service recorded; nothing stopped")
                 return 0
+            if component == "shared" and lease.get("state") == "stopping":
+                print("bp: shared shutdown is already in progress; preserving ownership", file=sys.stderr)
+                return 3
             identity = lease.get("identity", {})
             root = roots.get(component, roots["server"])
             current = _identity(root, component, identity.get("mode", "normal"))

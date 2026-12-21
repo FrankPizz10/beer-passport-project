@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
@@ -784,7 +785,7 @@ b.RUNS,b.LOCKS=Path(sys.argv[2]),Path(sys.argv[3]); root=Path(sys.argv[4])
 b.probe=lambda *a:('ok','origin'); b.is_expected_origin=lambda *a:True
 b._identity=lambda *a:{'root':str(root),'revision':'r','device':1,'inode':2}
 real=subprocess.Popen
-b.subprocess.Popen=lambda *a,**k:real([sys.executable,'-c','import time; time.sleep(60)'],**k)
+b.subprocess.Popen=lambda *a,**k:real([sys.executable,'-c',"from pathlib import Path; import os,sys,time; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(60)", str(Path(sys.argv[2])/'launcher.pid')],**k)
 sys.exit(b._service_up('mobile',{'mobile':root,'server':root}))
 """
         manager = subprocess.Popen([sys.executable, "-c", script, str(Path(bp_cli.__file__).parent),
@@ -799,14 +800,68 @@ sys.exit(b._service_up('mobile',{'mobile':root,'server':root}))
             if lease and lease.get("socket"): break
             time.sleep(.02)
         self.assertTrue(lease and lease.get("socket"))
+        child_pid_file = run_dir / "launcher.pid"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not child_pid_file.exists():
+            time.sleep(.02)
+        self.assertTrue(child_pid_file.exists())
+        child_pid = int(child_pid_file.read_text())
         manager.kill(); manager.wait(timeout=5)
+        # The child is intentionally a separate session; verify the survivor via
+        # the manager's live guard owner record before testing stale ownership.
+        owner = json.loads((lock_dir / "mobile.service.lock").read_text())
+        self.assertEqual(owner["manager_pid"], manager.pid)
+        os.kill(child_pid, 0)
         time.sleep(.1)
         self.assertTrue((run_dir / "mobile.json").exists())
         with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", lock_dir), \
                 patch.object(bp_cli, "_identity", return_value=lease["identity"]), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
         self.assertTrue((run_dir / "mobile.json").exists())
+        os.kill(child_pid, bp_cli.signal.SIGTERM)
         # Recovered metadata must never be used to signal a process.
+
+    def test_shared_stopping_reservation_rejects_up_and_competing_down(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        root = self.roots["server"]
+        (root / "docker-compose.local.yml").touch()
+        identity = {"root": str(root), "revision": "r", "device": 1, "inode": 2,
+                    "mode": "normal", "compose_project": "bp-it", "containers": ["p1", "a1"]}
+        lease = {"run_id": "shared-run", "created": True, "state": "running", "identity": identity}
+        (run_dir / "shared.json").write_text(json.dumps(lease))
+        entered, release = threading.Event(), threading.Event()
+        calls = []
+        running = [{"id": "p1", "service": "postgres", "running": True},
+                   {"id": "a1", "service": "api", "running": True}]
+        stopped = [{"id": "p1", "service": "postgres", "running": False},
+                   {"id": "a1", "service": "api", "running": False}]
+        def stop(_root, ids):
+            calls.append(("stop", list(ids)))
+            entered.set()
+            self.assertTrue(release.wait(5))
+            return 0
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", side_effect=[running, stopped]), \
+                patch.object(bp_cli, "_stop_compose_ids", side_effect=stop), \
+                patch.object(bp_cli, "_compose_snapshot", side_effect=lambda *a, **k: calls.append(("compose-snapshot",)) or running), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "execute", side_effect=lambda *a: calls.append(("execute",)) or 0):
+            first = threading.Thread(target=lambda: bp_cli._service_down_owned("shared", self.roots))
+            first.start()
+            self.assertTrue(entered.wait(5))
+            stopping = json.loads((run_dir / "shared.json").read_text())
+            self.assertEqual(stopping["state"], "stopping")
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 3)
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+            self.assertEqual(json.loads((run_dir / "shared.json").read_text()), stopping)
+            self.assertEqual(calls, [("stop", ["p1", "a1"])])
+            release.set()
+            first.join(5)
+            self.assertFalse(first.is_alive())
+        self.assertEqual(json.loads((run_dir / "shared.json").read_text())["state"], "stopped")
 
 
 if __name__ == "__main__":
