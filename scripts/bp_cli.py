@@ -7,6 +7,8 @@ import uuid
 import signal
 import socket
 import tempfile
+import contextlib
+import fcntl
 from pathlib import Path
 import subprocess
 import sys
@@ -24,6 +26,7 @@ DEFAULTS = {
 }
 ENV_KEYS = {name: f"BP_{name.upper()}_ROOT" for name in DEFAULTS}
 RUNS = HUB / ".git" / "bp-runs"
+LOCKS = HUB / ".git" / "bp-locks"
 
 
 def _run_id():
@@ -38,11 +41,14 @@ def _identity(root, component, mode):
     """Stable local identity used to recheck ownership before shutdown."""
     try:
         stat = root.stat()
-        revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root,
-                                  capture_output=True, text=True, check=False).stdout.strip()
+        result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root,
+                                capture_output=True, text=True, timeout=2, check=False)
+        if result.returncode != 0:
+            return None
+        revision = result.stdout.strip()
         return {"component": component, "root": str(root.resolve()), "mode": mode,
                 "revision": revision, "device": stat.st_dev, "inode": stat.st_ino}
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         return None
 
 
@@ -77,50 +83,172 @@ def _write_lease(component, value):
 def _read_lease(component):
     try:
         return json.loads(_lease_path(component).read_text())
+    except OSError:
+        return None
+    except ValueError:
+        return {"_invalid": True}
+
+
+def _compose_snapshot(root, compose, project):
+    """List and independently verify each container's Compose ownership labels."""
+    cmd = ["docker", "compose", "-p", project, "-f", str(compose), "ps", "--all", "--format", "json"]
+    try:
+        result = subprocess.run(cmd, cwd=root, capture_output=True, text=True,
+                                timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    output = result.stdout.strip()
+    if not output:
+        return []
+    try:
+        rows = json.loads(output)
+        if isinstance(rows, dict):
+            rows = [rows]
+    except ValueError:
+        try:
+            rows = [json.loads(line) for line in output.splitlines() if line.strip()]
+        except ValueError:
+            return None
+    verified = []
+    for row in rows:
+        cid = row.get("ID") or row.get("Id")
+        service = row.get("Service")
+        if not cid or service not in ("postgres", "api"):
+            return None
+        try:
+            inspect = subprocess.run(["docker", "inspect", "--format",
+                '{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.State.Running}}', cid],
+                capture_output=True, text=True, timeout=3, check=False)
+            if inspect.returncode != 0:
+                return None
+            parts = inspect.stdout.strip().split("|")
+            if len(parts) != 4 or not parts[0].startswith(cid) or parts[1] != project or parts[2] != service:
+                return None
+            health = subprocess.run(["docker", "inspect", "--format",
+                '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}', cid],
+                capture_output=True, text=True, timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if health.returncode != 0:
+            return None
+        verified.append({"id": parts[0], "service": service, "running": parts[3].lower() == "true",
+                         "health": health.stdout.strip()})
+    return sorted(verified, key=lambda row: (row["service"], row["id"]))
+
+
+def _compose_healthy(snapshot):
+    return (snapshot is not None and {row["service"] for row in snapshot} == {"postgres", "api"}
+            and all(row["running"] and row.get("health", "none") in ("healthy", "none") for row in snapshot))
+
+
+def _wait_compose_ready(root, compose, project, timeout=30):
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        last = _compose_snapshot(root, compose, project)
+        if _compose_healthy(last) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+            return last
+        time.sleep(.25)
+    return None
+
+
+def _stop_compose_ids(root, container_ids, timeout=15):
+    try:
+        return subprocess.run(["docker", "stop", *container_ids], cwd=root,
+                              capture_output=True, text=True, timeout=timeout, check=False).returncode
+    except subprocess.TimeoutExpired:
+        print("bp: exact owned containers did not stop within 15 seconds; preserving lease", file=sys.stderr)
+        return 124
+    except OSError as error:
+        print(f"bp: cannot stop exact owned containers: {error}", file=sys.stderr)
+        return 126
+
+
+def _owned_compose_snapshot(root, identity):
+    snapshot = _compose_snapshot(root, Path(root) / "docker-compose.local.yml", identity.get("compose_project", ""))
+    if snapshot is None:
+        return None
+    recorded = identity.get("containers")
+    if not recorded or sorted(recorded) != sorted(row["id"] for row in snapshot):
+        return None
+    return snapshot
+
+
+def _pid_exists(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def _open_component_guard(component):
+    LOCKS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(str(LOCKS / f"{component}.service.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BlockingIOError:
+        os.close(fd)
+        return None
+
+
+def _write_guard_owner(fd, owner):
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, json.dumps(owner).encode())
+    os.fsync(fd)
+
+
+def _guard_owner(component):
+    try:
+        return json.loads((LOCKS / f"{component}.service.lock").read_text())
     except (OSError, ValueError):
         return None
 
 
-def _process_start(pid):
+def _stop_wrapper_owned_group(proc):
+    """Signal only the session created by this exact live Popen object."""
+    if proc.poll() is not None:
+        return False
     try:
-        result = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)],
-                                capture_output=True, text=True, timeout=2, check=False)
-        return result.stdout.strip() if result.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+        if os.getpgid(proc.pid) != proc.pid:
+            return False
+        os.killpg(proc.pid, signal.SIGTERM)
+        return True
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def _component_lock(component):
+    """Atomic advisory lock. The kernel releases it after an interrupted process."""
+    LOCKS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(str(LOCKS / f"{component}.startup.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("another bp command is managing this component") from error
+        yield
+    finally:
+        os.close(fd)
 
 
 def _service_up(component, roots, mode="normal"):
-    # Preflight the complete service footprint before any write.
     if component == "shared":
         root, port = roots["server"], 54329
-        compose = root / "docker-compose.local.yml"
-        if not compose.is_file():
-            print(f"bp: local server Compose file missing: {compose}", file=sys.stderr)
-            return 2
-        state = _port_state(port)
-        lease = _read_lease(component)
-        if state == "busy":
-            if lease and lease.get("identity") == _identity(root, component, mode):
-                print("bp: shared service already owned by this checkout; reusing it")
-                return 0
-            # Preserve any unowned listener without claiming shutdown rights.
-            print("bp: shared service is already running; treating it as borrowed and preserving it")
-            return 0
-        project = "beerpassport-local-" + hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:10]
-        command = ["docker", "compose", "-p", project, "-f", str(compose), "up", "-d", "postgres", "api"]
+        repo = "server"
+        script = None
     elif component == "mobile":
-        root = roots["mobile"]
-        port = None
+        root, port, repo = roots["mobile"], None, "mobile"
         script = "ios:simulator:test" if mode == "synthetic" else "ios:simulator"
-        command = ["npm", "run", "--silent", script]
     elif component == "admin":
-        root = roots["admin"]
-        port = None
-        command = ["bash", "scripts/dev-local.sh"]
+        root, port, repo, script = roots["admin"], None, "admin", None
     else:
         return 2
-    repo = "server" if component == "shared" else component
     if not root.is_dir():
         print(f"bp: {repo} checkout not found: {root} (set {ENV_KEYS[repo]})", file=sys.stderr)
         return 2
@@ -129,99 +257,192 @@ def _service_up(component, roots, mode="normal"):
     if state != "ok" or not is_expected_origin(origin, expected):
         print(f"bp: cannot verify the configured {repo} checkout at {root}; preserving services", file=sys.stderr)
         return 2
-    if component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
-        print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp doctor' for bounded checks", file=sys.stderr)
+    if component == "shared":
+        compose = root / "docker-compose.local.yml"
+        if not compose.is_file():
+            print(f"bp: local server Compose file missing: {compose}", file=sys.stderr)
+            return 2
+        project = "beerpassport-local-" + hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:10]
+    elif component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
+        print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
         return 3
     if component == "mobile" and mode == "synthetic":
-        print("bp: synthetic authenticated mode is explicit; normal mobile mode remains the default")
+        print("bp: synthetic authenticated mode is explicit; normal mode is unchanged")
     identity = _identity(root, component, mode)
     if identity is None:
         return 2
-    lease = _read_lease(component)
-    if lease:
-        print(f"bp: {component} has an existing lease; inspect with 'bp status'", file=sys.stderr)
-        return 3
+    proc = None
+    service_guard = None
     run_id = _run_id()
-    if component == "shared":
-        result = execute(command, root)
-        if result:
-            return result
-        # A concurrent launcher may have won. Claim only if no lease appeared.
-        if _read_lease(component):
-            print("bp: another owner claimed shared during startup; leaving service untouched", file=sys.stderr)
-            return 3
-        identity["compose_project"] = project
-        identity["port"] = port
-        _write_lease(component, {"run_id": run_id, "identity": identity, "created": True})
-        print(f"bp: shared startup requested (run {run_id}); use 'bp doctor' for bounded readiness checks")
-        return 0
-    print(f"bp: starting {component} with {command[0]} (run {run_id})")
     try:
-        proc = subprocess.Popen(command, cwd=root, start_new_session=True)
+        with _component_lock(component):
+            lease = _read_lease(component)
+            if component == "shared":
+                snapshot = _compose_snapshot(root, compose, project)
+                if lease:
+                    owned = _owned_compose_snapshot(root, lease.get("identity", {}))
+                    if any(lease.get("identity", {}).get(k) != identity.get(k)
+                           for k in ("root", "revision", "device", "inode")):
+                        print("bp: shared lease belongs to another checkout; preserving it", file=sys.stderr)
+                        return 3
+                    if owned and _compose_healthy(owned) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+                        print("bp: verified owned shared containers; reusing them")
+                        return 0
+                    if snapshot == []:
+                        _lease_path(component).unlink(missing_ok=True)
+                    else:
+                        print("bp: shared lease and live container IDs disagree; preserving both", file=sys.stderr)
+                        return 3
+                if _port_state(port) == "busy":
+                    if _compose_healthy(snapshot) and all(_port_state(p) == "busy" for p in (54329, 3000)):
+                        print("bp: verified healthy Compose project is borrowed; reusing without shutdown ownership")
+                        return 0
+                    print("bp: shared port is occupied by an unverified or foreign service; preserving it", file=sys.stderr)
+                    return 3
+                if snapshot:
+                    print("bp: Compose project has unleased containers; preserving them", file=sys.stderr)
+                    return 3
+                command = ["docker", "compose", "-p", project, "-f", str(compose), "up", "-d", "postgres", "api"]
+                result = execute(command, root)
+                if result:
+                    return result
+                snapshot = _wait_compose_ready(root, compose, project)
+                if not _compose_healthy(snapshot):
+                    print("bp: Compose readiness timed out or ownership could not be verified; no lease claimed", file=sys.stderr)
+                    return 3
+                identity.update({"compose_project": project, "port": port,
+                                 "containers": [row["id"] for row in snapshot]})
+                _write_lease(component, {"run_id": _run_id(), "identity": identity, "created": True})
+                return 0
+            service_guard = _open_component_guard(component)
+            if service_guard is None:
+                owner = _guard_owner(component)
+                if (lease and lease.get("created") and owner
+                        and owner.get("manager_pid") == lease.get("manager_pid")
+                        and owner.get("run_id") == lease.get("run_id")
+                        and _pid_exists(lease.get("manager_pid"))):
+                    print(f"bp: verified active {component} manager lock; reusing its launcher")
+                    return 0
+                print(f"bp: {component} manager lock is held without a valid lease; preserving it", file=sys.stderr)
+                return 3
+            if lease:
+                # The kernel guard is free, so the old manager exited. A stale
+                # PID may now belong to somebody else; discard only our lease.
+                _lease_path(component).unlink(missing_ok=True)
+            command = (["npm", "run", "--silent", script] if component == "mobile"
+                       else ["bash", "scripts/dev-local.sh"])
+            try:
+                proc = subprocess.Popen(command, cwd=root, start_new_session=True)
+            except OSError as error:
+                os.close(service_guard)
+                service_guard = None
+                print(f"bp: cannot start {component}: {error}", file=sys.stderr)
+                return 126
+            _write_guard_owner(service_guard, {"manager_pid": os.getpid(), "run_id": run_id})
+            _write_lease(component, {"run_id": run_id, "identity": identity,
+                                     "manager_pid": os.getpid(),
+                                     "created": True, "started": int(time.time())})
+    except RuntimeError as error:
+        if service_guard is not None:
+            os.close(service_guard)
+        print(f"bp: {error}", file=sys.stderr)
+        return 3
     except OSError as error:
-        print(f"bp: cannot start {component}: {error}", file=sys.stderr)
+        if proc is not None:
+            _stop_wrapper_owned_group(proc)
+            proc.wait()
+        if service_guard is not None:
+            os.close(service_guard)
+        print(f"bp: local service operation failed: {error}", file=sys.stderr)
         return 126
-    _write_lease(component, {"run_id": run_id, "identity": identity, "pid": proc.pid,
-                              "process_start": _process_start(proc.pid),
-                              "created": True, "started": int(time.time())})
-    return proc.wait()
+    if not proc:
+        return 0
+
+    def stop_wrapper_owned_group(_signum, _frame):
+        # The Popen object and fresh session establish this exact group as
+        # wrapper-owned. Never target a group based on the lease alone.
+        _stop_wrapper_owned_group(proc)
+
+    old_handler = signal.signal(signal.SIGTERM, stop_wrapper_owned_group)
+    try:
+        try:
+            return proc.wait()
+        except KeyboardInterrupt:
+            stop_wrapper_owned_group(signal.SIGTERM, None)
+            proc.wait()
+            return 130
+    finally:
+        signal.signal(signal.SIGTERM, old_handler)
+        lease = _read_lease(component)
+        if lease and lease.get("run_id") == run_id:
+            _lease_path(component).unlink(missing_ok=True)
+        if service_guard is not None:
+            os.close(service_guard)
 
 
 def _service_down_owned(component, roots):
-    lease = _read_lease(component)
-    if not lease or not lease.get("created"):
-        print(f"bp: no owned {component} service recorded; nothing stopped")
-        return 0
-    identity = lease.get("identity", {})
-    current = _identity(roots.get(component, roots["server"]), component, identity.get("mode", "normal"))
-    if not current or any(current.get(k) != identity.get(k) for k in ("root", "revision", "device", "inode")):
-        print(f"bp: {component} ownership identity changed; preserving service", file=sys.stderr)
-        return 3
-    if component == "shared":
-        borrowers = [name for name in ("mobile", "admin") if _read_lease(name)]
-        if borrowers:
-            print(f"bp: shared service has recorded active borrowers ({', '.join(borrowers)}); preserving it", file=sys.stderr)
-            return 3
-        if _port_state(identity.get("port", 54329)) != "busy":
-            _lease_path(component).unlink(missing_ok=True)
-            return 0
-        # Compose project identity is re-read before stop. Volumes are never removed.
-        command = ["docker", "compose", "-p", identity["compose_project"], "-f",
-                   str(Path(identity["root"]) / "docker-compose.local.yml"), "stop"]
-        result = execute(command, Path(identity["root"]))
-        if result:
-            return result
-    else:
-        pid = lease.get("pid")
-        if not pid:
-            print(f"bp: {component} process identity is missing or changed; preserving it", file=sys.stderr)
-            return 3
-        started = _process_start(pid)
-        if started is None:
-            try:
-                os.kill(pid, 0)
-            except OSError:
-                _lease_path(component).unlink(missing_ok=True)
-                print(f"bp: removed stale {component} lease; recorded process is no longer running")
+    try:
+        with _component_lock(component):
+            lease = _read_lease(component)
+            if not lease or not lease.get("created"):
+                print(f"bp: no owned {component} service recorded; nothing stopped")
                 return 0
-            print(f"bp: {component} process identity is unavailable; preserving it", file=sys.stderr)
-            return 3
-        if started != lease.get("process_start"):
-            print(f"bp: {component} process identity changed; preserving it", file=sys.stderr)
-            return 3
-        try:
-            os.kill(pid, 0)
-        except (OSError, TypeError):
+            identity = lease.get("identity", {})
+            root = roots.get(component, roots["server"])
+            current = _identity(root, component, identity.get("mode", "normal"))
+            if not current or any(current.get(k) != identity.get(k) for k in ("root", "revision", "device", "inode")):
+                print(f"bp: {component} ownership identity changed; preserving service", file=sys.stderr)
+                return 3
+            if component == "shared":
+                borrowers = [name for name in ("mobile", "admin") if _read_lease(name)]
+                if borrowers:
+                    print(f"bp: shared service has recorded active borrowers ({', '.join(borrowers)}); preserving it", file=sys.stderr)
+                    return 3
+                snapshot = _owned_compose_snapshot(root, identity)
+                if snapshot is None:
+                    print("bp: exact owned Compose container set could not be verified; preserving it", file=sys.stderr)
+                    return 3
+                running_ids = [row["id"] for row in snapshot if row["running"]]
+                if running_ids:
+                    result = _stop_compose_ids(root, running_ids)
+                    if result:
+                        return result
+            else:
+                guard = _open_component_guard(component)
+                if guard is not None:
+                    # Kernel lock is free: the recorded manager exited. Never
+                    # signal a PID; remove stale metadata only.
+                    os.close(guard)
+                    _lease_path(component).unlink(missing_ok=True)
+                    return 0
+                owner = _guard_owner(component)
+                manager_pid = lease.get("manager_pid")
+                if (not owner or owner.get("run_id") != lease.get("run_id")
+                        or owner.get("manager_pid") != manager_pid or not _pid_exists(manager_pid)):
+                    print(f"bp: {component} manager lock owner does not match lease; preserving it", file=sys.stderr)
+                    return 3
+                try:
+                    # The guard proves the manager is live; its handler checks
+                    # the Popen object and signals only its own fresh session.
+                    os.kill(manager_pid, signal.SIGTERM)
+                except OSError as error:
+                    print(f"bp: cannot request owned shutdown: {error}", file=sys.stderr)
+                    return 3
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    guard = _open_component_guard(component)
+                    if guard is not None:
+                        os.close(guard)
+                        _lease_path(component).unlink(missing_ok=True)
+                        return 0
+                    time.sleep(.05)
+                print(f"bp: {component} manager did not release ownership within 5 seconds; preserving lease", file=sys.stderr)
+                return 3
             _lease_path(component).unlink(missing_ok=True)
             return 0
-        # Verify process start via lease and only signal the recorded process group.
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except OSError as error:
-            print(f"bp: cannot stop owned {component}: {error}", file=sys.stderr)
-            return 3
-    _lease_path(component).unlink(missing_ok=True)
-    return 0
+    except RuntimeError as error:
+        print(f"bp: {error}", file=sys.stderr)
+        return 3
 
 
 def roots_from_env(env=None):
@@ -268,7 +489,7 @@ def run_repo(roots, repo, args):
 
 
 def usage():
-    print("Usage: bp status | doctor [mobile] | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
+    print("Usage: bp status | doctor [mobile] | services | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
 
 
 def main(argv=None):
@@ -278,10 +499,19 @@ def main(argv=None):
         result = run_repo(roots, "hub", [sys.executable, str(HUB / "scripts/startup.py"), "hub", "--root", str(roots["hub"]), "--local"])
         for component in ("shared", "mobile", "admin"):
             lease = _read_lease(component)
-            print(json.dumps({"component": component, "ownership": "owned" if lease else "unowned",
+            ownership = "unknown" if lease and lease.get("_invalid") else "owned" if lease and lease.get("created") else "unowned"
+            print(json.dumps({"component": component, "ownership": ownership,
                               "run_id": lease.get("run_id") if lease else None}))
         return result
     if args == ["doctor"]:
+        status = 0
+        for repo in ("hub", "mobile", "server", "admin"):
+            code = run_repo(roots, repo, [sys.executable, str(HUB / "scripts/startup.py"), repo,
+                                          "--root", str(roots[repo]), "--local"])
+            if code and not status:
+                status = code
+        return status
+    if args == ["services"]:
         checks = {"shared-postgres": _port_state(54329), "auth-emulator": _port_state(9099),
                   "api": _port_state(3000), "admin-web": _port_state(3001)}
         for name, state in checks.items():
