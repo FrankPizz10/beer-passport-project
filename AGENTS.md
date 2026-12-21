@@ -2,6 +2,10 @@
 
 Instructions for any AI coding agent working on BeerPassport. These apply whether you are ChatGPT, Claude, Codex, GitHub Copilot, a local coding agent, or any other tool. They are portable: no provider-specific commands unless a documented workflow requires them.
 
+## Engineering workflow reference
+
+Use [docs/ENGINEERING_WORKFLOW.md](docs/ENGINEERING_WORKFLOW.md) as the concise onboarding and operations map when relevant; consult [docs/cli.md](docs/cli.md) for authoritative `bp` command syntax. Read only the sections needed for the assigned task.
+
 ## Before starting substantial work
 
 1. Read `README.md`, `PROJECT_CONTEXT.md`, and `CURRENT_STATE.md` in this repository.
