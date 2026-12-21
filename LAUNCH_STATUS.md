@@ -31,7 +31,7 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 - **BP-002:** READY for read-only production deployment/migration evidence reconciliation.
 - **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase setup and standing, active Apple Developer membership, and that the existing Expo project is accessible. Credential, entitlement, account-access, EAS environment/configuration, signing and remote-counter checks remain.
 - **BP-004:** READY for source configuration work. Existing mobile PR #58 addresses only the Xcode image pin; see PR reconciliation below.
-- Mobile [#92](https://github.com/FrankPizz10/beer-passport/pull/92) merged A1 after BP-106D. A2 is in review in [#93](https://github.com/FrankPizz10/beer-passport/pull/93). BP-106E is the next feature. Earlier Heritage rows are historical.
+- Mobile [#92](https://github.com/FrankPizz10/beer-passport/pull/92) merged A1 after BP-106D. A2 merged in [#93](https://github.com/FrankPizz10/beer-passport/pull/93). BP-106E is the next feature. Earlier Heritage rows are historical.
 - Approved and pending implementation — [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md).
 
 ## Release blockers
@@ -70,7 +70,7 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 
 ## Next recommended action
 
-Review mobile #93. Start read-only A5.1 with BP-002 independently. Sequence A4 catalog work after A3. Preserve existing launch gates.
+Mobile [#94](https://github.com/FrankPizz10/beer-passport/pull/94) merged A3. Review the [A3.1 startup procedure and pilot](issues/017-agent-startup.md). Start read-only A5.1 with BP-002 independently. Sequence A4 catalog work after A3.1. Preserve existing launch gates.
 
 ## Agent handoff rules
 

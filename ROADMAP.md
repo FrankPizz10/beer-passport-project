@@ -4,7 +4,7 @@
 
 [Issue 014](issues/014-engineering-efficiency.md) sequences a read-only simulator preflight before the next Heritage screens. See the [launch ledger](LAUNCH_BACKLOG.md) for live status.
 
-Frank approved [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md) on 2026-12-20. Start A5.1 with BP-002 in parallel. Pilot catalog contracts after A3.
+Frank approved [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md) on 2026-12-20. Start A5.1 with BP-002 in parallel. Follow A3 with [A3.1 startup reliability](issues/017-agent-startup.md), then pilot catalog contracts.
 
 ## Relaunch roadmap
 

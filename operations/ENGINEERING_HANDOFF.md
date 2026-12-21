@@ -8,7 +8,7 @@ Paste the following block. Attach this file if the chat cannot access the privat
 
 > I’m Frank, BeerPassport’s CTO. Be my strategy and decision partner. Codex coordinates engineering in repository-specific projects. I alone merge PRs and authorize releases. Help me evaluate trade-offs, identify missing evidence and decide the next small step. Keep replies short. Avoid rediscovering the codebase or generating a new implementation prompt after every routine test.
 >
-> Mobile BP-106D and A1 merged. A2 is in review in #93. Frank approved [A4](../issues/015-api-contracts.md) and [A5](../issues/016-prisma-releases.md). Start with BP-002 for A5.1. Pilot catalog contracts after A3. BP-106E is Brewery and Category. Release remains NO-GO.
+> Mobile BP-106D and A1 merged. A2 merged in #93. A3 merged in #94. Review [A3.1 startup recovery](../issues/017-agent-startup.md). Frank approved [A4](../issues/015-api-contracts.md) and [A5](../issues/016-prisma-releases.md). Start with BP-002 for A5.1. Pilot catalog contracts after A3.1. BP-106E is Brewery and Category. Release remains NO-GO.
 >
 > Keep separate repositories, contract tests before incremental OpenAPI, a gradual BeerPassport CLI, and the lowest-cost capable model. Preserve real Firebase authentication, authorization, normal and seeded modes, cached native builds, Heritage design and existing launch gates. Reduce total AI use per verified feature, including retries. Avoid broad migrations before relaunch.
 >
@@ -35,7 +35,7 @@ Use the beer-passport project and Luna Medium. The plan lives in beer-passport-p
 | Codex project | Base to verify | Assignment |
 |---|---|---|
 | beer-passport-project | main | Release coordination, scope, decision records, contract ownership and handoffs |
-| beer-passport | release/2.0 | A2 review, A3, A4 consumer integration and BP-106E |
+| beer-passport | release/2.0 | A3, A3.1, A4 consumer integration and BP-106E |
 | beer-passport-server | release/2.0 | API behavior, privacy, Prisma migrations and synthetic response fixtures |
 | beer-passport-admin | master | Admin projections, schema compatibility and role checks |
 

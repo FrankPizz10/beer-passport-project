@@ -3,7 +3,7 @@ Open · 2026-12-20 · [Live status](../LAUNCH_BACKLOG.md) · [Handoff](../operat
 
 ## A. Decision summary after BP-106D
 
-**Updated sequence.** A1 merged, A2 in review, A3 proposed. Frank approved [A4](015-api-contracts.md) and [A5](016-prisma-releases.md). These briefs supersede earlier deferral of the mobile OpenAPI pilot and shared Prisma work. Reuse B4 and B5 evidence.
+**Updated sequence.** A1 through A3 merged. [A3.1 startup reliability](017-agent-startup.md) approved before A4. Frank approved [A4](015-api-contracts.md) and [A5](016-prisma-releases.md). These briefs supersede earlier deferral of the mobile OpenAPI pilot and shared Prisma work. Reuse B4 and B5 evidence.
 
 **Status.** [PR #91](https://github.com/FrankPizz10/beer-passport/pull/91) merged at 3193a93, confirmed via GitHub. The waiting condition is satisfied. At revision time M was still on the BP-106D branch at 8da2a86 and local origin/release/2.0 showed #90. Refresh and verify the integration base before future implementation. No branch was moved. BP-106E covers BreweryScreen and CategoryScreen. BP-107 covers visual and accessibility QA within comprehensive release verification. BP-013 owns native regression. The [launch backlog](../LAUNCH_BACKLOG.md) governs release gates.
 
