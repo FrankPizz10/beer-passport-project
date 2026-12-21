@@ -376,6 +376,24 @@ def _service_up(component, roots, mode="normal"):
                     if owned and _compose_healthy(owned) and all(_port_state(p) == "busy" for p in (54329, 3000)):
                         print("bp: verified owned shared containers; reusing them")
                         return 0
+                    if (owned and all(not row["running"] for row in owned)
+                            and all(_port_state(p) == "free" for p in (54329, 3000))):
+                        command = ["docker", "compose", "-p", project, "-f", str(compose),
+                                   "up", "--no-recreate", "-d", "postgres", "api"]
+                        result = execute(command, root)
+                        if result:
+                            return result
+                        restarted = _wait_compose_ready(root, compose, project)
+                        if (not _compose_healthy(restarted)
+                                or sorted(row["id"] for row in restarted)
+                                != sorted(row["id"] for row in owned)):
+                            print("bp: verified owned containers did not become ready after restart; preserving lease", file=sys.stderr)
+                            return 3
+                        identity.update({"compose_project": project, "port": port,
+                                         "containers": [row["id"] for row in restarted]})
+                        _write_lease(component, {**lease, "identity": identity, "state": "running"})
+                        print("bp: restarted exact previously owned Compose containers")
+                        return 0
                     if snapshot == []:
                         _lease_path(component).unlink(missing_ok=True)
                     else:
@@ -415,8 +433,13 @@ def _service_up(component, roots, mode="normal"):
                         and owner.get("manager_pid") == lease.get("manager_pid")
                         and owner.get("run_id") == lease.get("run_id")
                         and _pid_exists(lease.get("manager_pid"))):
-                    print(f"bp: verified active {component} manager lock; reusing its launcher")
-                    return 0
+                    recorded = lease.get("identity", {})
+                    keys = ("root", "revision", "device", "inode", "mode")
+                    if all(recorded.get(key) == identity.get(key) for key in keys):
+                        print(f"bp: verified active {component} manager lock; reusing its launcher")
+                        return 0
+                    print(f"bp: active {component} session belongs to a different checkout, revision or mode; preserving it", file=sys.stderr)
+                    return 3
                 print(f"bp: {component} manager lock is held without a valid lease; preserving it", file=sys.stderr)
                 return 3
             if lease:
@@ -501,6 +524,12 @@ def _service_down_owned(component, roots):
                     result = _stop_compose_ids(root, running_ids)
                     if result:
                         return result
+                stopped = _owned_compose_snapshot(root, identity)
+                if stopped is None or any(row["running"] for row in stopped):
+                    print("bp: stopped Compose container set could not be reverified; preserving ownership lease", file=sys.stderr)
+                    return 3
+                _write_lease(component, {**lease, "state": "stopped"})
+                return 0
             else:
                 guard = _open_component_guard(component)
                 if guard is not None:

@@ -206,6 +206,47 @@ class BpCliTests(unittest.TestCase):
             execute.assert_not_called()
             self.assertFalse((Path(self.temp.name) / "leases/shared.json").exists())
 
+    def test_owned_shared_shutdown_then_restart_reuses_exact_stopped_containers(self):
+        root = self.roots["server"]
+        (root / "docker-compose.local.yml").touch()
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        identity = {"root": str(root), "revision": "r1", "device": 1, "inode": 2,
+                    "mode": "normal", "compose_project": "beerpassport-local",
+                    "containers": ["p1", "a1"]}
+        lease = {"run_id": "owned-run", "created": True, "identity": identity}
+        (run_dir / "shared.json").write_text(json.dumps(lease))
+        running = [{"id": "a1", "service": "api", "running": True, "health": "none"},
+                   {"id": "p1", "service": "postgres", "running": True, "health": "healthy"}]
+        stopped = [{"id": "a1", "service": "api", "running": False, "health": "none"},
+                   {"id": "p1", "service": "postgres", "running": False, "health": "healthy"}]
+        ready = [{"id": "a1", "service": "api", "running": True, "health": "none"},
+                 {"id": "p1", "service": "postgres", "running": True, "health": "healthy"}]
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", side_effect=[running, stopped]), \
+                patch.object(bp_cli, "_stop_compose_ids", return_value=0) as stop:
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 0)
+            stop.assert_called_once_with(root, ["a1", "p1"])
+            persisted = json.loads((run_dir / "shared.json").read_text())
+            self.assertEqual(persisted["state"], "stopped")
+            self.assertEqual(persisted["identity"]["containers"], ["p1", "a1"])
+        with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "_port_state", return_value="free"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_compose_snapshot", return_value=stopped), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=stopped), \
+                patch.object(bp_cli, "_wait_compose_ready", return_value=ready), \
+                patch.object(bp_cli, "execute", return_value=0) as execute:
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
+            execute.assert_called_once()
+            self.assertEqual(execute.call_args.args[0][-5:], ["up", "--no-recreate", "-d", "postgres", "api"])
+            persisted = json.loads((run_dir / "shared.json").read_text())
+            self.assertEqual(persisted["state"], "running")
+            self.assertEqual(persisted["identity"]["containers"], ["a1", "p1"])
+
     def test_foreign_compose_project_on_busy_port_is_rejected(self):
         compose = self.roots["server"] / "docker-compose.local.yml"
         compose.touch()
@@ -220,7 +261,7 @@ class BpCliTests(unittest.TestCase):
             self.assertEqual(bp_cli._service_up("shared", self.roots), 3)
             execute.assert_not_called()
 
-    def test_unavailable_compose_inspection_never_starts_or_claims_service(self):
+    def test_unavailable_compose_inspection_with_free_ports_fails_closed(self):
         compose = self.roots["server"] / "docker-compose.local.yml"
         compose.touch()
         with patch.object(bp_cli, "RUNS", Path(self.temp.name) / "leases"), \
@@ -230,10 +271,11 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "is_expected_origin", return_value=True), \
                 patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
                 patch.object(bp_cli, "_compose_snapshot", return_value=None), \
-                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()) as error:
             self.assertEqual(bp_cli._service_up("shared", self.roots), 3)
             execute.assert_not_called()
             self.assertFalse((Path(self.temp.name) / "leases/shared.json").exists())
+            self.assertIn("ownership inspection failed", error.getvalue())
 
     def test_compose_snapshot_accepts_established_project_with_matching_source_identity(self):
         snapshot, _ = self._mixed_compose_snapshot()
@@ -442,19 +484,69 @@ class BpCliTests(unittest.TestCase):
     def test_active_mobile_manager_lock_prevents_duplicate_session(self):
         run_dir = Path(self.temp.name) / "leases"
         run_dir.mkdir()
+        identity = {"root": str(self.roots["mobile"]), "revision": "r1", "device": 1,
+                    "inode": 2, "mode": "normal"}
         (run_dir / "mobile.json").write_text(json.dumps({"run_id": "interrupted", "created": True,
+                                                          "identity": identity,
                                                           "manager_pid": os.getpid()}))
         with patch.object(bp_cli, "RUNS", run_dir), \
                 patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
                 patch.object(bp_cli, "is_expected_origin", return_value=True), \
-                patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["mobile"])}), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_open_component_guard", return_value=None), \
                 patch.object(bp_cli, "_guard_owner", return_value={"run_id": "interrupted", "manager_pid": os.getpid()}), \
                 patch.object(bp_cli, "_pid_exists", return_value=True), \
                 patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(bp_cli._service_up("mobile", self.roots), 0)
             execute.assert_not_called()
+
+    def test_active_mobile_session_with_incompatible_auth_mode_is_preserved(self):
+        run_dir = Path(self.temp.name) / "leases"
+        run_dir.mkdir()
+        recorded = {"root": str(self.roots["mobile"]), "revision": "r1", "device": 1,
+                    "inode": 2, "mode": "synthetic"}
+        requested = {**recorded, "mode": "normal"}
+        (run_dir / "mobile.json").write_text(json.dumps({"run_id": "synthetic-run", "created": True,
+                                                          "identity": recorded,
+                                                          "manager_pid": os.getpid()}))
+        with patch.object(bp_cli, "RUNS", run_dir), \
+                patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
+                patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                patch.object(bp_cli, "_identity", return_value=requested), \
+                patch.object(bp_cli, "_open_component_guard", return_value=None), \
+                patch.object(bp_cli, "_guard_owner", return_value={"run_id": "synthetic-run", "manager_pid": os.getpid()}), \
+                patch.object(bp_cli, "_pid_exists", return_value=True), \
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(bp_cli._service_up("mobile", self.roots, mode="normal"), 3)
+            execute.assert_not_called()
+            self.assertIn("different checkout, revision or mode", error.getvalue())
+            self.assertTrue((run_dir / "mobile.json").exists())
+
+    def test_active_mobile_session_rejects_checkout_or_revision_mismatch(self):
+        for changed_key in ("root", "revision"):
+            with self.subTest(changed_key=changed_key):
+                run_dir = Path(self.temp.name) / changed_key
+                run_dir.mkdir()
+                recorded = {"root": str(self.roots["mobile"]), "revision": "r1", "device": 1,
+                            "inode": 2, "mode": "normal"}
+                requested = {**recorded, changed_key: "/different" if changed_key == "root" else "r2"}
+                (run_dir / "mobile.json").write_text(json.dumps({"run_id": "live-run", "created": True,
+                                                                  "identity": recorded,
+                                                                  "manager_pid": os.getpid()}))
+                with patch.object(bp_cli, "RUNS", run_dir), \
+                        patch.object(bp_cli, "LOCKS", Path(self.temp.name) / f"locks-{changed_key}"), \
+                        patch.object(bp_cli, "probe", return_value=("ok", "origin")), \
+                        patch.object(bp_cli, "is_expected_origin", return_value=True), \
+                        patch.object(bp_cli, "_identity", return_value=requested), \
+                        patch.object(bp_cli, "_open_component_guard", return_value=None), \
+                        patch.object(bp_cli, "_guard_owner", return_value={"run_id": "live-run", "manager_pid": os.getpid()}), \
+                        patch.object(bp_cli, "_pid_exists", return_value=True), \
+                        patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(bp_cli._service_up("mobile", self.roots), 3)
+                    execute.assert_not_called()
+                    self.assertTrue((run_dir / "mobile.json").exists())
 
     def test_interrupted_startup_lock_without_lease_is_preserved(self):
         with patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
@@ -548,13 +640,16 @@ class BpCliTests(unittest.TestCase):
         (run_dir / "shared.json").write_text(json.dumps({"created": True, "identity": identity}))
         snapshot = [{"id": "full-api-id", "service": "api", "running": True},
                     {"id": "full-postgres-id", "service": "postgres", "running": True}]
+        stopped = [{"id": "full-api-id", "service": "api", "running": False},
+                   {"id": "full-postgres-id", "service": "postgres", "running": False}]
         with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
-                patch.object(bp_cli, "_compose_snapshot", return_value=snapshot), \
+                patch.object(bp_cli, "_compose_snapshot", side_effect=[snapshot, stopped]), \
                 patch.object(bp_cli, "_read_lease", side_effect=lambda c: None if c in ("mobile", "admin") else json.loads((run_dir / "shared.json").read_text())), \
                 patch.object(bp_cli, "_stop_compose_ids", return_value=0) as execute:
             self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 0)
             self.assertEqual(execute.call_args.args[1], ["full-api-id", "full-postgres-id"])
+            self.assertEqual(json.loads((run_dir / "shared.json").read_text())["state"], "stopped")
 
     def test_stale_service_guard_is_reacquirable(self):
         locks = Path(self.temp.name) / "locks"
