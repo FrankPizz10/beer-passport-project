@@ -88,16 +88,21 @@ def _read_lease(component):
         return {"_invalid": True}
 
 
-def _compose_snapshot(root, compose, project):
-    """List and independently verify each container's Compose ownership labels."""
+def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagnostics=None):
+    """Verify a small allowlist of Compose identities without reading container env."""
+    def fail(reason):
+        if diagnostics is not None:
+            diagnostics.append(reason)
+        return None
+
     cmd = ["docker", "compose", "-p", project, "-f", str(compose), "ps", "--all", "--format", "json"]
     try:
         result = subprocess.run(cmd, cwd=root, capture_output=True, text=True,
                                 timeout=5, check=False)
     except (OSError, subprocess.TimeoutExpired):
-        return None
+        return fail("Docker Compose container listing is unavailable")
     if result.returncode != 0:
-        return None
+        return fail(f"Docker Compose container listing failed (exit {result.returncode})")
     output = result.stdout.strip()
     if not output:
         return []
@@ -109,44 +114,108 @@ def _compose_snapshot(root, compose, project):
         try:
             rows = [json.loads(line) for line in output.splitlines() if line.strip()]
         except ValueError:
-            return None
+            return fail("Docker Compose returned unreadable container metadata")
     verified = []
     for row in rows:
         cid = row.get("ID") or row.get("Id")
         service = row.get("Service")
         if not cid or service not in ("postgres", "api"):
-            return None
+            return fail("Docker Compose listed a container without an expected service identity")
+        template = ('{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|'
+                    '{{index .Config.Labels "com.docker.compose.service"}}|'
+                    '{{index .Config.Labels "com.docker.compose.project.working_dir"}}|'
+                    '{{index .Config.Labels "com.docker.compose.project.config_files"}}|'
+                    '{{json .HostConfig.PortBindings}}|{{json .Mounts}}|'
+                    '{{json .NetworkSettings.Ports}}|{{.State.Running}}|'
+                    '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')
         try:
-            inspect = subprocess.run(["docker", "inspect", "--format",
-                '{{.Id}}|{{index .Config.Labels "com.docker.compose.project"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.project.working_dir"}}|{{index .Config.Labels "com.docker.compose.project.config_files"}}|{{.State.Running}}', cid],
-                capture_output=True, text=True, timeout=3, check=False)
-            if inspect.returncode != 0:
-                return None
-            parts = inspect.stdout.strip().split("|")
-            if len(parts) != 6 or not parts[0].startswith(cid) or parts[1] != project or parts[2] != service:
-                return None
-            try:
-                working_dir = str(Path(parts[3]).resolve())
-                config_files = {str(Path(value.strip()).resolve()) for value in parts[4].split(",") if value.strip()}
-            except (OSError, RuntimeError):
-                return None
-            if working_dir != str(Path(root).resolve()) or str(Path(compose).resolve()) not in config_files:
-                return None
-            health = subprocess.run(["docker", "inspect", "--format",
-                '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}', cid],
+            inspect = subprocess.run(["docker", "inspect", "--format", template, cid],
                 capture_output=True, text=True, timeout=3, check=False)
         except (OSError, subprocess.TimeoutExpired):
-            return None
-        if health.returncode != 0:
-            return None
-        verified.append({"id": parts[0], "service": service, "running": parts[5].lower() == "true",
-                         "health": health.stdout.strip()})
+            return fail(f"container {cid}: Docker inspection is unavailable")
+        if inspect.returncode != 0:
+            return fail(f"container {cid}: Docker inspection failed")
+        parts = inspect.stdout.strip().split("|")
+        if len(parts) != 10 or not parts[0].startswith(cid):
+            return fail(f"container {cid}: inspection metadata is incomplete")
+        if parts[1] != project:
+            return fail(f"container {cid}: Compose project label does not match")
+        if parts[2] != service:
+            return fail(f"container {cid}: Compose service label does not match")
+        try:
+            working_dir = str(Path(parts[3]).resolve())
+            config_paths = [str(Path(value.strip()).resolve()) for value in parts[4].split(",") if value.strip()]
+        except (OSError, RuntimeError):
+            return fail(f"container {cid}: Compose source paths are invalid")
+        if working_dir != str(Path(root).resolve()):
+            return fail(f"container {cid}: Compose working directory is not the configured server checkout")
+        expected_config = str(Path(compose).resolve())
+        legacy_config = str((Path(root) / "docker-compose.yml").resolve())
+        config_identity = "current"
+        if config_paths != [expected_config]:
+            legacy_bytes_match = False
+            if (allow_legacy_postgres and service == "postgres" and config_paths == [legacy_config]):
+                try:
+                    legacy_bytes_match = Path(legacy_config).read_bytes() == Path(compose).read_bytes()
+                except OSError:
+                    legacy_bytes_match = False
+            if legacy_bytes_match:
+                config_identity = "recognized-legacy-postgres"
+            elif config_paths == [legacy_config] and service == "postgres":
+                return fail(f"container {cid}: legacy PostgreSQL Compose file does not match the tracked local definition")
+            else:
+                return fail(f"container {cid}: Compose config-file identity is not recognized for this service")
+        if service == "api" and config_identity != "current":
+            return fail(f"container {cid}: legacy Compose identity is supported only for borrowed PostgreSQL")
+        try:
+            port_bindings = json.loads(parts[5]) if parts[5] not in ("", "<no value>") else {}
+            mounts = json.loads(parts[6]) if parts[6] not in ("", "<no value>") else []
+            published = json.loads(parts[7]) if parts[7] not in ("", "<no value>") else {}
+        except ValueError:
+            return fail(f"container {cid}: port or volume metadata is unreadable")
+        host_port, container_port = (("54329", "5432/tcp") if service == "postgres"
+                                     else ("3000", "3000/tcp"))
+        binding = port_bindings.get(container_port) or []
+        if len(binding) != 1 or binding[0].get("HostIp") != "127.0.0.1" or str(binding[0].get("HostPort")) != host_port:
+            return fail(f"container {cid}: published port mapping is not the expected loopback port")
+        if parts[8].lower() == "true":
+            active = published.get(container_port) or []
+            if len(active) != 1 or active[0].get("HostIp") != "127.0.0.1" or str(active[0].get("HostPort")) != host_port:
+                return fail(f"container {cid}: active published port does not match the expected loopback port")
+        if service == "postgres":
+            expected_volume = project + "_beerpassport-postgres-data"
+            volume_ok = any(mount.get("Type") == "volume" and mount.get("Name") == expected_volume
+                            and mount.get("Destination") == "/var/lib/postgresql/data" for mount in mounts)
+            if not volume_ok:
+                return fail(f"container {cid}: PostgreSQL is not using the expected persistent volume")
+        verified.append({"id": parts[0], "service": service, "running": parts[8].lower() == "true",
+                         "health": parts[9], "config_identity": config_identity})
     return sorted(verified, key=lambda row: (row["service"], row["id"]))
 
 
 def _compose_healthy(snapshot):
     return (snapshot is not None and {row["service"] for row in snapshot} == {"postgres", "api"}
-            and all(row["running"] and row.get("health", "none") in ("healthy", "none") for row in snapshot))
+            and all(row["running"] for row in snapshot)
+            and next(row for row in snapshot if row["service"] == "postgres").get("health") == "healthy"
+            and next(row for row in snapshot if row["service"] == "api").get("health", "none") in ("healthy", "none"))
+
+
+def _compose_health_problem(snapshot):
+    if snapshot is None:
+        return "container metadata could not be verified"
+    by_service = {row["service"]: row for row in snapshot}
+    for service in ("postgres", "api"):
+        row = by_service.get(service)
+        if row is None:
+            return f"the {service} container is missing"
+        if not row.get("running"):
+            return f"the {service} container is not running"
+        health = row.get("health", "none")
+        if service == "postgres" and health != "healthy":
+            return f"the PostgreSQL health check is {health}"
+        if service == "api" and health not in ("healthy", "none"):
+            return f"the API health check is {health}"
+    return "the required service set is incomplete"
 
 
 def _wait_compose_ready(root, compose, project, timeout=30):
@@ -172,8 +241,9 @@ def _stop_compose_ids(root, container_ids, timeout=15):
         return 126
 
 
-def _owned_compose_snapshot(root, identity):
-    snapshot = _compose_snapshot(root, Path(root) / "docker-compose.local.yml", identity.get("compose_project", ""))
+def _owned_compose_snapshot(root, identity, diagnostics=None):
+    snapshot = _compose_snapshot(root, Path(root) / "docker-compose.local.yml",
+                                 identity.get("compose_project", ""), diagnostics=diagnostics)
     if snapshot is None:
         return None
     recorded = identity.get("containers")
@@ -286,7 +356,10 @@ def _service_up(component, roots, mode="normal"):
         with _component_lock(component):
             lease = _read_lease(component)
             if component == "shared":
-                snapshot = _compose_snapshot(root, compose, project)
+                snapshot_diagnostics = []
+                snapshot = _compose_snapshot(root, compose, project,
+                                             allow_legacy_postgres=True,
+                                             diagnostics=snapshot_diagnostics)
                 if lease:
                     owned = _owned_compose_snapshot(root, lease.get("identity", {}))
                     if any(lease.get("identity", {}).get(k) != identity.get(k)
@@ -305,10 +378,13 @@ def _service_up(component, roots, mode="normal"):
                     if _compose_healthy(snapshot) and all(_port_state(p) == "busy" for p in (54329, 3000)):
                         print("bp: verified healthy Compose project is borrowed; reusing without shutdown ownership")
                         return 0
-                    print("bp: shared port is occupied by an unverified or foreign service; preserving it", file=sys.stderr)
+                    reason = (snapshot_diagnostics[0] if snapshot_diagnostics
+                              else _compose_health_problem(snapshot))
+                    print(f"bp: shared service verification failed: {reason}; preserving it", file=sys.stderr)
                     return 3
                 if snapshot is None:
-                    print("bp: Docker Compose ownership inspection is unavailable; preserving all services", file=sys.stderr)
+                    reason = snapshot_diagnostics[0] if snapshot_diagnostics else "inspection returned no result"
+                    print(f"bp: Docker Compose ownership inspection failed: {reason}; preserving all services", file=sys.stderr)
                     return 3
                 if snapshot:
                     print("bp: Compose project has unleased containers; preserving them", file=sys.stderr)
