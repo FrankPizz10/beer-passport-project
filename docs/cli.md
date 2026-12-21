@@ -4,7 +4,7 @@ Run `./bp` from the project hub. It uses Python's standard library and calls exi
 
 ## Repository paths
 
-Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Backend/beer-passport-server`, and `Admin/beer-passport-admin`. Override them with `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, or `BP_ADMIN_ROOT`. A missing checkout reports its expected path and variable. Missing executables and underlying failures return clear errors and preserve the child exit code.
+Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Backend/beer-passport-server`, and `Admin/beer-passport-admin`. Override them with `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, or `BP_ADMIN_ROOT`. Before any repository-specific command runs, `bp` reads the local `origin` URL and checks it against the expected BeerPassport repository. HTTPS, SCP-style SSH (`git@github.com:owner/repo.git`), and `ssh://` GitHub remotes are supported. This is local and read-only; it makes no network request. Git worktrees are accepted because origin lookup runs in the configured worktree. Missing checkouts, non-Git directories, absent origins, and mismatched repositories return a concise error and exit nonzero. Missing executables and underlying failures also return clear errors and preserve the child exit code.
 
 ## Commands and exact checks
 

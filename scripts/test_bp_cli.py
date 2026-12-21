@@ -68,6 +68,53 @@ class BpCliTests(unittest.TestCase):
         self.assertEqual(result, 127)
         self.assertIn("required command unavailable: not-installed", output.getvalue())
 
+    def test_origin_validator_accepts_https_and_ssh_formats(self):
+        expected = "FrankPizz10/beer-passport"
+        for origin in (
+            "https://github.com/FrankPizz10/beer-passport.git",
+            "https://github.com:443/FrankPizz10/beer-passport.git",
+            "git@github.com:FrankPizz10/beer-passport.git",
+            "ssh://git@github.com/FrankPizz10/beer-passport.git",
+        ):
+            with self.subTest(origin=origin):
+                self.assertTrue(bp_cli.is_expected_origin(origin, expected))
+
+    def test_origin_validator_rejects_other_repositories_and_hosts(self):
+        expected = "FrankPizz10/beer-passport"
+        for origin in (
+            "https://github.com/other/beer-passport.git",
+            "https://example.com/FrankPizz10/beer-passport.git",
+            "git@github.com:FrankPizz10/beer-passport-admin.git",
+        ):
+            with self.subTest(origin=origin):
+                self.assertFalse(bp_cli.is_expected_origin(origin, expected))
+
+    def test_valid_worktree_path_runs_command_after_origin_verification(self):
+        calls = []
+        with patch.object(bp_cli, "probe", return_value=("ok", "git@github.com:FrankPizz10/beer-passport.git")) as probe, \
+                patch.object(bp_cli, "execute", side_effect=lambda argv, cwd: calls.append((argv, cwd)) or 0):
+            result = bp_cli.run_repo(self.roots, "mobile", ["npm", "test"])
+        self.assertEqual(result, 0)
+        probe.assert_called_once()
+        self.assertEqual(calls, [(["npm", "test"], self.roots["mobile"])])
+
+    def test_wrong_repository_override_is_rejected_before_command(self):
+        with patch.object(bp_cli, "probe", return_value=("ok", "https://github.com/FrankPizz10/beer-passport-admin.git")), \
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()) as output:
+            result = bp_cli.run_repo(self.roots, "mobile", ["npm", "test"])
+        self.assertEqual(result, 2)
+        self.assertIn("wrong repository", output.getvalue())
+        execute.assert_not_called()
+
+    def test_missing_git_metadata_is_rejected_before_command(self):
+        with patch.object(bp_cli, "probe", return_value=("unknown", "")), \
+                patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()) as output:
+            result = bp_cli.run_repo(self.roots, "server", ["npm", "test"])
+        self.assertEqual(result, 2)
+        self.assertIn("local Git origin is unavailable", output.getvalue())
+        self.assertIn("BP_SERVER_ROOT", output.getvalue())
+        execute.assert_not_called()
+
     def test_context_a4_points_to_approved_brief(self):
         with tempfile.TemporaryDirectory() as directory:
             hub = Path(directory)

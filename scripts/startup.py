@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 HUB = Path(__file__).resolve().parents[1]
 PROJECTS = {
@@ -42,6 +43,32 @@ def probe(root, *args):
     return "unknown", ""
 
 
+def is_expected_origin(origin, repo):
+    """Return whether origin identifies exactly the expected GitHub repository."""
+    expected = repo.removesuffix(".git").strip("/").casefold()
+    if not expected or expected.count("/") != 1:
+        return False
+
+    # Git's common SCP-like SSH spelling is not a URL, so parse it separately.
+    if origin.startswith("git@github.com:"):
+        path = origin[len("git@github.com:"):].removesuffix(".git").strip("/")
+        return path.casefold() == expected
+
+    try:
+        parsed = urlsplit(origin)
+        path = parsed.path.removeprefix("/").removesuffix(".git").strip("/").casefold()
+        if parsed.scheme == "https":
+            return (parsed.hostname == "github.com" and parsed.port in (None, 443)
+                    and parsed.username is None and parsed.password is None
+                    and not parsed.query and not parsed.fragment and path == expected)
+        if parsed.scheme == "ssh":
+            return (parsed.hostname == "github.com" and parsed.username == "git"
+                    and not parsed.query and not parsed.fragment and path == expected)
+    except ValueError:
+        return False
+    return False
+
+
 def inspect(project, root, local, feature):
     _, name, base = PROJECTS[project]
     repo = "FrankPizz10/" + name
@@ -62,9 +89,7 @@ def inspect(project, root, local, feature):
         if field == "root" and Path(value).resolve() != root:
             return dict(report, checkout="wrong_root")
         if field == "origin":
-            if value.removesuffix(".git") not in (
-                "https://github.com/" + repo, "git@github.com:" + repo
-            ):
+            if not is_expected_origin(value, repo):
                 return dict(report, checkout="unverified_origin")
         elif field == "branches":
             if feature:

@@ -3,6 +3,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+if __package__:
+    from scripts.startup import PROJECTS, is_expected_origin, probe
+else:  # direct execution of scripts/test_bp_cli.py
+    from startup import PROJECTS, is_expected_origin, probe
 
 HUB = Path(__file__).resolve().parents[1]
 DEFAULTS = {
@@ -35,6 +39,24 @@ def run_repo(roots, repo, args):
     root = roots[repo]
     if not root.is_dir():
         print(f"bp: {repo} checkout not found: {root} (set {ENV_KEYS[repo]})", file=sys.stderr)
+        return 2
+    state, origin = probe(
+        root, "git", "--no-optional-locks", "remote", "get-url", "origin"
+    )
+    if state != "ok":
+        print(
+            f"bp: cannot verify {repo} checkout at {root}: local Git origin is unavailable; "
+            f"set {ENV_KEYS[repo]} to a Git checkout with origin configured",
+            file=sys.stderr,
+        )
+        return 2
+    expected = "FrankPizz10/" + PROJECTS[repo][1]
+    if not is_expected_origin(origin, expected):
+        print(
+            f"bp: wrong repository at {root}: expected github.com/{expected}; "
+            f"set {ENV_KEYS[repo]} to the intended checkout",
+            file=sys.stderr,
+        )
         return 2
     return execute(args, root)
 
