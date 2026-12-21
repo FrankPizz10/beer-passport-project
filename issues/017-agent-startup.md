@@ -44,11 +44,11 @@ Choose hub, mobile, server or admin. Supply --root for a different checkout. --f
 | Existing branch or changed head | Inspect changes, ancestry and PR overlap. Do not assume a stale checkout, reset, overwrite or create duplicate work. |
 | Failure after partial implementation | Record failed assertion, changed strategy, completed and remaining rows. Continue every independent row before yielding. |
 
-## Proposed repository instruction text for Frank's review
+## Approved repository guidance
 
 > Run the hub startup inventory for this project, or equivalent checks if unavailable. Follow issue 017 for scoped recovery. Report progress while continuing authorized work. A failed probe blocks only dependent steps. Finish required validation and PR delivery or identify the concrete unresolved dependency, attempted recovery and smallest missing action. Never treat uncertainty as success.
 
-Keep this proposal out of active AGENTS.md files until approved. In a fresh session provide the issue link or local path with the assignment.
+Frank approved adoption across the four repositories. Each change takes effect when its PR merges. In a fresh session provide the issue link or local path with the assignment.
 
 ## Model and handoff strategy
 

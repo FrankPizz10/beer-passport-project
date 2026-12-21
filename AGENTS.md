@@ -45,3 +45,9 @@ At session startup, read [LAUNCH_STATUS.md](LAUNCH_STATUS.md), identify the assi
 Before implementing any task, check existing branches, open PRs, recently merged PRs and relevant implementation documentation for overlapping work. Prefer completing, correcting or verifying existing work. Never independently recreate functionality that already exists without documenting why reuse is unsuitable. If a task is partially implemented, scope the assignment to its remaining acceptance criteria. Do not close, merge, modify or replace an existing PR unless separately authorized.
 
 Verify current remote branch heads and PR status before work. Avoid repeating completed investigations. Use one bounded task per implementation PR. Return verification evidence and proposed backlog status changes; never mark incomplete work DONE. Production actions and merges require explicit owner authorization; Frank merges. Routine launch status updates may be batched by the release coordinator to reduce unnecessary documentation PRs.
+
+## Startup and recovery
+
+From the project hub run `python3 scripts/startup.py hub --root /absolute/path/to/checkout` with the actual checkout path, or use equivalent Git and GitHub checks. See hub `issues/017-agent-startup.md`. Inspect existing work and PR overlap. Use `--local` for offline evidence. Verify remote state separately before publishing.
+
+Request scoped recovery for the failed operation when available. Continue independent work and required validation while reporting progress. Finish authorized PR delivery or report the exact unresolved dependency, attempted recovery, remaining work and minimum action needed. Preserve other checkouts, running services and user changes.
