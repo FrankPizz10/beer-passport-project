@@ -1,0 +1,17 @@
+name: Startup diagnostics
+on:
+  pull_request:
+    paths:
+      - scripts/startup.py
+      - scripts/test_startup.py
+      - .github/workflows/startup.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/test_startup.py

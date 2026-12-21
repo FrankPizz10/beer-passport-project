@@ -41,8 +41,8 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 | BP-106 | P1 / M2 | Remaining screen consistency | Mobile | BP-102, BP-105 | IN_PROGRESS | Apply Frank-approved reference pattern to remaining required screens without changing behavior except accepted decisions; document uncovered states | L | Heritage screen matrix in [audit](product/redesign/Heritage_Prototype_Audit_and_Spec.md) |
 | A1 | P1 / M2 | Read-only mobile doctor | Mobile | BP-001, BP-106D | DONE | Diagnostic command merged | S | [Mobile #92](https://github.com/FrankPizz10/beer-passport/pull/92) |
 | A2 | P1 / M2 | Metro reuse | Mobile | A1 | DONE | Reject incompatible sessions before writes | S | [Mobile #93](https://github.com/FrankPizz10/beer-passport/pull/93) |
-| A3 | P1 / M2 | Resumable native checks | Mobile | A2 | IN_PROGRESS | Verify actual navigation and resume partial evidence | S | [Plan](issues/014-engineering-efficiency.md) |
-| A3.1 | P1 / M2 | Agent startup reliability | Hub, Mobile | A3 | BLOCKED | Approved. Verify fallback behavior and prepare concise repository guidance | XS | [Brief](issues/017-agent-startup.md) |
+| A3 | P1 / M2 | Resumable native checks | Mobile | A2 | DONE | Verify actual navigation and resume partial evidence | S | [Mobile #94](https://github.com/FrankPizz10/beer-passport/pull/94) merged |
+| A3.1 | P1 / M2 | Agent startup reliability | Hub, Mobile | A3 | IN_REVIEW | Verify fallback behavior and prepare concise repository guidance | XS | [Brief](issues/017-agent-startup.md) |
 | A4 | P1 / M2 | Mobile API contracts | Server, Mobile | A3.1 | BLOCKED | Approved. Pilot catalog fixtures, OpenAPI and consumer CI after A3.1 | L | [Brief](issues/015-api-contracts.md) |
 | A5 | P1 / M1 | Shared Prisma and releases | Hub, Server, Admin | — | READY | Start with BP-002 evidence. Prove compatibility and rehearse releases in isolation | XL | [Brief](issues/016-prisma-releases.md) |
 | BP-106D | P1 / M2 | Heritage authentication and onboarding | Mobile | BP-001 | DONE | Implementation merged. Release verification remains separate | M | [Mobile #91](https://github.com/FrankPizz10/beer-passport/pull/91) |

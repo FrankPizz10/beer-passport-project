@@ -12,6 +12,10 @@ The original app (around 200 users, a 6,000+ beverage catalog) worked but stalle
 
 Five application repositories (`beer-passport`, `beer-passport-server`, `beer-passport-admin`, `beer-passport-web`, `beerpassport-cloud-functions`) hold the code. The relaunch planning material lived in Google Drive documents. This hub consolidates the plan, the audit, and the verified repository state into one place so that ChatGPT, Claude, Codex, GitHub Copilot, local coding agents, and human developers all start from the same facts. It distinguishes verified facts from audit findings, proposals, and open questions.
 
+## Agent startup
+
+From this hub run `python3 scripts/startup.py mobile` for read-only checkout and PR evidence. See [issue 017](issues/017-agent-startup.md) for other repositories, offline mode and recovery.
+
 ## Document map
 
 | File | What it contains |

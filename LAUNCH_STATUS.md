@@ -70,7 +70,7 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 
 ## Next recommended action
 
-Continue mobile A3. Use the [A3.1 startup procedure](issues/017-agent-startup.md) now and validate it after A3. Start read-only A5.1 with BP-002 independently. Sequence A4 catalog work after A3.1. Preserve existing launch gates.
+Mobile [#94](https://github.com/FrankPizz10/beer-passport/pull/94) merged A3. Review the [A3.1 startup procedure and pilot](issues/017-agent-startup.md). Start read-only A5.1 with BP-002 independently. Sequence A4 catalog work after A3.1. Preserve existing launch gates.
 
 ## Agent handoff rules
 

@@ -22,3 +22,34 @@ Use this procedure immediately. After A3, pilot it in a fresh mobile task and pr
 - Distinguish local checks, coordinator evidence and fresh remote evidence. Report one short outcome per failed capability with fallback, remaining work and the minimum action needed. Preserve running simulators and other checkouts.
 - Compare startup calls, repeated reads, continuations and manual interventions against the A3 incident. Do not claim savings without measurements.
 - Start with Luna Medium in the hub. Reuse this brief from repository-specific instructions after approval. Add a diagnostic script only if repeated work remains. No new integrations, paid tooling or broader access required.
+
+## Working command and pilot — 2026-12-20
+
+From the project hub, use Python 3.9+ and Git. The remote inventory also uses GitHub CLI.
+
+```bash
+python3 scripts/startup.py mobile --feature codex/a3-native-verification
+python3 scripts/startup.py server --local
+python3 -B scripts/test_startup.py
+```
+
+Choose hub, mobile, server or admin. Supply --root for a different checkout. --feature checks the named local branch. Default mode checks the expected remote base and samples up to 20 open and five merged PR numbers. Inspect relevant PRs and remote branches separately for overlap. Output is local diagnostic evidence. Exit 0 means requested probes completed, 1 means incomplete remote evidence, 2 means invalid checkout or usage. A dirty checkout or differing head still needs review. A missing local branch says nothing about remote branches. Never use the exit code as permission to write.
+
+**Recovery drill.** The original A3 session stopped on FETCH_HEAD denial and again after DNS failure. The coordinator verified the head independently and the mobile session later switched branches through scoped Git escalation. In the pilot, one local-only invocation confirmed the existing branch. A default invocation reported DNS and GitHub network failures while retaining local evidence. A scoped retry confirmed release/2.0 at dd61300, local feature at e0c83e2, no open mobile PRs and #94 merged. No fetch, branch switch, simulator interaction or user continuation was needed for this pilot. Historical call totals, repeated reads and token savings are unknown.
+
+| Scenario | Required outcome |
+|---|---|
+| No CLI, connector or escalation available | Retain local checks, cite any coordinator revision with source and age, mark remote unknown, continue independent checks. Defer publication until verified. |
+| Metadata write denied and escalation unavailable | Preserve the current branch, avoid source edits on protected branches, finish read-only review and report the exact blocked operation. |
+| Existing branch or changed head | Inspect changes, ancestry and PR overlap. Do not assume a stale checkout, reset, overwrite or create duplicate work. |
+| Failure after partial implementation | Record failed assertion, changed strategy, completed and remaining rows. Continue every independent row before yielding. |
+
+## Proposed repository instruction text for Frank's review
+
+> Run the hub startup inventory for this project, or equivalent checks if unavailable. Follow issue 017 for scoped recovery. Report progress while continuing authorized work. A failed probe blocks only dependent steps. Finish required validation and PR delivery or identify the concrete unresolved dependency, attempted recovery and smallest missing action. Never treat uncertainty as success.
+
+Keep this proposal out of active AGENTS.md files until approved. In a fresh session provide the issue link or local path with the assignment.
+
+## Model and handoff strategy
+
+Use scripts for deterministic checks and Luna Medium for bounded edits with clear tests. For native verification start with Terra Medium. A3 finished after a change of model and session, so causality remains unknown. After a repeated avoidable stop, hand off the existing branch, acceptance rows, last failing evidence and next command to a fresh capable session. Keep the same thread for routine CI fixes. Track continuations, repeated reads, tool failures, user prompts and available usage per completed task using issue 014 §G.
