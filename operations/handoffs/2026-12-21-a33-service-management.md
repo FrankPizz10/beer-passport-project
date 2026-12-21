@@ -15,7 +15,7 @@ Extend the project hub `bp` incrementally for shared services, mobile, explicit 
 
 - Hub repository, branch `codex/a33-service-management`.
 - Original implementation commits: `65789e30458bec5021ac4b4d956b096af13bb3f0` and `063d4d38d1c4caedb032f178219bb94d9279dc30`.
-- Review corrections are being committed to the same branch; update this SHA after push.
+- Review correction commit: `49a136390e7bf6bb6ded6670f1ff3d3f8d55cec4`.
 - PR [#50](https://github.com/FrankPizz10/beer-passport-project/pull/50), open against `main`; not merged.
 
 ## Tests and results
@@ -24,7 +24,7 @@ Extend the project hub `bp` incrementally for shared services, mobile, explicit 
 - `python3 -B scripts/test_bp_cli.py`: 33 passed locally.
 - `python3 -m unittest discover -s scripts -p 'test_*.py'`: 38 passed locally.
 - Python compile check and `git diff --check`: passed locally.
-- GitHub CI has not yet reported a run for the review correction commit.
+- GitHub workflow run [50729664286](https://github.com/FrankPizz10/beer-passport-project/actions/runs/50729664286) passed on the review correction commit. It ran both hub CLI/startup test scripts.
 
 ## Decisions made
 
@@ -35,9 +35,9 @@ Extend the project hub `bp` incrementally for shared services, mobile, explicit 
 ## Outstanding issues and risks
 
 - This machine has no sibling mobile, server or admin checkout. Real cold/warm service, auth, admin and simulator flows remain unverified.
-- GitHub has not returned CI evidence for the PR commit. Recheck PR #50 checks.
+- This workstation has no sibling mobile/server/admin checkout. The live cold/warm, simulator, authentication, admin and shutdown flows remain unverified.
 - No services, simulator state, volumes or production resources were changed.
 
 ## Next recommended action
 
-Recheck PR #50 CI and, when the sibling checkouts are available in an isolated local setup, run the requested cold/warm, conflict, ownership, interruption and shutdown integration flows before owner review.
+When sibling checkouts are available in an isolated local setup, run the requested cold/warm, simulator/authentication, admin, interruption and shutdown integration flows before owner review.
