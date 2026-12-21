@@ -1,0 +1,24 @@
+# A3.1 — Reliable agent startup and permission diagnostics
+
+Approved 2026-12-20 · After A3, before A4 · [Launch ledger](../LAUNCH_BACKLOG.md)
+
+## Problem and scope
+
+A mobile session stopped when Git could not write FETCH_HEAD. It later read the local plan but stopped again when GitHub DNS failed. A separate scoped read-only check confirmed matching local and remote heads. The two failures involve different capabilities. A successful check in one session does not grant access in another.
+
+Use this procedure immediately. After A3, pilot it in a fresh mobile task and propose concise repository instruction changes for review. Keep global rules and sandbox settings unchanged.
+
+## Startup procedure
+
+1. Read applicable rules and the assigned task. Under the BeerPassport workspace the hub is ProjectHub/beer-passport-project, mobile Frontend/beer-passport, server Backend/beer-passport-server and admin Admin/beer-passport-admin. Verify each root with `git rev-parse --show-toplevel`. Use the hub's LAUNCH_STATUS.md, assigned LAUNCH_BACKLOG.md rows, LAUNCH_DECISIONS.md and linked brief. If the workspace differs, use the authorized GitHub connector for the named file at a verified revision.
+2. Run `git --no-optional-locks status -sb` and `git rev-parse HEAD`. Compare with `git ls-remote origin refs/heads/release/2.0` for mobile/server, main for hub and master for admin. Check relevant branches, open PRs and recent merges separately via GitHub MCP or gh. A successful Git status does not establish upstream freshness. Check each command's result independently.
+3. If DNS or sandbox access fails, request narrowly scoped escalation through the session's command tool when available. For remote reads use a connected GitHub tool if available. If both are unavailable, use recent coordinator evidence with revision and source recorded. Do not claim independent verification. Continue local work that does not depend on missing evidence.
+4. When verified revisions match and the commit exists locally, skip fetch. Create or select the approved isolated feature branch locally after checking user changes and existing work. Branch creation needs writable Git metadata, not network access. If the local branch already exists, inspect it before switching. If Git denies a write, request scoped permission for that operation only. Never edit protected branches or bypass a denial.
+5. If upstream advanced, fetch only the required ref with authorized access and reconcile before integration. Recheck upstream and PR overlap before publishing. If publishing is blocked, preserve local commits and report the exact pending step. Never repeat a failed command unchanged or expose tokens, full environment values or raw logs.
+
+## Acceptance and handoff
+
+- Exercise matching and stale refs, unavailable DNS, denied Git metadata, missing connector, unavailable escalation and existing feature branch using fixtures or recorded evidence. No live permission changes.
+- Distinguish local checks, coordinator evidence and fresh remote evidence. Report one short outcome per failed capability with fallback, remaining work and the minimum action needed. Preserve running simulators and other checkouts.
+- Compare startup calls, repeated reads, continuations and manual interventions against the A3 incident. Do not claim savings without measurements.
+- Start with Luna Medium in the hub. Reuse this brief from repository-specific instructions after approval. Add a diagnostic script only if repeated work remains. No new integrations, paid tooling or broader access required.
