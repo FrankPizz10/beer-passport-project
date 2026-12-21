@@ -16,6 +16,8 @@ Five application repositories (`beer-passport`, `beer-passport-server`, `beer-pa
 
 From this hub run `python3 scripts/startup.py mobile` for read-only checkout and PR evidence. See [issue 017](issues/017-agent-startup.md) for other repositories, offline mode and recovery.
 
+The repository-local [`./bp`](docs/cli.md) command exposes the existing startup diagnostics, mobile doctor and resumable verifier, and documented repository checks. It uses configurable `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, and `BP_ADMIN_ROOT` paths and does not modify global PATH.
+
 ## Document map
 
 | File | What it contains |
