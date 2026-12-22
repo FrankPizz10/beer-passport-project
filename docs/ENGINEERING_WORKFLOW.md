@@ -9,14 +9,15 @@ Before the engineering efficiency audit, work relied on repeated repository disc
 | Milestone | Status | Purpose and implementation | PR | Evidence boundary |
 |---|---|---|---|---|
 | A1 | Merged | Read-only iOS doctor for checkout, runtime, dependencies, services, Metro and simulator readiness | Mobile #92 | Implemented; efficiency gains anticipated, not quantified |
-| A2 | Merged | Resumable native verification and saved progress | Mobile #93 | Functionality merged; no claim that all device scenarios passed |
-| A3 | Merged | Unified `bp` wrapper around repository-owned tools | Mobile #94 | CLI exists; full integration validation remains A3.3 |
+| A2 | Merged | Guarded Metro reuse across compatible mobile launcher sessions | [Mobile #93](https://github.com/FrankPizz10/beer-passport/pull/93) | Launcher reuse safeguards merged; actual normal and seeded simulator flows and cached native build reuse remain unverified |
+| A3 | Merged | Resumable native verification and saved progress | [Mobile #94](https://github.com/FrankPizz10/beer-passport/pull/94) | Verifier and scripted Home/Category scenarios merged; evidence covers those scenarios, not every device or release path |
 | A3.1 | Approved/pilot | Startup recovery and bounded evidence workflow | Hub issue 017 | Pilot evidence recorded; not a universal capability guarantee |
-| A3.2 | Pending / verify live | Ownership-aware local service management | Hub #48–50 references require live reconciliation | Do not infer merged status from this guide |
+| A3.2 | Merged | Repository-local `bp` CLI for status, diagnostics, checks and native verification | [Hub #49](https://github.com/FrankPizz10/beer-passport-project/pull/49) | CLI functionality and automated checks merged; live cross-repository service and simulator workflows are not established by these checks |
+| A3.3 | Merged | `bp up`/`down --owned` lifecycle management for shared, mobile and admin services | [Hub #50](https://github.com/FrankPizz10/beer-passport-project/pull/50) | Ownership guards, reservation and isolated Docker lifecycle coverage merged; existing-service, authenticated mobile, simulator and admin workflows remain unverified |
 | A4 | Approved | API contract tests and incremental OpenAPI adoption | Hub issue 015 | Planned; not complete |
 | A5 | Approved | Prisma and coordinated release improvements | Hub issue 016 | Planned; not complete |
 
-Demonstrated improvements include merged A1–A3 code and the documented A3.1 pilot. Reduced retries, startup time, rebuilds, or AI consumption are anticipated outcomes; measure them against BP-106E before claiming gains.
+Merged functionality includes A1–A3.3; the A3.1 startup procedure has pilot evidence. These statuses establish merged code and its reported scoped checks, not successful live use across every repository, simulator, account mode, or existing service. Reduced retries, startup time, rebuilds, or AI consumption are anticipated outcomes; measure them against BP-106E before claiming gains.
 
 ## Architecture and repository layout
 
@@ -53,7 +54,7 @@ flowchart LR
 | `./bp up admin` | Hub; Frank or Codex | Admin dev launcher; existing Postgres/Auth listeners | Starts admin web/API; requires validated local services. |
 | `./bp down --owned [shared|mobile|admin|all]` | Hub; only the service starter/owner | Stops recorded owned components after identity and ownership recheck | Borrowed, stale or changed ownership is preserved; shared volumes retained. |
 
-Exact underlying scripts and behavior can change; consult [CLI reference](cli.md), [mobile development docs](../Frontend/beer-passport/README.md) (when available in the checkout), and each repository README/scripts. Mobile scripts include `npm run ios:simulator`, `npm run ios:simulator:test`, `npm run ios:doctor`, and `npm run ios:verify`. Server local Compose and admin `scripts/dev-local.sh` are repository-owned. The `bp` wrapper commands above are implemented; A3.3 integration and any command whose referenced PR remains pending must be labeled unverified until live evidence confirms it.
+Exact underlying scripts and behavior can change; consult [CLI reference](cli.md), the [mobile repository README](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/README.md), and each repository README/scripts. Mobile scripts include `npm run ios:simulator`, `npm run ios:simulator:test`, `npm run ios:doctor`, and `npm run ios:verify`. Server local Compose and admin `scripts/dev-local.sh` are repository-owned. The `bp` wrapper commands and A3.3 implementation are merged. Automated and isolated integration checks do not verify live use with existing BeerPassport services, authenticated mobile sessions, simulator state, or the admin launcher; treat those workflows as unverified until evidence exists.
 
 ## Practical workflows
 
@@ -83,7 +84,7 @@ Implement and verify a mobile feature (run checks from the hub; add device evide
 ./bp verify mobile --resume
 ```
 
-Server development: inspect first, then start the local stack only when authorized and needed; `up shared` may migrate and seed local data. Run `./bp check server` and repository CI-equivalent integration checks before PR. Admin development: confirm shared listeners using `./bp services`, run `./bp up admin`, then `./bp check admin`. Resume an interrupted native run with `./bp verify mobile --resume`. Diagnose an unhealthy environment with `./bp doctor`, `./bp doctor mobile`, and `./bp services`; these are diagnostic only. Start and stop services only after A3.3 has validated ownership behavior: `./bp up shared`, `./bp up mobile` or `./bp up admin`, then `./bp down --owned <component>` when finished.
+Server development: inspect first, then start the local stack only when authorized and needed; `up shared` may migrate and seed local data. Run `./bp check server` and repository CI-equivalent integration checks before PR. Admin development: confirm shared listeners using `./bp services`, run `./bp up admin`, then `./bp check admin`. Resume an interrupted native run with `./bp verify mobile --resume`. Diagnose an unhealthy environment with `./bp doctor`, `./bp doctor mobile`, and `./bp services`; these are diagnostic only. A3.3 ownership behavior is implemented and has isolated test coverage; its live existing-service, simulator/mobile and admin workflows remain unverified. Follow the CLI reference and verify environment ownership before using `./bp up shared`, `./bp up mobile`, `./bp up admin`, or `./bp down --owned <component>`.
 
 ## Agent operating model
 
@@ -97,7 +98,7 @@ Normal authentication uses the configured real development identity and preserve
 
 ## Remaining roadmap
 
-- **A3.3:** integration verification across CLI ownership, startup, recovery and repository launchers.
+- **A3.3 merged:** CLI service lifecycle ownership implementation and isolated automated integration are complete; live simulator/mobile/admin and existing-service workflows remain unverified.
 - **A4:** API contract improvements per [issue 015](../issues/015-api-contracts.md).
 - **A5:** Prisma/release coordination per [issue 016](../issues/016-prisma-releases.md).
 - **BP-106E:** measure engineering efficiency using the baseline and metrics in [issue 014](../issues/014-engineering-efficiency.md); do not assume savings.
