@@ -34,6 +34,44 @@ class BpCliTests(unittest.TestCase):
             result = bp_cli.main(args)
         return result, calls
 
+    def test_runtime_selects_matching_pin_and_npm(self):
+        root = self.roots["mobile"]
+        (root / ".nvmrc").write_text("24.22.1\n")
+        (root / "package.json").write_text('{"packageManager":"npm@10.9.4"}')
+        candidate = Path(self.temp.name) / "versions/node/v24.22.1/bin"
+        candidate.mkdir(parents=True)
+        def run(args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, "10.9.4\n" if args[0].endswith("npm") else "v24.22.1\n")
+        with patch.dict(os.environ, {"NVM_DIR": self.temp.name}), patch.object(bp_cli.shutil, "which", return_value=None), patch.object(bp_cli.subprocess, "run", side_effect=run):
+            self.assertEqual(bp_cli.runtime_bin(root), (candidate, "24.22.1", "10.9.4"))
+
+    def test_runtime_skips_wrong_versions(self):
+        root = self.roots["mobile"]
+        (root / ".nvmrc").write_text("24")
+        versions = Path(self.temp.name) / "versions/node"
+        for version in ("v26.0.0", "v24.2.0"):
+            (versions / version / "bin").mkdir(parents=True)
+        def run(args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, "v26.0.0" if "v26" in args[0] else "v24.2.0")
+        with patch.dict(os.environ, {"NVM_DIR": self.temp.name}), patch.object(bp_cli.shutil, "which", return_value=None), patch.object(bp_cli.subprocess, "run", side_effect=run):
+            self.assertEqual(bp_cli.runtime_bin(root)[1], "24.2.0")
+
+    def test_runtime_unavailable_and_unpinned_are_diagnostic(self):
+        root = self.roots["server"]
+        with self.assertRaisesRegex(ValueError, "no .nvmrc pin"):
+            bp_cli.runtime_bin(root)
+        (root / ".nvmrc").write_text("24.22.1")
+        with patch.dict(os.environ, {"NVM_DIR": self.temp.name}), patch.object(bp_cli.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(ValueError, "no available Node 24.22.1"):
+                bp_cli.runtime_bin(root)
+
+    def test_exec_forwards_arguments_and_propagates_exit_code(self):
+        with patch.object(bp_cli, "roots_from_env", return_value=self.roots), patch.object(bp_cli, "validate_repo", return_value=0), patch.object(bp_cli, "runtime_bin", return_value=(Path("/node/bin"), "24.22.1", "10.9.4")), patch.object(bp_cli.subprocess, "run", return_value=subprocess.CompletedProcess([], 37)) as run:
+            self.assertEqual(bp_cli.main(["exec", "mobile", "--", "npm", "run", "test", "--", "a b"]), 37)
+            self.assertEqual(run.call_args.args[0], ["npm", "run", "test", "--", "a b"])
+            self.assertEqual(run.call_args.kwargs["cwd"], self.roots["mobile"])
+            self.assertTrue(run.call_args.kwargs["env"]["PATH"].startswith("/node/bin" + os.pathsep))
+
     def test_doctor_mobile_reuses_existing_doctor_json(self):
         result, calls = self.invoke(["doctor", "mobile"])
         self.assertEqual(result, 0)

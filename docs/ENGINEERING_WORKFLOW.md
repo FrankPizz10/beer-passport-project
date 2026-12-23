@@ -65,11 +65,11 @@ Use this sequence for implementation assignments. Keep it as one bounded pass an
 1. Read applicable hub and repository instructions, the assigned milestone, its dependencies and acceptance criteria. Use the Heritage plan as authority for D1-D8 and A4/A5 work.
 2. Check local repository state, target branch, relevant open/recent PRs, remote branch head and dependencies. `bp status` and `bp doctor` provide local workspace evidence; inspect GitHub/remote state separately before publication.
 3. Use `./bp` for supported workspace, readiness, verification and check operations. Use direct commands for focused checks or when `bp` has no equivalent, and record the bypass and reason. See [the exact command reference](cli.md).
-4. Resolve the target repository's pinned runtime once, then reuse it for the session. For mobile, select Node 24 from `.nvmrc` and confirm npm 10 from `packageManager`/`engines`; do not repeatedly re-diagnose the toolchain.
-5. Inspect only code and documentation relevant to the assignment and its acceptance criteria.
+4. Resolve the target repository's pinned runtime once with `./bp runtime <repo>`, then use `./bp exec <repo> -- <command>` for commands that require it; see the CLI reference for pin and discovery limitations. For mobile, select Node 24 from `.nvmrc` and confirm npm 10 from `packageManager`/`engines`; do not repeatedly re-diagnose the toolchain.
+5. Read current state and relevant source first. Consult historical plans, full logs and dependency internals only when needed; use targeted searches and bounded diagnostics, and reuse verified facts.
 6. Turn the criteria into a bounded checklist with an explicit completion condition.
-7. Implement only the assigned scope. Run focused checks while iterating and preserve required compatibility, security and product acceptance criteria.
-8. Before first PR publication, complete applicable broader checks and required native verification. For mobile, native UI verification defaults to iOS and uses the existing simulator workflow, test accounts, dependency preflight, service reuse and resumable verifier. Preserve lockfiles. Keep Android code compatible and retain Android CI checks; investigate Android emulators, SDKs, physical devices or native builds only when Android native testing is explicitly required.
+7. Implement only the assigned scope. Run focused checks while iterating, investigate baseline failures early, and distinguish them from introduced regressions. Preserve required compatibility, security and product acceptance criteria.
+8. Before first PR publication, complete applicable broader checks and required native verification. For mobile, native UI verification defaults to iOS and uses the existing simulator workflow, test accounts, dependency preflight, service reuse and resumable verifier. Preserve lockfiles. Keep Android code compatible, cover Android Back in automated tests where practical, and retain applicable Android CI checks; report native Android verification as deferred when applicable; investigate Android emulators, SDKs, physical devices or native builds only when Android native testing is explicitly required.
 9. Batch completed changes into a small number of pushes. Monitor CI for state changes and investigate failures; avoid repeated polling when no new evidence is available.
 10. Review the final diff, report checks and evidence, risks, remaining conflicts and next action. Stop when the assigned deliverable and required verification are complete.
 
@@ -82,6 +82,8 @@ Implementation handoff reports should include repository/branch/PR/commit, chang
 ### Mobile operational details
 
 The concise mobile sequence above links to, and does not replace, the [mobile repository instructions](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/AGENTS.md). Their startup paragraph still gives a direct `scripts/startup.py` example; use the current hub lifecycle and `bp` guidance above for supported startup operations. Keep the mobile instructions' simulator launch/reuse and shutdown ownership rules, normal versus synthetic test accounts, dependency preflight and resumable verification intact. If service identity, compatibility or ownership is uncertain, diagnose before reuse or shutdown. Focused tests belong in the implementation loop; complete one applicable check pass and required iOS native verification before initial PR publication. The supported `bp` command is preferred when it wraps the documented mobile operation.
+
+For native verification, group authenticated test-mode flows together, then group manual authentication and account-switching flows; repeat only scenarios affected by later changes. Start with `./bp doctor mobile`, reuse healthy compatible services, Metro sessions and native builds, and resume with `./bp verify mobile --resume`. The launcher and verifier retain their ownership, mode, lockfile and recovery checks; never bypass them for reuse.
 
 ## Practical workflows
 

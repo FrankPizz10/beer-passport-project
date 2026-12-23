@@ -6,6 +6,8 @@ Run `./bp` from the project hub. It uses Python's standard library and calls exi
 
 Prefer `./bp` for supported workspace status, readiness diagnostics, repository checks, mobile simulator launch and resumable native verification. Use direct repository commands only for focused checks or operations not exposed by `bp`; note the specific bypass and reason in the handoff. `bp` is a wrapper, not a substitute for checking remote branch/PR state or for repository CI requirements. Resolve the target repository's pinned runtime once before invoking its tools. For mobile, use the checked-in `.nvmrc` and `packageManager`/`engines` declarations to select Node and npm consistently; preserve the committed lockfile and use `npm ci` when dependency installation is required.
 
+`./bp runtime mobile` reports the available installation matching the repository's numeric `.nvmrc` and exact npm `packageManager` pin, when present. `./bp exec mobile -- npm run typecheck` runs a command in that checkout with the selected bin directory prepended to a child-only PATH. Selection checks the current PATH and standard `$NVM_DIR/versions/node` (default `~/.nvm/versions/node`), without installing anything. Major-only and numeric version pins are supported; other managers are usable when their installation is already on PATH. Missing pins and unavailable matches produce a diagnostic. Server currently has no `.nvmrc`; consult its own guidance rather than inferring a pin. These commands do not alter the runtime used by other `bp` commands: to run a supported wrapper with a selected runtime, invoke `./bp exec mobile -- /absolute/path/to/hub/bp check mobile`.
+
 ## Repository paths
 
 Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Backend/beer-passport-server`, and `Admin/beer-passport-admin`. Override them with `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, or `BP_ADMIN_ROOT`. Before any repository-specific command runs, `bp` reads the local `origin` URL and checks it against the expected BeerPassport repository. HTTPS, SCP-style SSH (`git@github.com:owner/repo.git`), and `ssh://` GitHub remotes are supported. This is local and read-only; it makes no network request. Git worktrees are accepted because origin lookup runs in the configured worktree. Missing checkouts, non-Git directories, absent origins, and mismatched repositories return a concise error and exit nonzero. Missing executables and underlying failures also return clear errors and preserve the child exit code.
@@ -14,6 +16,8 @@ Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Ba
 
 | Command | What it runs |
 |---|---|
+| `./bp runtime {mobile|server|admin}` | Report a matching local Node installation and npm pin, if declared. |
+| `./bp exec {mobile|server|admin} -- <command> [args...]` | Run the exact argument vector in the validated checkout with that runtime in the child PATH; propagate exit status. |
 | `./bp status` | `python3 scripts/startup.py hub --root <hub> --local`: local root, origin, HEAD, branch, dirty state and local branches. No network probes. |
 | `./bp status` | Also reports owned or unowned state and local lease IDs for shared, mobile and admin services without printing configuration or process environments. |
 | `./bp doctor` | Existing `scripts/startup.py --local` diagnostics for hub, mobile, server and admin checkouts, in order. |
