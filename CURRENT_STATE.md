@@ -1,5 +1,9 @@
 # Current State
 
+## Heritage 2.0 reconciliation — 2026-12-23
+
+Active navigation/artwork decisions and implementation order are now recorded in [DEC-006/007](LAUNCH_DECISIONS.md) and the single [authoritative Heritage 2.0 plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Four tabs (Home, Discover, Activity, Passport) supersede earlier three-tab language. Managed artwork is a public relaunch requirement; D4a server #82 and D4b admin #71 repair existing work, and D4-D7 precede general A4/A5. D0.1 documentation does not start D1 or mark implementation complete. Mobile #97 merged at `f050d30be28cfab52c8a7b83e23df5fa111d6bdc`; verified integration heads are listed in the plan. Open Hub #38/#44 remain unchanged; preserve their useful QA evidence/reuse inventory while this plan supersedes obsolete sequencing.
+
 Operational snapshot. Keep this file short and update it after every significant working session.
 
 ## Reconciliation — 2026-12-06

@@ -1,6 +1,6 @@
 # BeerPassport Launch Status
 
-Engineering handoff updated 2026-12-20. Other launch evidence is the 2026-12-14 snapshot.
+Engineering handoff updated 2026-12-23. Other launch evidence is dated in its linked records.
 Release target: BeerPassport 2.0
 Overall status: PRE-RELEASE — NO-GO
 
@@ -21,7 +21,7 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 - **M0 — Launch coordination:** BP-000 merged in [hub #45](https://github.com/FrankPizz10/beer-passport-project/pull/45).
 - **M1 — Development and production readiness:** open.
-- **M2 — Heritage mobile redesign:** in progress through BP-106D. Local development restoration is complete.
+- **M2 — Heritage mobile redesign:** in progress under D1-D3 and D8 in the [authoritative Heritage 2.0 plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Local development restoration is complete.
 - M3 integration/regression, M4 signed build/TestFlight and M5 controlled release have not passed their gates. M6 is post-launch.
 
 ## Current tasks
@@ -31,7 +31,8 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 - **BP-002:** READY for read-only production deployment/migration evidence reconciliation.
 - **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase setup and standing, active Apple Developer membership, and that the existing Expo project is accessible. Credential, entitlement, account-access, EAS environment/configuration, signing and remote-counter checks remain.
 - **BP-004:** READY for source configuration work. Existing mobile PR #58 addresses only the Xcode image pin; see PR reconciliation below.
-- Mobile [#92](https://github.com/FrankPizz10/beer-passport/pull/92) merged A1 after BP-106D. A2 merged in [#93](https://github.com/FrankPizz10/beer-passport/pull/93). BP-106E is the next feature. Earlier Heritage rows are historical.
+- Mobile PR #97 merged to `release/2.0` at `f050d30be28cfab52c8a7b83e23df5fa111d6bdc`; this is the current verified integration head. It completes BP-106E. Navigation and usability now follow D1-D3, not the former three-tab sequence.
+- Mobile [#92](https://github.com/FrankPizz10/beer-passport/pull/92) merged A1; A2 merged in [#93](https://github.com/FrankPizz10/beer-passport/pull/93). A4/A5 remain approved later milestones, sequenced after D8 artwork contracts.
 - Approved and pending implementation — [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md).
 
 ## Release blockers
@@ -49,11 +50,11 @@ Targeted reconciliation on 2026-12-14 covered open PRs across the hub and five a
 
 | Repository / PR | BP task | Current status and CI | Remaining acceptance criteria | Recommended disposition |
 |---|---|---|---|---|
-| [Hub #44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | BP-101, BP-107 | Open; no CI checks | Owner approval of Discover reference screen; open Day/Night and prototype evidence gaps in PR remain | Continue review; use its code-first/reuse inventory and do not repeat its audit |
-| [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) | BP-103–BP-107 | Open; no CI checks | Six post-edit visual recaptures, Favorites Return-label check, grayscale parity, Night treatment, native/backend and accessibility/device evidence remain per PR | Continue review; reuse its matrix and close only remaining criteria |
+| [Hub #44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | Historical BP-101/BP-107 | Open; no CI checks reported | Preserve code-first/reuse inventory and evidence gaps; obsolete sequencing superseded by this plan | Leave PR unchanged; this plan is the active authority |
+| [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) | Historical prototype QA | Open; no CI checks reported | Preserve useful matrix and visual evidence/limitations; do not turn Figma evidence into native proof | Leave PR unchanged; future screen acceptance uses this plan |
 | [Mobile #58](https://github.com/FrankPizz10/beer-passport/pull/58) | BP-004 | Open; 5/5 checks passed | Xcode 26.2 pin is only a slice; EAS file/config, Node 24.22.1, isolation, signing and remote-counter checks remain | Continue review; verify against runbook before any follow-up implementation |
-| [Server #82](https://github.com/FrankPizz10/beer-passport-server/pull/82) | BP-201 | Open; migration rehearsal passed, build-and-test failed, change classification passed | Resolve failed CI and complete review; this is a foundation only, not dynamic artwork launch scope | Continue existing PR after CI repair; keep post-launch and outside launch critical path |
-| [Admin #71](https://github.com/FrankPizz10/beer-passport-admin/pull/71) | BP-201 | Open; API build and vulnerability scan failed; client checks skipped; deployment skipped | Resolve linked schema/CI issue after server #82 is ready; preserve server-first merge order | Continue as coordinated mirror after server PR; no duplicate schema work |
+| [Server #82](https://github.com/FrankPizz10/beer-passport-server/pull/82) | BP-201 / D4a | Open at `ea2205ea98090f527ddf399999dddc651a6acc5a`; prior recorded CI failures require fresh check inspection | Repair existing PR and add required contract/migration tests; foundation is relaunch-critical development | Continue existing PR; server-first; no production rollout |
+| [Admin #71](https://github.com/FrankPizz10/beer-passport-admin/pull/71) | BP-201 / D4b | Open at `3e446fdd2386d3c512ac1ec049fb01531bbf4a6a`; prior recorded CI failures require fresh check inspection | Repair mirror after server schema settles; retain separate generated client and role checks | Continue existing PR; no duplicate schema work |
 | [Admin #46](https://github.com/FrankPizz10/beer-passport-admin/pull/46) | BP-006 | Open; API checks and vulnerability scan passed; deployment skipped | Align its 15-minute RPO language with accepted 24-hour RPO, then prove restore and timed 4-hour RTO; no operations have run | Continue review after owner review of the target discrepancy; do not deploy/activate from this PR |
 
 No existing PR was modified, closed, replaced or merged for this assignment. Check results are not evidence of deployment.
@@ -64,13 +65,13 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 
 ## Pending decisions
 
-- The five launch decisions DEC-001–DEC-005 were accepted by Frank on 2026-12-14 and are recorded in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
-- Frank must approve the Discover reference screen before broad redesign propagation. This is a visual approval gate, not a reopening of the accepted launch decisions.
+- DEC-006/007 approved 2026-12-23 supersede DEC-002/003; see [decisions](LAUNCH_DECISIONS.md) and [implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
+- Rendering values still need visual calibration; Frank approves material visual/architecture choices and production activation.
 - Current marketing version/build and EAS remote counters are separate facts; Frank chooses the V2 public version when the release process reaches that gate.
 
 ## Next recommended action
 
-Mobile [#94](https://github.com/FrankPizz10/beer-passport/pull/94) merged A3. Review the [A3.1 startup procedure and pilot](issues/017-agent-startup.md). Start read-only A5.1 with BP-002 independently. Sequence A4 catalog work after A3.1. Preserve existing launch gates.
+Execute bounded D1 next from the authoritative plan. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork engineering follows D4a-D4c. A4/A5 follow D8.
 
 ## Agent handoff rules
 

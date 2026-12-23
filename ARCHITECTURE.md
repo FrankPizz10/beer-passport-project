@@ -138,3 +138,7 @@ which targets that branch. The app PR contains the living
 - The structural choices are recorded as a proposed decision in
   [decisions/007](decisions/007-app-architecture.md) (TD-12),
   pending the owner's merge of the P0.8 app PR.
+
+## Addendum (2026-12-23): Heritage 2.0 approved architecture
+
+Use four persistent authenticated tabs (Home, Discover, Activity, Passport), nested React Navigation stacks, independent tab histories and shared detail implementations. Activity retains Notifications and Friends. Managed owned artwork is a public relaunch requirement. The server owns canonical artwork/avatar schema and migrations; admin uses a separate generated client and role-specific authorization; mobile consumes backward-compatible versioned composition data. Artwork resolution, storage, invariants and implementation/merge order are specified in the [authoritative Heritage 2.0 plan](product/redesign/Heritage_2.0_Implementation_Plan.md). This addendum supersedes the October proposal and any old navigation/artwork deferrals; it does not assert that the architecture is implemented or authorize production activation.

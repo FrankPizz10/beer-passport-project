@@ -14,12 +14,14 @@ BeerPassport is a visually engaging passport for discovering beverages, tracking
 - Share activity and see friends' progress.
 - Return to discover and log more.
 
-### Proposed primary navigation (from the relaunch plan; not yet implemented)
+### Approved BeerPassport 2.0 primary navigation (2026-12-23)
 
 - **Home:** friends' recent activity, newly earned badges, collection milestones, prominent log-a-beverage action.
 - **Discover:** search by name, brewery/producer, and beverage type; clear result cards, images when available, quick path to details.
-- **Passport:** personal beverage history, liked beverages, collections, progress, earned badges.
-- **Friends / Profile:** friend requests and management, public profile/passport, recent activity, achievements.
+- **Activity:** Notifications and Friends sections, retaining friend requests/management, user search, profile navigation and existing notifications.
+- **Passport:** personal beverage history, liked beverages, collections, progress and server-confirmed earned badges.
+
+Home and Discover are the other persistent authenticated tabs. Navigation architecture and detailed acceptance are in the [authoritative Heritage 2.0 implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md). No messaging or new social feed is approved.
 
 ## Existing functionality worth preserving
 

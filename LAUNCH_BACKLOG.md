@@ -1,6 +1,6 @@
 # BeerPassport Launch Backlog
 
-Engineering update 2026-12-20 · Earlier rows reflect the 2026-12-14 review.
+Engineering update 2026-12-23 · Heritage sequencing and artwork scope are governed by the [authoritative Heritage 2.0 plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Earlier rows remain for historical launch bookkeeping where explicitly marked.
 
 The launch coordinator owns this dependency-aware task ledger. Priorities: P0 safe release, P1 intended relaunch experience, P2 post-launch improvements, P3 future enhancements. Effort is relative (XS/S/M/L/XL), not a schedule. A merged PR is not proof of deployment. Status meanings: PROPOSED, READY, IN_PROGRESS, IN_REVIEW, BLOCKED, VERIFY, DONE, DEFERRED.
 
@@ -33,8 +33,8 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 
 | ID | Priority / milestone | Task | Repositories | Dependencies | Status | Acceptance criteria | Effort | Existing evidence |
 |---|---|---|---|---|---|---|---|---|
-| BP-101 | P1 / M2 | Heritage Discover reference screen | Mobile, Hub | BP-001 | READY | Implement first native reference screen from [authoritative concept](https://drive.google.com/file/d/1Js4UGtHl98YK26cx-K8OJVAW_kIzuBr9/view), existing React Native app, semantic themes, shared components and bundled assets; preserve behavior; obtain Frank's visual approval before broad propagation | M | [Hub #44 open](https://github.com/FrankPizz10/beer-passport-project/pull/44), [#38 open](https://github.com/FrankPizz10/beer-passport-project/pull/38), [merged audit #36](https://github.com/FrankPizz10/beer-passport-project/pull/36); reconcile rather than repeat |
-| BP-102 | P1 / M2 | Three-tab navigation and Home | Mobile | BP-101 | PROPOSED | Home, Discover and Passport are the three primary tabs; Updates access moves into Home and existing destinations/functionality remain reachable | M | [DEC-002](LAUNCH_DECISIONS.md#dec-002--navigation); existing four-tab implementation is baseline to preserve/transform |
+| BP-101 | P1 / M2 | Heritage reference and prototype evidence | Hub, Mobile | BP-001 | HISTORICAL / SUPERSEDED | Preserve useful PR #38/#44 evidence; implementation now follows D1-D3 in authoritative plan | M | [Hub #44](https://github.com/FrankPizz10/beer-passport-project/pull/44), [#38](https://github.com/FrankPizz10/beer-passport-project/pull/38), merged audit #36; do not recreate or close |
+| BP-102 | P1 / M2 | Navigation foundation | Mobile | BP-001 | READY | Implement four-tab Home/Discover/Activity/Passport behavior per D1; three-tab wording is superseded | M | [DEC-006](LAUNCH_DECISIONS.md#dec-006--heritage-20-navigation-and-usability); authoritative plan D1 |
 | BP-103 | P1 / M2 | Beer detail and recovery | Mobile | BP-101 | IN_PROGRESS | Complete approved detail visual treatment and preserve tried/liked/share behavior; implement only remaining recovery criteria from existing PR/design evidence | M | [Mobile #74 merged](https://github.com/FrankPizz10/beer-passport/pull/74); [Hub #38 open](https://github.com/FrankPizz10/beer-passport-project/pull/38); no broad recreation |
 | BP-104 | P1 / M2 | Saved confirmation and collection progress | Mobile | BP-103 | PROPOSED | Confirm successful save using existing server truth; show correct collection progress/earned state and preserve source return behavior | M | [Mobile #69 merged](https://github.com/FrankPizz10/beer-passport/pull/69); remaining slices in [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) |
 | BP-105 | P1 / M2 | Passport, collections and badges | Mobile | BP-101, BP-104 | IN_PROGRESS | Preserve personal Tried/Favorites and separate My collections/My badges; show only server-backed progress/earned state and correct error/empty/loading recovery | M | [Mobile #71 merged](https://github.com/FrankPizz10/beer-passport/pull/71); [Hub #38 open](https://github.com/FrankPizz10/beer-passport-project/pull/38) records remaining visual checks |
@@ -53,9 +53,9 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 
 | ID | Priority / milestone | Task | Repositories | Dependencies | Status | Acceptance criteria | Effort | Existing evidence |
 |---|---|---|---|---|---|---|---|---|
-| BP-201 | P2 / M6 | Artwork foundation PR repairs | Server, Admin, Hub | — | IN_REVIEW | Reconcile and finish existing artwork foundation/mirror PRs, including CI and contract consistency; preserve existing decisions/contracts; no production rollout implied | L | [Server #82 open](https://github.com/FrankPizz10/beer-passport-server/pull/82), [Admin #71 open](https://github.com/FrankPizz10/beer-passport-admin/pull/71); CI failures listed in status |
-| BP-202 | P2 / M6 | Artwork asset library and publishing | Admin, Server | BP-201 | DEFERRED | After launch, define reviewed asset library/publishing path with provenance and owner approval; preserve current source inventory | XL | [Artwork implementation batches](product/redesign/Digital_Artwork_Implementation_Batches.md); DEC-003 |
-| BP-203 | P2 / M6 | Dynamic artwork resolution | Mobile, Server, Admin | BP-201, BP-202 | DEFERRED | After launch, add dynamic resolution only through reviewed backward-compatible contract and tested fallback behavior | L | [Artwork mapping contract](product/redesign/Digital_Artwork_Mapping_Contract.md); DEC-003 |
+| BP-201 | P1 / Heritage | Artwork foundation PR repairs | Server, Admin | — | IN_REVIEW | D4a repair existing server #82; D4b repair existing admin #71, server-first. Managed artwork is public relaunch scope, not production activation. | L | #82 and #71 retained; [D4 assignments](product/redesign/Heritage_2.0_Implementation_Plan.md) |
+| BP-202 | P1 / Heritage | Artwork library and ingestion | Admin, Server | BP-201 | READY AFTER D4 | D4c avatar schema then D5 library/ingestion using merged scanner #70; provenance and rights required | XL | [DEC-007](LAUNCH_DECISIONS.md#dec-007--managed-heritage-artwork-for-public-relaunch) |
+| BP-203 | P1 / Heritage | Artwork resolution and mobile integration | Server, Admin, Mobile | BP-202 | READY AFTER D5 | D6 composition/resolver, D7 client integration, D8 integrated QA | L | Authoritative plan; former post-launch deferral superseded |
 | BP-204 | P2 / M6 | Catalog expansion | Server, Admin | — | DEFERRED | Expand catalog only with documented provenance, rights, quality checks and repeatable import evidence | L | [Catalog audit](AUDIT.md); existing catalog workflows |
 | BP-205 | P2 / M6 | Admin analytics reporting | Admin | — | DEFERRED | Reassess reporting needs after launch using existing analytics work and actual usage evidence | M | [Admin #55 merged](https://github.com/FrankPizz10/beer-passport-admin/pull/55); production endpoint repair recorded in [System overview](SYSTEM_OVERVIEW.md) |
 | BP-206 | P2 / M6 | Retention reporting | Admin, Mobile | — | DEFERRED | Define reporting from post-launch adoption evidence without adding speculative tracking requirements | M | [Mobile analytics documentation](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/docs/analytics.md) |
@@ -75,7 +75,7 @@ Tasks marked with existing PRs must be reconciled to that work before new implem
 
 ## Dependency rules
 
-Dependencies above are prerequisites, not permission to perform production actions. BP-016 may proceed alongside candidate validation. BP-017 also requires Frank's explicit approval. DEC-003 keeps dynamic artwork tasks out of the initial production critical path.
+Dependencies above are prerequisites, not permission to perform production actions. BP-016 may proceed alongside candidate validation. BP-017 also requires Frank's explicit approval. DEC-007 makes managed artwork development a public relaunch requirement; production activation remains separately approved. Detailed D1-D8/A4-A5 assignments and merge order live only in the [authoritative Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
 
 ## Status update protocol
 

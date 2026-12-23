@@ -89,12 +89,12 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 - **Consequences:** Affects `beer-passport-server` and `beer-passport` release processes.
 - **Source:** Plan section 7; audit sections 4 (deep links) and 6.2.
 
-### TD-7: Image fallback hierarchy
+### TD-7: Image fallback hierarchy (reconciled 2026-12-23)
 
-- **Status:** proposed
-- **Decision:** UI fallback order for beverage imagery: approved product image, then original category illustration, then polished text/initials treatment. Anything without a known, acceptable permission basis is not published.
+- **Status:** CTO-approved, supersedes former photo-first order
+- **Decision:** Prefer owned Heritage artwork on redesigned surfaces. Preserve existing photographs, provenance, historical review records and legacy API behavior. For beer glassware and background independently resolve individual beer, style default, category default, global default, then bundled fallback. Brewery artwork initially applies to brewery surfaces. Preserve identity across missing theme variants when visually compatible; otherwise safe bundled fallback. Visa/avatar rules and full implementation requirements are in the [authoritative plan](product/redesign/Heritage_2.0_Implementation_Plan.md) and [mapping contract](product/redesign/Digital_Artwork_Mapping_Contract.md).
 - **Context:** Licensing and sourcing for product images was never resolved in the original app.
-- **Consequences:** Affects `beer-passport` UI and the catalog import workflow; requires the image provenance metadata fields.
+- **Consequences:** Affects mobile, server and admin; requires provenance and backward-compatible additive delivery. Artwork lifecycle does not change badge/progress/completion logic.
 - **Source:** Plan section 5.
 
 ### TD-8: Catalog import as an explicit operation
@@ -107,7 +107,8 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 
 ## Superseded
 
-None.
+- Former TD-7 photo-first precedence is superseded by the owned Heritage artwork order above. Existing photo records and evidence remain preserved.
+- DEC-002 three-tab navigation and DEC-003 post-launch artwork deferral are superseded by DEC-006 and DEC-007 in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
 
 
 ## Launch decision cross-reference — 2026-12-14

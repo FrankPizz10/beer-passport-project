@@ -21,6 +21,8 @@ Merged functionality includes A1–A3.3; the A3.1 startup procedure has pilot ev
 
 ## Architecture and repository layout
 
+For Heritage 2.0 implementation, the active order is the [authoritative Heritage plan](../product/redesign/Heritage_2.0_Implementation_Plan.md): D1-D8, then A4/A5. Managed artwork is a public relaunch requirement. Earlier Heritage work packets and the old `BP-106*` / `BP-201–203` rows are historical context or mapped work; they do not define a competing sequence.
+
 The four primary repositories are mobile `beer-passport` (Expo/React Native client), server `beer-passport-server` (Express API, Prisma migrations and local shared services), admin `beer-passport-admin` (admin web/API and privileged workflows), and this project hub `beer-passport-project` (decisions, plans, launch coordination and tooling). Web and cloud-functions repositories remain part of the wider product but are outside the four-repository engineering workflow.
 
 Default sibling paths are `ProjectHub/beer-passport-project`, `Frontend/beer-passport`, `Backend/beer-passport-server`, and `Admin/beer-passport-admin`; the hub command resolves its own checkout and sibling paths. Set `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, or `BP_ADMIN_ROOT` to override. `bp` validates each configured repository's local Git origin, then delegates to scripts owned by that repository. It is a standard-library Python wrapper, not a replacement implementation.

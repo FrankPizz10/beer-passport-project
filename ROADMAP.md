@@ -4,6 +4,8 @@
 
 [Issue 014](issues/014-engineering-efficiency.md) sequences a read-only simulator preflight before the next Heritage screens. See the [launch ledger](LAUNCH_BACKLOG.md) for live status.
 
+**Heritage 2.0 active sequence (2026-12-23):** use the single [authoritative implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md), D1 through D8, then approved A4 and A5. Managed artwork is required for public relaunch; D4-D7 precede general A4/A5 adoption. The older phase/task sequence below is retained as historical context and must not be used to order Heritage implementation.
+
 Frank approved [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md) on 2026-12-20. Start A5.1 with BP-002 in parallel. Follow A3 with [A3.1 startup reliability](issues/017-agent-startup.md), then pilot catalog contracts.
 
 ## Relaunch roadmap

@@ -1,5 +1,7 @@
 # Digital Artwork Mapping Contract and Component Specifications (Batch 2)
 
+> **Decision reconciliation (2026-12-23):** This mapping contract remains the technical reference where compatible. Its final section's pending/proposed TD-7 wording is historical and superseded by approved TD-7 in [TECHNICAL_DECISIONS.md](../../TECHNICAL_DECISIONS.md). Follow the active requirements and sequence in [Heritage 2.0 Implementation Plan](Heritage_2.0_Implementation_Plan.md); exact composition values still require visual calibration.
+
 **Status:** proposed contract for Frank's review. Design and contract work
 only: no migrations, APIs, imports, or publication are authorized by this
 document. Batch 3 implements the data foundation only after this contract
@@ -892,22 +894,15 @@ still empty. Frank's stated direction is owned digital artwork as the
 primary visual language, with reviewed defaults making catalog approval
 fast.
 
-**Proposed replacement, not yet approved:** owned artwork resolved by
-this contract (beer override, style, category, global, bundled) is the
-primary imagery for beers, collections, and Passport. Third-party
-product photography leaves the normal approval path; existing
-`beverage_images` records and decisions are preserved as history
-(2.7), and the legacy `image_*` fields keep serving old clients until
-deprecation is approved with client-version evidence. The
-permission-basis rule in TD-7 carries over unchanged: nothing publishes
-without a known, acceptable rights basis, which for owned art means the
-asset's recorded provenance and rights status.
-
-Until Frank approves the replacement, TD-7 remains the recorded policy
-and this contract is a proposal. Approving it updates
-`TECHNICAL_DECISIONS.md`, the redesign plan's image sections, and the
-resolver's successor work in Batch 7; it does not by itself change any
-live behavior.
+**Historical proposal, approved with reconciliation:** Owned artwork is
+preferred on redesigned surfaces, with the beer override/style/category/
+global/bundled fallback hierarchy. Existing `beverage_images` records
+and decisions remain preserved as history, and legacy `image_*` fields
+remain available for backward-compatible clients. Provenance and rights
+remain required. Exact role-specific order and exceptions follow the
+approved TD-7 and the [authoritative plan](Heritage_2.0_Implementation_Plan.md).
+Approval does not by itself change live behavior or authorize production
+activation.
 
 **Decisions requiring Frank:**
 

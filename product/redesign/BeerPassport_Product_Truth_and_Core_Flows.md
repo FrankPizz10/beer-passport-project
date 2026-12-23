@@ -2,7 +2,9 @@
 
 **Status:** Source-checked design input; not a final UX specification  
 **Prepared:** December 7, 2026  
-**Design direction:** Heritage Passport selected by the CTO; exact tokens and navigation remain open.  
+> **Authority update (2026-12-23):** This source-checked product truth remains useful context. Navigation is approved in DEC-006 and managed artwork in DEC-007; follow the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md) for active requirements and sequencing. The former open-decision wording below is historical.
+
+**Design direction:** Heritage Passport selected by the CTO; exact tokens remain open for calibration. Navigation is approved in DEC-006.
 **Scope:** App/backend capability map and the first product journeys. No app source files were edited for this design work.
 
 ## Decision record
