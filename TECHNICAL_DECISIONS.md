@@ -108,9 +108,9 @@ Status values: **accepted** (made and standing), **proposed** (working default a
 ## Superseded
 
 - Former TD-7 photo-first precedence is superseded by the owned Heritage artwork order above. Existing photo records and evidence remain preserved.
-- DEC-002 three-tab navigation and DEC-003 post-launch artwork deferral are superseded by DEC-006 and DEC-007 in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
+- DEC-002 three-tab navigation and DEC-003 post-launch artwork deferral are superseded by DEC-006 and DEC-007 in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md). DEC-006's amended visible label is Updates; DEC-009 records flat duotone art, owner-confirmed avatar provenance/rights, and approved safe-circle derivative preparation. See the [Heritage flat duotone design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md).
 
 
-## Launch decision cross-reference — 2026-12-14
+## Launch decision cross-reference — 2026-12-23
 
-Frank's accepted release sequencing, navigation, artwork launch scope, installed-client compatibility window and recovery objectives are recorded in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md). They govern relaunch scope and do not replace the historical TD records above. DEC-005 is the accepted RPO/RTO target for launch; its 24-hour RPO supersedes the conflicting 15-minute target stated in open Admin PR #46, which remains for review and was not changed by this documentation assignment.
+Frank's accepted release sequencing, navigation, artwork launch scope, installed-client compatibility window, recovery objectives and flat duotone art direction are recorded in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md). They govern relaunch scope and do not replace the historical TD records above. DEC-005 is the accepted RPO/RTO target for launch; its 24-hour RPO supersedes the conflicting 15-minute target stated in open Admin PR #46, which remains for review and was not changed by this documentation assignment.
