@@ -1,7 +1,15 @@
 # BeerPassport engineering audit and decision plan
 Open · 2026-12-20 · [Live status](../LAUNCH_BACKLOG.md) · [Handoff](../operations/ENGINEERING_HANDOFF.md)
 
-## A. Decision summary after BP-106D
+## E3–E5 closeout · 2026-12-23
+
+[Hub #54](https://github.com/FrankPizz10/beer-passport-project/pull/54), [Mobile #99](https://github.com/FrankPizz10/beer-passport/pull/99), [Server #85](https://github.com/FrankPizz10/beer-passport-server/pull/85), and [Admin #74](https://github.com/FrankPizz10/beer-passport-admin/pull/74) merged with applicable CI passing. `bp runtime` and `bp exec` provide local runtime selection. Repository instructions now point to the hub workflow and supported `bp` commands. Mobile guidance defaults native verification to iOS while retaining Android compatibility and CI checks. Frank reports the previously identified github-dev domains were approved and added: `registry.npmjs.org`, `api.expo.dev`, and `results-receiver.actions.githubusercontent.com`; this closeout did not inspect the permission profile.
+
+Remaining debt: Server's local full lint reports 18 baseline diagnostics; its Node 24 application runtime differs from Node 26 CI and migration runtime. A mixed PATH may cause `bp exec` to resolve npm outside the selected Node bin. One service ownership test is timing-sensitive. The proposed [mobile workflow skill](../proposals/skills/beerpassport-mobile-workflow/SKILL.md) remains uninstalled. Details and verification limits are in the [E3–E5 handoff](../operations/handoffs/2026-12-23-e3-e5-closeout.md).
+
+These are verified merged changes and reported checks, not measured time or token savings. Measure D2a against the rules in section G, including interrupted work and equivalent verification, before attributing efficiency gains. D2a can proceed while tracking the listed debt.
+
+## A. Decision summary after BP-106D · historical
 
 **Updated sequence.** A1 through A3 merged. [A3.1 startup reliability](017-agent-startup.md) approved before A4. Frank approved [A4](015-api-contracts.md) and [A5](016-prisma-releases.md). These briefs supersede earlier deferral of the mobile OpenAPI pilot and shared Prisma work. Reuse B4 and B5 evidence.
 
