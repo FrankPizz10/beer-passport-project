@@ -18,9 +18,9 @@ Read the [Engineering Workflow and Operations Guide](docs/ENGINEERING_WORKFLOW.m
 
 ## Agent startup
 
-From this hub run `python3 scripts/startup.py mobile` for read-only checkout and PR evidence. See [issue 017](issues/017-agent-startup.md) for other repositories, offline mode and recovery.
+Start with the repository-local [`./bp`](docs/cli.md): use `./bp status`, `./bp doctor`, and `./bp services` as relevant. Use `./bp context A4` for its supported brief lookup, `./bp check <repo>`, and `./bp verify mobile --resume` where supported. Follow the [agent execution lifecycle](docs/ENGINEERING_WORKFLOW.md#agent-execution-lifecycle); use direct scripts only for targeted operations `bp` does not support and record why. See [issue 017](issues/017-agent-startup.md) for historical pilot evidence and detailed scoped recovery guidance.
 
-The repository-local [`./bp`](docs/cli.md) command exposes the existing startup diagnostics, mobile doctor and resumable verifier, and documented repository checks. It uses configurable `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, and `BP_ADMIN_ROOT` paths and does not modify global PATH.
+`bp` uses configurable `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, and `BP_ADMIN_ROOT` paths and does not modify global PATH.
 
 ## Document map
 

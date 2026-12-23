@@ -1,5 +1,7 @@
 # A3.1 — Reliable agent startup and permission diagnostics
 
+**Historical pilot guidance.** The procedure and command examples below document the A3.1 startup/recovery pilot. For current task execution, follow the concise [agent lifecycle](../docs/ENGINEERING_WORKFLOW.md#agent-execution-lifecycle) and prefer `./bp` where it supports the operation. The recovery details here remain applicable when a specific probe or Git operation fails.
+
 Approved 2026-12-20 · After A3, before A4 · [Launch ledger](../LAUNCH_BACKLOG.md)
 
 ## Problem and scope

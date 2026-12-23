@@ -6,6 +6,12 @@ Instructions for any AI coding agent working on BeerPassport. These apply whethe
 
 Use [docs/ENGINEERING_WORKFLOW.md](docs/ENGINEERING_WORKFLOW.md) as the concise onboarding and operations map when relevant; consult [docs/cli.md](docs/cli.md) for authoritative `bp` command syntax. Read only the sections needed for the assigned task.
 
+## Agent execution lifecycle
+
+For each assignment, follow [the lifecycle in the engineering workflow](docs/ENGINEERING_WORKFLOW.md#agent-execution-lifecycle). Start supported workspace, readiness, verification and check operations with `./bp`; resolve the target repository's pinned runtime once; keep the acceptance checklist bounded; and stop when the deliverable and required evidence are complete. Direct commands are for targeted checks or unsupported `bp` operations; record why a command bypassed `bp`.
+
+Use `/goal` for substantial implementation with meaningful dependencies or persistence. State bounded acceptance criteria and an explicit completion condition, resume from durable progress after interruption, and do not expand scope after completion. Use normal prompts for documentation, reviews and small changes.
+
 ## Before starting substantial work
 
 1. Read `README.md`, `PROJECT_CONTEXT.md`, and `CURRENT_STATE.md` in this repository.
@@ -52,6 +58,6 @@ Verify current remote branch heads and PR status before work. Avoid repeating co
 
 ## Startup and recovery
 
-From the project hub run `python3 scripts/startup.py hub --root /absolute/path/to/checkout` with the actual checkout path, or use equivalent Git and GitHub checks. See hub `issues/017-agent-startup.md`. Inspect existing work and PR overlap. Use `--local` for offline evidence. Verify remote state separately before publishing.
+From the project hub, start with `./bp status`, `./bp doctor`, and `./bp services` as relevant. Use `./bp context A4` for the supported A4 brief lookup, `./bp check <repo>` for supported checks, and `./bp verify mobile --resume` for resumable native verification. These commands do not replace checking the target branch, relevant PRs, dependencies, or current remote state before publication. See [docs/ENGINEERING_WORKFLOW.md](docs/ENGINEERING_WORKFLOW.md) for the lifecycle and [issue 017](issues/017-agent-startup.md) for scoped recovery details; use the underlying startup script directly only when `bp` lacks a needed option, and state the reason.
 
 Request scoped recovery for the failed operation when available. Continue independent work and required validation while reporting progress. Finish authorized PR delivery or report the exact unresolved dependency, attempted recovery, remaining work and minimum action needed. Preserve other checkouts, running services and user changes.
