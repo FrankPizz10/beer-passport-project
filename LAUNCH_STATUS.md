@@ -65,13 +65,13 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 ## Pending decisions
 
 - DEC-006/007 approved 2026-12-23 supersede DEC-002/003; see [decisions](LAUNCH_DECISIONS.md) and [implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
-- DEC-006 visible tab labels are amended to Home, Discover, Updates, Passport. Mobile #98 implemented Activity; track the Updates label follow-up in D2c. DEC-009 approves flat duotone art and marks avatar visual design complete. Frank has owner-confirmed avatar provenance/rights (ART-06) and approved fitted ingestion derivatives with local-only previews (ART-07). These decisions do not authorize ingestion; it remains dependent on D4a/b/c. Eight source variants exceed the strict 80% circle and must not be treated as compliant; masters remain unchanged. See the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md).
+- DEC-006 visible tab labels are amended to Home, Discover, Updates, Passport. Mobile #98 implemented Activity; track the Updates label follow-up in D2c. DEC-009 approves flat duotone art and marks avatar visual design complete. Frank has owner-confirmed avatar provenance/rights (ART-06) and approved fitted ingestion derivatives with local-only previews (ART-07). These decisions do not authorize ingestion; it remains dependent on D4a/b/c. Eight source variants exceed the strict 80% circle and must not be treated as compliant; masters remain unchanged. See the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md). ART-01 coverage is complete: Frank reports approved UI-01–UI-04, HERO-01 and VISA-01–03 assets covering audited Home/Passport gaps; no further avatar or Home/Passport icon design is needed. Separate Mobile integration tasks are D3a Home and D3b Passport after D2a.
 - Rendering values still need visual calibration; Frank approves material visual/architecture choices and production activation.
 - Current marketing version/build and EAS remote counters are separate facts; Frank chooses the V2 public version when the release process reaches that gate.
 
 ## Next recommended action
 
-Resume D2a — shared layout and accessibility — from the authoritative plan after confirming its prerequisites and current remote state. D1 navigation structure is merged; the newly approved Updates label is not yet implemented. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork ingestion follows D4a-D4c plus ART-06/07. A4/A5 follow D8.
+Resume D2a — shared layout and accessibility — from the authoritative plan after confirming prerequisites and current remote state. D1 navigation structure is merged; the approved Updates label still needs its D2c follow-up. D3a Home and D3b Passport can follow D2a using approved flat artwork. Managed artwork ingestion follows D4a-D4c and its recorded decisions. A4/A5 follow D8.
 
 ## Agent handoff rules
 

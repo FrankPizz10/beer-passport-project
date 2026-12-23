@@ -27,6 +27,25 @@ Quiet layout; ship and compass carry the brand; allow one playful moment maximum
 - Generic visa art is the fallback for every badge until per-collection art is assigned. Show an item as earned only when server-confirmed.
 - Preserve the approved Passport layout reference while restyling its artwork flat duotone. No Favorites feature.
 
+## Approved Home and Passport artwork packages
+
+Frank reports these approved packages in Drive under Digital Assets / Design Assets, dated 2026-12-23. Their visual approval and existence are owner-reported; this record does not independently verify file bytes or hashes. Provenance is owner-confirmed for Muse-generated artwork: Frank and Muse created it from Frank's prompts, no third-party art/text/marks were used, and Frank approves BeerPassport use.
+
+| Asset | Approved contents | Intended use |
+|---|---|---|
+| UI Icons - Approved Duotone: UI-01 | Compass rose in a plain circle/logo; hop center removed per Frank; Day/Night transparent 1024×1024 masters fitted within strict 80% safe circle; manifest and contact sheet | Home logo mark |
+| UI Icons - Approved Duotone: UI-02 | Paper plane with dotted path; Day/Night transparent 1024×1024 masters fitted within strict 80% safe circle; manifest and contact sheet | Passport header/accent |
+| UI Icons - Approved Duotone: UI-03 | Heart; same icon package specifications | Likes statistic |
+| UI Icons - Approved Duotone: UI-04 | Medal; same icon package specifications | Badges statistic |
+| HERO-01 | Transparent 2048×1024 Day/Night ship hero; ship right, calm text space left | Home hero |
+| VISA-01 | Generic hop perforated visa, 768×1024 Day/Night | Generic visa fallback for all badges until per-collection art is assigned |
+| VISA-02 | Airplane perforated visa, 768×1024 Day/Night | Approved visa asset for later designated use |
+| VISA-03 | Empty-slot perforated visa, 768×1024 Day/Night | Next visa slot |
+
+Hero and Visas package includes a manifest and contact sheet. AV-10 glass is the Tried statistic source; prepare a fitted derivative rather than creating a separate glass icon. Use VISA-01 as the generic fallback now and VISA-03 for the empty next slot. VISA-02 does not imply a collection assignment. Artwork never changes server-owned earned state.
+
+ART-01 coverage audit is complete: these approved packages cover the previously identified flat compass, ship hero, plane/path, generic visa and Likes/Badges icon gaps. No further avatar or Home/Passport icon design is needed. Prepare optimized derivatives at integration/ingestion; do not bundle full-size masters.
+
 ## Avatars and artwork package
 
 The approved catalog has IDs AV-01 through AV-13: captain, sailor, fisherman, explorer, lighthouse, compass rose, tall ship, hop, beer barrel, beer glass, mountain, anchor, airplane. The approved Drive folder is [Avatars - Approved Duotone](https://drive.google.com/drive/folders/1wzqdXY8XaP-1bagu2RghfzxwTuFKMDhK). Frank reports that it contains 26 masters, `avatar-catalog-manifest.json`, and a contact sheet; the 26 local 256×256 previews are not in Drive. Frank's file-by-file local inspection found transparent 1024×1024 RGBA Day/Night masters whose SHA-256 hashes match the manifest. The following are the first 12 characters of each Day/Night SHA-256 pair, as supplied by Frank:
@@ -47,11 +66,11 @@ The approved catalog has IDs AV-01 through AV-13: captain, sailor, fisherman, ex
 | AV-12 | `4da3dde0b49f` | `7c401448accb` |
 | AV-13 | `c2751751f63b` | `70cf59551039` |
 
-Visual review passes the approved direction. However, subjects fitted to a 720 px box do not all pass the strict 80% circle (radius 409.6 px). Exceeding variants and measured extents: AV-01 Day 470.7 px; AV-02 Night 416.3 px; AV-03 432.2 px; AV-04 Night 422.7 px; AV-05 455.7 px; AV-07 474.9 px; AV-11 434.4 px; AV-13 Night 482.0 px. AV-06, AV-08, AV-09, AV-10 and AV-12 pass. Do not call the eight variants compliant. Frank approved preserving the approved masters and fitting reproducible derivatives to the 80% circle during ingestion; master files and hashes remain unchanged. This does not authorize ingestion. AV-02 Night hair is gold while Day hair is navy; AV-13 Night plane angle differs from Day; no change requested. Frank confirms the artwork was created by Frank and Muse from Frank's prompts, with no third-party artwork, text, or marks, and approves its use in BeerPassport. This is owner-confirmed provenance/rights, not independent verification. The 26 256×256 previews exist locally and are absent from Drive; Frank approved keeping them local and not uploading them. Generate previews from fitted derivatives during ingestion so they match shipped crops.
+Visual review passes the approved direction. However, subjects fitted to a 720 px box do not all pass the strict 80% circle (radius 409.6 px). Exceeding variants and measured extents: AV-01 Day 470.7 px; AV-02 Night 416.3 px; AV-03 432.2 px; AV-04 Night 422.7 px; AV-05 455.7 px; AV-07 474.9 px; AV-11 434.4 px; AV-13 Night 482.0 px. AV-06, AV-08, AV-09, AV-10 and AV-12 pass. Do not call the eight variants compliant. Frank approved preserving the approved masters and fitting reproducible derivatives to the 80% circle during ingestion; master files and hashes remain unchanged. This does not authorize ingestion. AV-02 Night hair is gold while Day hair is navy; AV-13 Night plane angle differs from Day; Frank accepts both differences as-is. Frank confirms the artwork was created by Frank and Muse from Frank's prompts, with no third-party artwork, text, or marks, and approves its use in BeerPassport. This is owner-confirmed provenance/rights, not independent verification. The 26 256×256 previews exist locally and are absent from Drive; Frank approved keeping them local and not uploading them. Generate previews from fitted derivatives during ingestion so they match shipped crops.
 
 Custom uploads and external avatar URLs are out of scope. Artwork alone never alters user data, progress, or badge-earned state. Bundle optimized/downscaled derivatives, never full masters.
 
 ## Typography and approval
 
-Fraunces display typography uses `fontFamilies.display`; verify that the actual font is bundled for the release build. Body and controls continue using the approved platform sans styles. Frank approves new or materially changed visual art and composition before broad rollout. Rights/provenance acceptance is a separate prerequisite to declaring an asset complete. Publication and production activation have separate authorization gates.
+Fraunces display typography uses `fontFamilies.display`; verify that the actual font is bundled for the release build. Body and controls continue using the approved platform sans styles. Frank approves new or materially changed visual art and composition before broad rollout. For Muse-generated artwork, the provenance/rights basis is owner-confirmed by Frank as described above; preserve that attribution in manifests and records. Publication and production activation have separate authorization gates.
 
