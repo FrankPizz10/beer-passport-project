@@ -2,6 +2,10 @@
 
 Run `./bp` from the project hub. It uses Python's standard library and calls existing repository tools; it does not install dependencies, change global PATH, or modify repository configuration.
 
+## Agent workflow
+
+Prefer `./bp` for supported workspace status, readiness diagnostics, repository checks, mobile simulator launch and resumable native verification. Use direct repository commands only for focused checks or operations not exposed by `bp`; note the specific bypass and reason in the handoff. `bp` is a wrapper, not a substitute for checking remote branch/PR state or for repository CI requirements. Resolve the target repository's pinned runtime once before invoking its tools. For mobile, use the checked-in `.nvmrc` and `packageManager`/`engines` declarations to select Node and npm consistently; preserve the committed lockfile and use `npm ci` when dependency installation is required.
+
 ## Repository paths
 
 Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Backend/beer-passport-server`, and `Admin/beer-passport-admin`. Override them with `BP_HUB_ROOT`, `BP_MOBILE_ROOT`, `BP_SERVER_ROOT`, or `BP_ADMIN_ROOT`. Before any repository-specific command runs, `bp` reads the local `origin` URL and checks it against the expected BeerPassport repository. HTTPS, SCP-style SSH (`git@github.com:owner/repo.git`), and `ssh://` GitHub remotes are supported. This is local and read-only; it makes no network request. Git worktrees are accepted because origin lookup runs in the configured worktree. Missing checkouts, non-Git directories, absent origins, and mismatched repositories return a concise error and exit nonzero. Missing executables and underlying failures also return clear errors and preserve the child exit code.
