@@ -71,7 +71,7 @@ Use this sequence for implementation assignments. Keep it as one bounded pass an
 7. Implement only the assigned scope. Run focused checks while iterating, investigate baseline failures early, and distinguish them from introduced regressions. Preserve required compatibility, security and product acceptance criteria.
 8. Before first PR publication, complete applicable broader checks and required native verification. For mobile, native UI verification defaults to iOS and uses the existing simulator workflow, test accounts, dependency preflight, service reuse and resumable verifier. Preserve lockfiles. Keep Android code compatible, cover Android Back in automated tests where practical, and retain applicable Android CI checks; report native Android verification as deferred when applicable; investigate Android emulators, SDKs, physical devices or native builds only when Android native testing is explicitly required.
 9. Batch completed changes into a small number of pushes. Monitor CI for state changes and investigate failures; avoid repeated polling when no new evidence is available.
-10. Review the final diff, report checks and evidence, risks, remaining conflicts and next action. Stop when the assigned deliverable and required verification are complete.
+10. Review the final diff, report checks and evidence, risks, remaining conflicts and next action. Stop when the assigned deliverable and required verification are complete. The orchestrator reconciles the launch backlog and summary after Frank merges, before dispatching dependent work; see [launch handoff rules](../LAUNCH_STATUS.md#agent-handoff-rules). Agents check merged PR evidence when task status disagrees with the assignment.
 
 ### `/goal` and handoff
 

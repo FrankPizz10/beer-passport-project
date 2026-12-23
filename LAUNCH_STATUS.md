@@ -6,7 +6,7 @@ Overall status: PRE-RELEASE — NO-GO
 
 ## Current objective
 
-Complete the Heritage redesign and prepare a controlled production relaunch. This page is the agent-session entry point; the backlog is the task ledger and decisions are in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
+Complete the Heritage redesign and prepare a controlled production relaunch. This page summarizes the task ledger and links to the implementation plan. [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) owns task status; decisions are in [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md).
 
 ## Active branches
 
@@ -30,8 +30,8 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 - **BP-001:** DONE. Mobile PR [#78](https://github.com/FrankPizz10/beer-passport/pull/78) merged to `release/2.0` at `99a5f1da8b8f1debe1712685f677da7fd6a19ce1`. Frank confirms the iOS simulator is running, local Docker services work, and the development database is seeded. These are owner-confirmed observations, not independent test claims.
 - **BP-002:** READY for read-only production deployment/migration evidence reconciliation.
 - **BP-003:** PARTIALLY VERIFIED. Frank confirms Firebase setup and standing, active Apple Developer membership, and that the existing Expo project is accessible. Credential, entitlement, account-access, EAS environment/configuration, signing and remote-counter checks remain.
-- **BP-004:** READY for source configuration work. Existing mobile PR #58 addresses only the Xcode image pin; see PR reconciliation below.
-- Mobile PR #97 merged to `release/2.0` at `f050d30be28cfab52c8a7b83e23df5fa111d6bdc`; this is the current verified integration head. It completes BP-106E. Navigation and usability now follow D1-D3, not the former three-tab sequence.
+- **BP-004:** READY for source configuration work. Historical mobile PR #58 (closed without merge) addressed only the Xcode image pin; verify current source configuration against the release runbook.
+- Mobile [#97](https://github.com/FrankPizz10/beer-passport/pull/97) completed BP-106E. [#98](https://github.com/FrankPizz10/beer-passport/pull/98) completed BP-102 / D1 (four-tab navigation), with green CI; [#99](https://github.com/FrankPizz10/beer-passport/pull/99) completed Mobile workflow alignment. These are merged implementation milestones; release verification remains separate.
 - Mobile [#92](https://github.com/FrankPizz10/beer-passport/pull/92) merged A1; A2 merged in [#93](https://github.com/FrankPizz10/beer-passport/pull/93). A4/A5 remain approved later milestones, sequenced after D8 artwork contracts.
 - Approved and pending implementation — [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md).
 
@@ -46,13 +46,12 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 ## Open pull requests requiring attention
 
-Targeted reconciliation on 2026-12-14 covered open PRs across the hub and five application repositories. CI states below are current check-run results for each PR head; “no checks” means GitHub reported zero check runs.
+Targeted reconciliation on 2026-12-14 covered open PRs across the hub and five application repositories. CI states below are historical check-run results from that reconciliation; refresh relevant PR status before acting; “no checks” means GitHub reported zero check runs.
 
 | Repository / PR | BP task | Current status and CI | Remaining acceptance criteria | Recommended disposition |
 |---|---|---|---|---|
 | [Hub #44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | Historical BP-101/BP-107 | Open; no CI checks reported | Preserve code-first/reuse inventory and evidence gaps; obsolete sequencing superseded by this plan | Leave PR unchanged; this plan is the active authority |
 | [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38) | Historical prototype QA | Open; no CI checks reported | Preserve useful matrix and visual evidence/limitations; do not turn Figma evidence into native proof | Leave PR unchanged; future screen acceptance uses this plan |
-| [Mobile #58](https://github.com/FrankPizz10/beer-passport/pull/58) | BP-004 | Open; 5/5 checks passed | Xcode 26.2 pin is only a slice; EAS file/config, Node 24.22.1, isolation, signing and remote-counter checks remain | Continue review; verify against runbook before any follow-up implementation |
 | [Server #82](https://github.com/FrankPizz10/beer-passport-server/pull/82) | BP-201 / D4a | Open at `ea2205ea98090f527ddf399999dddc651a6acc5a`; prior recorded CI failures require fresh check inspection | Repair existing PR and add required contract/migration tests; foundation is relaunch-critical development | Continue existing PR; server-first; no production rollout |
 | [Admin #71](https://github.com/FrankPizz10/beer-passport-admin/pull/71) | BP-201 / D4b | Open at `3e446fdd2386d3c512ac1ec049fb01531bbf4a6a`; prior recorded CI failures require fresh check inspection | Repair mirror after server schema settles; retain separate generated client and role checks | Continue existing PR; no duplicate schema work |
 | [Admin #46](https://github.com/FrankPizz10/beer-passport-admin/pull/46) | BP-006 | Open; API checks and vulnerability scan passed; deployment skipped | Align its 15-minute RPO language with accepted 24-hour RPO, then prove restore and timed 4-hour RTO; no operations have run | Continue review after owner review of the target discrepancy; do not deploy/activate from this PR |
@@ -71,7 +70,7 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 
 ## Next recommended action
 
-Execute bounded D1 next from the authoritative plan. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork engineering follows D4a-D4c. A4/A5 follow D8.
+Resume D2a — shared layout and accessibility — from the authoritative plan after confirming its prerequisites and current remote state. D1 is complete. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork engineering follows D4a-D4c. A4/A5 follow D8.
 
 ## Agent handoff rules
 
@@ -80,7 +79,8 @@ Execute bounded D1 next from the authoritative plan. Continue independent M1 rea
 - Follow repository-specific instructions, use one bounded task per implementation PR, and report verification evidence plus proposed status changes.
 - Record owner-confirmed observations as such; never claim tests, deployment or completion without evidence. Never mark incomplete acceptance criteria DONE.
 - Do not deploy, modify production, merge PRs or take other gated release actions without Frank's explicit authorization. Frank merges.
-- Batch routine status edits with the release coordinator's next documentation change where practical.
+- After Frank merges a milestone, the orchestrator verifies the merge and prepares the hub status update before dispatching any dependent milestone. Frank reviews and merges the status change; if a documentation PR is pending, the orchestrator includes the verified merge and corrected next assignment in any handoff. Record the task ID, PR, merge commit, acceptance evidence and remaining gaps in the backlog, and reconcile this summary and the plan if their sequencing or status would conflict. Batch unrelated status updates where practical; do not defer a correction that would misroute the next agent.
+- Before accepting a task, compare its ledger status with the assigned milestone, current branch and relevant merged PRs. If verified merge evidence disagrees with the ledger, record the discrepancy and tell the orchestrator; avoid repeating completed implementation. Do not mark incomplete acceptance criteria DONE.
 
 ## References
 
