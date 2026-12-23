@@ -689,7 +689,7 @@ def execute(argv, cwd):
         return 126
 
 
-def run_repo(roots, repo, args):
+def validate_repo(roots, repo):
     root = roots[repo]
     if not root.is_dir():
         print(f"bp: {repo} checkout not found: {root} (set {ENV_KEYS[repo]})", file=sys.stderr)
@@ -712,16 +712,96 @@ def run_repo(roots, repo, args):
             file=sys.stderr,
         )
         return 2
-    return execute(args, root)
+    return 0
+
+
+def run_repo(roots, repo, args):
+    result = validate_repo(roots, repo)
+    return result or execute(args, roots[repo])
+
+
+def runtime_bin(root):
+    """Resolve a numeric .nvmrc pin and npm pin from one Node installation."""
+    pinfile = root / ".nvmrc"
+    if not pinfile.is_file():
+        raise ValueError("repository has no .nvmrc runtime pin")
+    pin = pinfile.read_text().strip().removeprefix("v")
+    if not pin or any(not part.isdigit() for part in pin.split(".")) or len(pin.split(".")) > 3:
+        raise ValueError(f"unsupported .nvmrc pin: {pin!r}")
+    npm_pin = None
+    manifest = root / "package.json"
+    if manifest.is_file():
+        package_manager = json.loads(manifest.read_text()).get("packageManager", "")
+        if package_manager.startswith("npm@"):
+            npm_pin = package_manager[4:]
+    candidates = []
+    current = shutil.which("node")
+    if current:
+        node = Path(current).resolve()
+        discovered_npm = shutil.which("npm")
+        local_npm = node.parent / "npm"
+        npm_path = local_npm if local_npm.is_file() else Path(discovered_npm).resolve() if discovered_npm else local_npm
+        candidates.append((node.parent, node, str(npm_path)))
+    nvm = Path(os.environ.get("NVM_DIR", str(Path.home() / ".nvm"))) / "versions" / "node"
+    if nvm.is_dir():
+        for install in sorted(nvm.iterdir(), reverse=True):
+            if install.is_dir():
+                candidates.append((install / "bin", install / "bin" / "node", str(install / "bin" / "npm")))
+    for directory, node, npm_cmd in candidates:
+        try:
+            version = subprocess.run([str(node), "--version"], capture_output=True, text=True, timeout=3, check=True).stdout.strip().removeprefix("v")
+            if version.split(".")[:len(pin.split("."))] != pin.split("."):
+                continue
+            npm = None
+            if npm_pin:
+                if not npm_cmd:
+                    continue
+                child_path = str(directory) + os.pathsep + os.environ.get("PATH", "")
+                env = dict(os.environ, PATH=child_path)
+                npm = subprocess.run([npm_cmd, "--version"], env=env, capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+                if npm != npm_pin:
+                    continue
+            return directory, version, npm, node, npm_cmd
+        except (OSError, subprocess.SubprocessError):
+            continue
+    raise ValueError(f"no available Node {pin}" + (f" with npm {npm_pin}" if npm_pin else "") + "; install it separately or put a compatible installation on PATH")
 
 
 def usage():
-    print("Usage: bp status | doctor [mobile] | services | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
+    print("Usage: bp runtime {mobile|server|admin} | exec {mobile|server|admin} -- <command> [args...] | status | doctor [mobile] | services | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
 
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     roots = roots_from_env()
+    if len(args) >= 2 and args[0] in ("runtime", "exec") and args[1] in ("mobile", "server", "admin"):
+        if (args[0] == "runtime" and len(args) != 2) or (args[0] == "exec" and (len(args) < 4 or args[2] != "--")):
+            usage()
+            return 2
+        repo = args[1]
+        result = validate_repo(roots, repo)
+        if result:
+            return result
+        try:
+            directory, version, npm, node, npm_cmd = runtime_bin(roots[repo])
+        except (ValueError, OSError, json.JSONDecodeError) as error:
+            print(f"bp: {repo} runtime: {error}", file=sys.stderr)
+            return 2
+        if args[0] == "runtime":
+            print(json.dumps({"repository": repo, "node": version, "npm": npm, "bin": str(directory)}))
+            return 0
+        env = dict(os.environ, PATH=str(directory) + os.pathsep + os.environ.get("PATH", ""))
+        # Pin command lookup for bare node/npm invocations as well as child shims.
+        if node:
+            env["PATH"] = str(Path(node).parent) + os.pathsep + env["PATH"]
+        try:
+            return subprocess.run(args[3:], cwd=roots[repo], env=env, check=False).returncode
+        except FileNotFoundError:
+            print(f"bp: required command unavailable: {args[3]}", file=sys.stderr)
+            return 127
+        except OSError as error:
+            print(f"bp: cannot run {args[3]}: {error}", file=sys.stderr)
+            return 126
     if args == ["status"]:
         result = run_repo(roots, "hub", [sys.executable, str(HUB / "scripts/startup.py"), "hub", "--root", str(roots["hub"]), "--local"])
         for component in ("shared", "mobile", "admin"):
