@@ -1,5 +1,7 @@
 # BeerPassport 2.0 Product Redesign and Feature Plan
 
+> **Authority update (2026-12-23):** This remains historical product context and useful journey material. Exact navigation and the active implementation sequence are no longer proposals: DEC-006/007 and the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md) govern. Superseded stage/status text below must not be treated as active backlog.
+
 **Status:** Product proposal for CTO review  
 **Prepared:** December 6, 2026  
 **Scope:** Mobile experience and feature sequence. This advances the V2 foundation; it does not replace the platform or authorize production changes.
@@ -188,7 +190,7 @@ For the concrete PR sequence, acceptance criteria, API gates, and cost-first sof
 - [Mobile V2 README](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/README.md)
 - [Mobile P0 implementation plan (Google Drive)](https://docs.google.com/document/d/1MB5V9vLJDrIQfydM7ZxazE1v3FcpQr9X/edit)
 
-This is a product implementation proposal. The Heritage Passport visual direction and primary-flow concept have CTO approval to continue refining; exact token values, navigation, new data contracts, and production release are not approved by this document.
+Historical proposal status at writing: the Heritage Passport visual direction and primary-flow concept had approval to continue refining. Exact tokens still need calibration; navigation is now approved in DEC-006, artwork scope in DEC-007, and production release remains separately gated.
 
 ## Implementation update — December 7, 2026
 

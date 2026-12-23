@@ -12,21 +12,33 @@ Release iOS first. Android publication follows the initial iOS relaunch. Preserv
 
 **Effect:** Sequence store-release work iOS-first while keeping shared product behavior/platform compatibility in development. Android publication remains post-launch.
 
-## DEC-002 — Navigation
+## DEC-002 — Navigation (superseded 2026-12-23)
 
 **Status: ACCEPTED** · **Owner/date:** Frank, 2026-12-14
 
-Use three primary tabs: Home, Discover and Passport. Move Updates access into Home while preserving existing functionality and navigation destinations.
+Historical decision: use three primary tabs: Home, Discover and Passport. Move Updates access into Home while preserving existing functionality and navigation destinations.
 
-**Effect:** Heritage screen implementation follows the three-tab structure. Do not remove existing Updates behavior or destinations.
+**Historical effect:** Heritage implementation followed the three-tab structure. This instruction is superseded by the four-tab decision below; preserve the original rationale/history, not its active implementation direction.
 
-## DEC-003 — Artwork launch scope
+## DEC-003 — Artwork launch scope (superseded 2026-12-23)
 
 **Status: ACCEPTED** · **Owner/date:** Frank, 2026-12-14
 
-Use approved bundled artwork and deterministic fallbacks for the initial production release. Defer the complete dynamic artwork database, administration and publishing platform until after launch.
+Historical decision: use approved bundled artwork and deterministic fallbacks for initial release; defer the dynamic platform until after launch.
 
-**Effect:** Dynamic artwork work stays outside the initial production critical path. Preserve existing artwork contracts, source material, inventory and implementation. Do not treat in-flight artwork PRs or proposed contracts as authorization to publish artwork or build the full platform for launch.
+**Historical effect:** Dynamic work was deferred. Superseded by the managed artwork relaunch requirement below. Existing PRs/contracts remain subject to review and separate production activation approval.
+
+## DEC-006 — Heritage 2.0 navigation and usability
+
+**Status:** CTO-approved 2026-12-23.
+
+BeerPassport 2.0 has four persistent authenticated tabs: Home, Discover, Activity and Passport. Activity replaces Updates and retains Notifications and Friends functionality. No messaging or new social feed. Keep React Navigation, nested native stacks, independent tab histories and shared detail implementations. Preserve contextual/Android Back, cold deep links, tab reselection/state preservation, authentication/version gates, analytics and data behavior. Auth and intentionally modal workflows are exceptions to ordinary authenticated tab access. The approved usability/accessibility screen matrix and coverage requirements are in the [authoritative Heritage 2.0 implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
+
+## DEC-007 — Managed Heritage artwork for public relaunch
+
+**Status:** CTO-approved 2026-12-23.
+
+Managed artwork development is required before public BeerPassport 2.0 relaunch and before general A4/A5 adoption. Preserve and repair server #82 and admin #71; do not rebuild their architecture. Preserve merged admin #70 scanner/manifest capability. Apply the owned-artwork resolution, visa, avatar, compatibility, storage and admin requirements in the authoritative plan and linked mapping contract. Development approval does not authorize production activation, infrastructure/permission changes or additional spend.
 
 ## DEC-004 — Installed-client compatibility
 
@@ -48,4 +60,4 @@ Recovery Point Objective (RPO): 24 hours maximum. Recovery Time Objective (RTO):
 
 ## Authority and precedence
 
-These launch decisions are owner-confirmed. Existing architecture, historical records and artwork contracts remain in force where they do not conflict with this page. If an implementation document contains a direct conflict, record the exact conflict and update it through its normal review path; do not silently rewrite historical evidence. The [technical decision index](TECHNICAL_DECISIONS.md) remains authoritative for the existing TD records.
+These launch decisions are owner-confirmed. DEC-006 supersedes DEC-002; DEC-007 supersedes DEC-003. Retain historical rationale and evidence, while active implementation instructions follow DEC-006/007 and the [authoritative plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Existing decisions DEC-001/004/005 remain in force. The [technical decision index](TECHNICAL_DECISIONS.md) remains authoritative for TD records.

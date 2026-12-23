@@ -39,7 +39,8 @@ The repository-local [`./bp`](docs/cli.md) command exposes the existing startup 
 | [LAUNCH_STATUS.md](LAUNCH_STATUS.md) | Current launch state, blockers, handoffs and next action |
 | [LAUNCH_BACKLOG.md](LAUNCH_BACKLOG.md) | Dependency-aware release task ledger |
 | [LAUNCH_DECISIONS.md](LAUNCH_DECISIONS.md) | Owner-accepted launch decisions |
-| [product/redesign/](product/redesign/README.md) | Heritage Passport redesign plan, product truth, core journeys, prototype packet, and implementation work packets |
+| [Heritage 2.0 implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md) | Authoritative approved requirements, screen matrix, D1-D8/A4-A5 execution and dependencies |
+| [product/redesign/](product/redesign/README.md) | Heritage product evidence and linked technical specifications; historical documents are identified |
 | [AGENTS.md](AGENTS.md) | Instructions every AI coding agent must follow when working on BeerPassport |
 | [decisions/](decisions/) | Durable per-decision records |
 | [research/](research/) | External research with sources, dates, and licensing notes |

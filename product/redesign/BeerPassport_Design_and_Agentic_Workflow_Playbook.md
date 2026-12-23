@@ -1,5 +1,7 @@
 # BeerPassport Design and Agentic Workflow Playbook
 
+> **Authority update (2026-12-23):** Preserve this playbook's historical design evidence and Muse workflow. Its earlier undecided-navigation language and review gates are superseded by approved DEC-006/007 and the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md). Frank retains visual approval of calibrated compositions and final product authority.
+
 **Status:** Working playbook for CTO review  
 **Prepared:** December 7, 2026  
 **Scope:** Product discovery, experience design, prototype, feasibility review, and implementation handoff. This is documentation only; it does not authorize app-source changes, data-model changes, paid services, or release activity.
@@ -30,7 +32,7 @@ We will work in short gates. At each gate Codex presents the artifact, a plain-l
 - **Verified project state:** Mobile PR #63 merged to `release/2.0` on 2026-12-07 and contains the first Home/Discover/Passport slice. It is implementation evidence, not CTO approval of the complete navigation or visual identity.
 - **CTO direction decision — Dec 7, 2026:** The CTO selected **Heritage Passport** (“I REALLY like the heritage passport go in this direction”) and responded “looks great” to the focused five-screen concept. This approves carrying the direction and core-flow concept into design refinement. It does **not** approve exact tokens, sample copy/data, or navigation changes.
 - **Screenshot evidence supplied by the CTO:** The beer detail failure view shows a generic connection error and Retry above a large blank area. A recovery design should preserve context, explain what failed in human language, offer a useful retry/back action, and keep navigation available.
-- **Proposal only:** “Modern field journal” is one visual direction. Its palette and the proposed navigation are not approved.
+- **Historical status:** “Modern field journal” was one visual direction. Navigation is now approved in DEC-006; palette/composition values follow current Heritage requirements and require calibration where noted.
 - **CTO decisions still open:** Approve or revise color/type tokens and navigation; approve privacy behavior for sharing; approve any new service or material spend; merge and release decisions remain with the CTO.
 
 ## What we should design first

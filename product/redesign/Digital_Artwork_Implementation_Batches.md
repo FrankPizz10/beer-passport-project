@@ -1,5 +1,7 @@
 # Digital Artwork Implementation Batches
 
+> **Historical sequence superseded (2026-12-23):** The approved public-relaunch scope and active sequence are D4a-D8 in [Heritage 2.0 Implementation Plan](Heritage_2.0_Implementation_Plan.md). Preserve this file's useful implementation detail and Batch 2 mapping contract. Batch 1 scanner/manifest is already merged as Admin #70; Batch 3 foundation is represented by open Server #82 and Admin #71. Do not use the old post-launch wording or Batch 1 handoff below as active instructions.
+
 **Status:** Implementation handoff for review; 2026-12-11. Companion to [Digital Artwork and Admin Preview Plan](Digital_Artwork_and_Admin_Preview_Plan.md). Frank reviews and merges PRs. No batch in this document is implemented merely by merging the plan.
 
 ## Can this run alongside Figma?
@@ -10,7 +12,7 @@ Coordinate with the design agent through the audit and stable frame links. Do no
 
 ## Decisions and guardrails
 
-- Frank's direction is owned digital artwork and rapid new-content review. The existing TD-7 photo-first hierarchy and related docs conflict; record the proposed replacement for Frank's approval instead of silently treating the old policy as already changed.
+- Historical note: the owned-artwork proposal was awaiting approval when this batch plan was written. TD-7 is now reconciled and approved; use the current [technical decision](../../TECHNICAL_DECISIONS.md#td-7-image-fallback-hierarchy-reconciled-2026-12-23) and authoritative plan.
 - Digital art approval and catalog item approval are distinct. Existing content matching, validation, duplicate detection, and audit histories survive. Approved defaults should keep ordinary beer approval fast.
 - Separate a reusable asset identity, immutable asset versions/derivatives, and role-specific assignments. Do not confuse artwork with server-owned user progress or earned badges.
 - The server owns canonical Prisma schema and production migrations; admin's Prisma schema is a read mirror. Admin has a read-only guard and narrowly privileged writer roles; extending rights needs a reviewed rollout and explicit authorization for production changes.

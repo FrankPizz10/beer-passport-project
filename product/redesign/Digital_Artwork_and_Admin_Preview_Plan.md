@@ -1,5 +1,7 @@
 # Digital Artwork, Content Review, and Admin Preview Plan
 
+> **Authority update (2026-12-23):** Managed artwork is approved for the BeerPassport 2.0 public relaunch. The earlier proposed/approval-pending language below is historical. Follow [DEC-007](../../LAUNCH_DECISIONS.md#dec-007--managed-heritage-artwork-for-public-relaunch) and the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md). Production activation and infrastructure/permission changes remain separately authorized.
+
 **Status:** Planning proposal for Frank's review, 2026-12-11. No schema, production data, app, admin, storage, or deployment changes are authorized by this document.
 
 ## Purpose and direction
