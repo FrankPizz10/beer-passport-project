@@ -1,8 +1,8 @@
 # BeerPassport Launch Decisions
 
-Last updated: 2026-12-14
+Last updated: 2026-12-23
 
-These owner-approved decisions establish relaunch scope and engineering objectives. They do not authorize deployments, production changes, migrations, PR merges, paid services or other separately gated operations. Preserve historical technical decision records; use this page for the five launch decisions accepted on 2026-12-14.
+These owner-approved decisions establish relaunch scope and engineering objectives. They do not authorize deployments, production changes, migrations, PR merges, paid services or other separately gated operations. Preserve historical technical decision records; use this page for accepted launch decisions and their dated amendments.
 
 ## DEC-001 — Release platform
 
@@ -32,13 +32,17 @@ Historical decision: use approved bundled artwork and deterministic fallbacks fo
 
 **Status:** CTO-approved 2026-12-23.
 
-BeerPassport 2.0 has four persistent authenticated tabs: Home, Discover, Activity and Passport. Activity replaces Updates and retains Notifications and Friends functionality. No messaging or new social feed. Keep React Navigation, nested native stacks, independent tab histories and shared detail implementations. Preserve contextual/Android Back, cold deep links, tab reselection/state preservation, authentication/version gates, analytics and data behavior. Auth and intentionally modal workflows are exceptions to ordinary authenticated tab access. The approved usability/accessibility screen matrix and coverage requirements are in the [authoritative Heritage 2.0 implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
+Initial approval (2026-12-23) specified four tabs Home, Discover, Activity, Passport, with Activity replacing Updates. **Amended by Frank on 2026-12-23:** the approved visible tab labels are Home, Discover, Updates, Passport. Updates retains Notifications and Friends functionality. No messaging or new social feed. Keep React Navigation, nested native stacks, independent tab histories and shared detail implementations. Preserve contextual/Android Back, cold deep links, tab reselection/state preservation, authentication/version gates, analytics and data behavior. Auth and intentionally modal workflows are exceptions to ordinary authenticated tab access. D1 implementation in Mobile #98 used Activity; the label amendment requires a follow-up mobile change and this record does not claim it has shipped. The approved usability/accessibility screen matrix and coverage requirements are in the [authoritative Heritage 2.0 implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
 
 ## DEC-007 — Managed Heritage artwork for public relaunch
 
 **Status:** CTO-approved 2026-12-23.
 
 Managed artwork development is required before public BeerPassport 2.0 relaunch and before general A4/A5 adoption. Preserve and repair server #82 and admin #71; do not rebuild their architecture. Preserve merged admin #70 scanner/manifest capability. Apply the owned-artwork resolution, visa, avatar, compatibility, storage and admin requirements in the authoritative plan and linked mapping contract. Development approval does not authorize production activation, infrastructure/permission changes or additional spend.
+
+## DEC-009 — Heritage flat duotone artwork and approved avatar catalog
+
+**Status:** CTO-approved 2026-12-23. See [durable decision record](decisions/009-heritage-flat-duotone-artwork-and-avatars.md) and [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md) for visual details, package evidence, owner-confirmed provenance/rights, approved derivative fitting, and remaining ingestion gates.
 
 ## DEC-004 — Installed-client compatibility
 
@@ -60,4 +64,4 @@ Recovery Point Objective (RPO): 24 hours maximum. Recovery Time Objective (RTO):
 
 ## Authority and precedence
 
-These launch decisions are owner-confirmed. DEC-006 supersedes DEC-002; DEC-007 supersedes DEC-003. Retain historical rationale and evidence, while active implementation instructions follow DEC-006/007 and the [authoritative plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Existing decisions DEC-001/004/005 remain in force. The [technical decision index](TECHNICAL_DECISIONS.md) remains authoritative for TD records.
+These launch decisions are owner-confirmed. DEC-006 supersedes DEC-002 and its 2026-12-23 amendment sets the active Updates tab label; DEC-007 supersedes DEC-003; DEC-009 records current artwork direction. Retain historical rationale and evidence, while active implementation follows these decisions and the [authoritative plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Existing decisions DEC-001/004/005 remain in force. The [technical decision index](TECHNICAL_DECISIONS.md) remains authoritative for TD records.

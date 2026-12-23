@@ -1,6 +1,6 @@
 # BeerPassport Design and Agentic Workflow Playbook
 
-> **Authority update (2026-12-23):** Preserve this playbook's historical design evidence and Muse workflow. Its earlier undecided-navigation language and review gates are superseded by approved DEC-006/007 and the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md). Frank retains visual approval of calibrated compositions and final product authority.
+> **Authority update (2026-12-23):** Preserve this playbook's historical design evidence and Muse workflow. Earlier navigation alternatives, detailed/engraved directions, colors, and review gates are historical; active directions are in DEC-006/007/009, the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md), and the [flat duotone design standard](Heritage_Flat_Duotone_Design_Standard.md). The current tabs are Home, Discover, Updates, Passport; D1 code still uses Activity pending a follow-up. Frank retains visual approval of new or materially changed art and final product authority.
 
 **Status:** Working playbook for CTO review  
 **Prepared:** December 7, 2026  
@@ -129,7 +129,7 @@ These are starting hypotheses, not approved palettes. Each direction should use 
 
 **Muse does:** Suggest hierarchy, microcopy, and one or two rewarding moments. Avoid decoration that slows scanning or obscures the main action.
 
-**Screens to prototype:** Home (start/resume), Discover initial/search/results, Beer detail success and failure/recovery, Tried confirmation, Passport/history (permanent record), collection detail/progress, existing Activity/Notifications and friend/profile entry points. Add a Home-versus-Passport comparison frame so duplicate content is obvious. Keep the four-tab route inventory as the recommendation while the CTO reviews it; the three-tab storyboard is only a visual reference.
+**Historical prototype scope:** Home (start/resume), Discover initial/search/results, Beer detail success and failure/recovery, Tried confirmation, Passport/history, collection detail/progress, Activity/Notifications and friend/profile entry points. This predates approved DEC-006/009. The active visible tab label is Updates; use the flat duotone Home and Passport spec. Do not treat earlier tab-layout or illustration recommendations as current.
 
 **You do:** Click the prototype on a phone-sized canvas and try the first-log and failed-detail journeys. Codex can record your spoken/plain-language feedback; you do not need to annotate precisely.
 
@@ -264,10 +264,10 @@ Using the CTO-approved BeerPassport visual direction and flow maps, inspect the 
 Review this BeerPassport prototype as an independent mobile UX reviewer. Do not redesign from scratch or invent backend behavior. Score each of these from 1–5 with one reason: first-use clarity, search-to-log speed, progress comprehension, error recovery, accessibility/readability, premium visual feel, and privacy cues. Identify the three biggest blockers and exact screen/state where each occurs. Check the supplied failed-beer-detail screenshot: the recovery state should not strand the user on a blank page. Suggest the smallest fixes first. Do not edit app source.
 ```
 
-### Muse: stress-test Heritage tokens and information hierarchy
+### Historical Muse prompt: token and information hierarchy review (superseded 2026-12-23)
 
 ```text
-Review the BeerPassport Heritage Passport proposal and its actual color-pair contrast worksheet. The app currently follows device appearance, and dark-theme tokens are placeholders. Do not treat any exact token or tab layout as approved. Verify the listed contrast math, flag any text or state that uses gold on cream, and recommend clear earned / not-yet / locked stamp treatments that do not rely on color alone. Check whether Home (start/resume) and Passport (permanent personal record) have distinct jobs, whether cards separate clearly without heavy shadow, and whether the four-tab route inventory remains understandable. Return the three highest-impact corrections and the smallest design artifact to review next. Do not edit app source or invent API capabilities.
+Historical prompt retained for reference only. Do not reuse as written: DEC-006/009 and the [flat duotone standard](Heritage_Flat_Duotone_Design_Standard.md) now approve current colors and tab labels. Any new visual review must follow those records.
 ```
 
 ### CTO review template (Codex prepares this each gate)

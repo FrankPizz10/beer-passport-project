@@ -1,5 +1,7 @@
 # Heritage Prototype Audit and Pilot Specification
 
+> **Historical evidence note (2026-12-23):** This audit predates the approved flat duotone art direction and amended Updates tab label. Preserve it as source/prototype evidence; do not use its Activity/Updates or detailed art recommendations as current requirements. Follow [DEC-006/009](../../LAUNCH_DECISIONS.md), the [Heritage implementation plan](Heritage_2.0_Implementation_Plan.md), and [flat duotone design standard](Heritage_Flat_Duotone_Design_Standard.md). D1 Mobile #98 uses Activity in code and needs the separately tracked label follow-up.
+
 **Audit date:** 2026-12-10  
 **App redesign baseline:** `FrankPizz10/beer-passport` branch `release/2.0`, commit [`349950abbbe7ccb77fd79a4f4f5212cdbd83717f`](https://github.com/FrankPizz10/beer-passport/commit/349950abbbe7ccb77fd79a4f4f5212cdbd83717f)  
 **Hub source:** `FrankPizz10/beer-passport-project`, handoff branch `docs/heritage-prototype-agent-handoff`, handoff commit `e33d5bcf66339f6ec9ef68b52d5b1208dac86d97`  

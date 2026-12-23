@@ -1,6 +1,6 @@
 # Digital Artwork Mapping Contract and Component Specifications (Batch 2)
 
-> **Decision reconciliation (2026-12-23):** This mapping contract remains the technical reference where compatible. Its final section's pending/proposed TD-7 wording is historical and superseded by approved TD-7 in [TECHNICAL_DECISIONS.md](../../TECHNICAL_DECISIONS.md). Follow the active requirements and sequence in [Heritage 2.0 Implementation Plan](Heritage_2.0_Implementation_Plan.md); exact composition values still require visual calibration.
+> **Decision reconciliation (2026-12-23):** This mapping contract remains the technical reference where compatible. Its final section's pending/proposed TD-7 wording is historical and superseded by approved TD-7 in [TECHNICAL_DECISIONS.md](../../TECHNICAL_DECISIONS.md). DEC-009's flat duotone style and generic visa fallback apply to artwork/rendering. Follow the [Heritage 2.0 implementation plan](Heritage_2.0_Implementation_Plan.md) and [flat duotone design standard](Heritage_Flat_Duotone_Design_Standard.md) for active style, catalog and stage gates; exact composition values still require visual calibration.
 
 **Status:** proposed contract for Frank's review. Design and contract work
 only: no migrations, APIs, imports, or publication are authorized by this

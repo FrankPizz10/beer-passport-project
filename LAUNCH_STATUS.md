@@ -1,6 +1,6 @@
 # BeerPassport Launch Status
 
-Engineering handoff updated 2026-12-23. Other launch evidence is dated in its linked records.
+Engineering/design handoff updated 2026-12-23. Other launch evidence is dated in its linked records.
 Release target: BeerPassport 2.0
 Overall status: PRE-RELEASE — NO-GO
 
@@ -65,12 +65,13 @@ No existing PR was modified, closed, replaced or merged for this assignment. Che
 ## Pending decisions
 
 - DEC-006/007 approved 2026-12-23 supersede DEC-002/003; see [decisions](LAUNCH_DECISIONS.md) and [implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
+- DEC-006 visible tab labels are amended to Home, Discover, Updates, Passport. Mobile #98 implemented Activity; track the Updates label follow-up in D2c. DEC-009 approves flat duotone art and marks avatar visual design complete. Frank has owner-confirmed avatar provenance/rights (ART-06) and approved fitted ingestion derivatives with local-only previews (ART-07). These decisions do not authorize ingestion; it remains dependent on D4a/b/c. Eight source variants exceed the strict 80% circle and must not be treated as compliant; masters remain unchanged. See the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md).
 - Rendering values still need visual calibration; Frank approves material visual/architecture choices and production activation.
 - Current marketing version/build and EAS remote counters are separate facts; Frank chooses the V2 public version when the release process reaches that gate.
 
 ## Next recommended action
 
-Resume D2a — shared layout and accessibility — from the authoritative plan after confirming its prerequisites and current remote state. D1 is complete. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork engineering follows D4a-D4c. A4/A5 follow D8.
+Resume D2a — shared layout and accessibility — from the authoritative plan after confirming its prerequisites and current remote state. D1 navigation structure is merged; the newly approved Updates label is not yet implemented. Continue independent M1 readiness tasks as their dependencies allow. Do not start D2-D8 out of order; D3 can run after D2a, while managed artwork ingestion follows D4a-D4c plus ART-06/07. A4/A5 follow D8.
 
 ## Agent handoff rules
 

@@ -2,7 +2,7 @@
 
 **Status:** Source-checked design input; not a final UX specification  
 **Prepared:** December 7, 2026  
-> **Authority update (2026-12-23):** This source-checked product truth remains useful context. Navigation is approved in DEC-006 and managed artwork in DEC-007; follow the [authoritative Heritage 2.0 plan](Heritage_2.0_Implementation_Plan.md) for active requirements and sequencing. The former open-decision wording below is historical.
+> **Authority update (2026-12-23):** This source-checked product truth remains historical evidence. Active tabs are Home, Discover, Updates, Passport under amended DEC-006; use the [authoritative Heritage plan](Heritage_2.0_Implementation_Plan.md), [DEC-009](../../decisions/009-heritage-flat-duotone-artwork-and-avatars.md), and [flat duotone design standard](Heritage_Flat_Duotone_Design_Standard.md). Earlier Activity labels, Favorites terminology, three-tab comparison, palette proposals, and unapproved artwork directions below are not current requirements.
 
 **Design direction:** Heritage Passport selected by the CTO; exact tokens remain open for calibration. Navigation is approved in DEC-006.
 **Scope:** App/backend capability map and the first product journeys. No app source files were edited for this design work.
