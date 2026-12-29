@@ -1,6 +1,6 @@
 # Heritage flat duotone design standard
 
-**Status:** CTO-approved 2026-12-23. This is the durable visual preference record for new Heritage design and artwork work. Follow [DEC-009](../../decisions/009-heritage-flat-duotone-artwork-and-avatars.md), [DEC-006/007](../../LAUNCH_DECISIONS.md), and the [Heritage 2.0 implementation plan](Heritage_2.0_Implementation_Plan.md).
+**Status:** CTO-approved 2026-12-23; updated for 2026-12-29 approvals. This is the durable visual preference record for new Heritage design and artwork work. Follow [DEC-009](../../decisions/009-heritage-flat-duotone-artwork-and-avatars.md), [DEC-006/007](../../LAUNCH_DECISIONS.md), and the [Heritage 2.0 implementation plan](Heritage_2.0_Implementation_Plan.md).
 
 ## Illustration system
 
@@ -23,13 +23,15 @@ Quiet layout; ship and compass carry the brand; allow one playful moment maximum
 
 - Flat paper plane with dotted loop path beside serif “My passport”; compass remains the logo mark.
 - Clean collection rows with thin gold progress and percentages; mute not-started collections.
-- Earned visas are rectangular perforated stamps, each with one bold flat duotone icon and collection name. Show one dashed next-visa slot and a dotted flight-path accent with a small plane.
+- Passport stamps celebrate completed collections with rectangular perforated artwork and collection-name labels. Retain the dotted flight-path accent and omit the empty next-stamp slot. Keep Tried and Likes accessible.
 - Generic visa art is the fallback for every badge until per-collection art is assigned. Show an item as earned only when server-confirmed.
 - Preserve the approved Passport layout reference while restyling its artwork flat duotone. No Favorites feature.
 
 ## Approved Home and Passport artwork packages
 
-Frank reports these approved packages in Drive under Digital Assets / Design Assets, dated 2026-12-23. Their visual approval and existence are owner-reported; this record does not independently verify file bytes or hashes. Provenance is owner-confirmed for Muse-generated artwork: Frank and Muse created it from Frank's prompts, no third-party art/text/marks were used, and Frank approves BeerPassport use.
+Frank reports these approved packages in Drive under Digital Assets / Design Assets, dated 2026-12-23. R0 verified folder listings and the remaining screen handoffs; image bytes and hashes still require validation during integration. Provenance is owner-confirmed for Muse-generated artwork: Frank and Muse created it from Frank's prompts, no third-party art/text/marks were used, and Frank approves BeerPassport use.
+
+Sources: [UI icons](https://drive.google.com/drive/folders/1PjcP09vyZr5pX7FiVjGDL5hy2qZrZFD8) and [Hero and Visas](https://drive.google.com/drive/folders/1xXkzjny0lngpT9rQ8xgZDCi_w8ROQzbq).
 
 | Asset | Approved contents | Intended use |
 |---|---|---|
@@ -40,11 +42,46 @@ Frank reports these approved packages in Drive under Digital Assets / Design Ass
 | HERO-01 | Transparent 2048×1024 Day/Night ship hero; ship right, calm text space left | Home hero |
 | VISA-01 | Generic hop perforated visa, 768×1024 Day/Night | Generic visa fallback for all badges until per-collection art is assigned |
 | VISA-02 | Airplane perforated visa, 768×1024 Day/Night | Approved visa asset for later designated use |
-| VISA-03 | Empty-slot perforated visa, 768×1024 Day/Night | Next visa slot |
+| VISA-03 | Empty-slot perforated visa, 768×1024 Day/Night | Archived asset; omitted from Passport per Dec 29 decision |
 
-Hero and Visas package includes a manifest and contact sheet. AV-10 glass is the Tried statistic source; prepare a fitted derivative rather than creating a separate glass icon. Use VISA-01 as the generic fallback now and VISA-03 for the empty next slot. VISA-02 does not imply a collection assignment. Artwork never changes server-owned earned state.
+Hero and Visas package includes a manifest and contact sheet. AV-10 glass is the Tried statistic source; prepare a fitted derivative rather than creating a separate glass icon. Use VISA-01 as the generic stamp fallback; retain VISA-03 in the library without displaying an empty slot. VISA-02 does not imply a collection assignment. Artwork never changes server-owned earned state.
 
 ART-01 coverage audit is complete: these approved packages cover the previously identified flat compass, ship hero, plane/path, generic visa and Likes/Badges icon gaps. No further avatar or Home/Passport icon design is needed. Prepare optimized derivatives at integration/ingestion; do not bundle full-size masters.
+
+## Discover, Updates and Login — approved December 29
+
+Muse reports approved Day/Night concepts (Drive Source sheets) and complete transparent artwork packages, manifests with SHA-256, contact sheets, and implementation handoffs. Verify files and provenance during integration; concept copy and sample metrics are illustrative.
+
+| Page | Approved package | Implementation handoff |
+|---|---|---|
+| Discover | [DC-01 brewery, DC-02 globe pin, DC-03 search, DC-04 bell](https://drive.google.com/drive/folders/1Y96UMXGW2g_BBl7u0EACOa4cCZgWDsEW) | [Discover handoff](https://drive.google.com/file/d/1xTTB7Sk78aVEsGJzQnJQvjerJHWCuDFU/view) |
+| Updates | [UP-01 friends](https://drive.google.com/drive/folders/1Z1hybNkq-GMaMi2vWYLaYv0UoDOr_2tx) | [Updates handoff](https://drive.google.com/file/d/1mDo5occwebnqXQ1MJ1PwLGtLJ87NceZL/view) |
+| Login | [LG-01 mail, LG-02 lock, LG-03 eye](https://drive.google.com/drive/folders/1j3RK3vgdHs5lri0dLIg1_ibkgiUFKHL4) | [Login handoff](https://drive.google.com/file/d/18FkZQLhEgrVjjiemKg52sBEEPtTArvOv/view) |
+
+- Discover: compass/header and bell, search, style chips, brewery shelves, collection catalog and clear beer results. Collection progress may appear only when backed by confirmed personal data; never imply zero after a failed read. No fabricated distances, ratings, ABV or location tracking.
+- Updates: paper-plane heading, Friends access, follow request accept/decline, recent notifications with server-backed unread dots. Map supported types and actions; retain safe unknown-type handling and existing read semantics.
+- Login: ship/compass identity, email/password, visibility control, recovery, Google/Apple and registration. Official provider marks only, preserve availability and cancellation states, no authenticated tab bar.
+
+Reuse the approved artwork and semantic theme. Additional visual concepts should first reuse existing assets and identify actual gaps before generating new masters.
+
+## Remaining screen designs — approved December 29
+
+Frank reports that all six groups have approved Day/Night concepts in Drive Source sheets and packages in Design Assets. Muse supplies the individual implementation handoffs, transparent masters where new art is required, SHA-256 manifests and contact sheets. The handoffs were located and read; master bytes/hashes and provenance must be validated on implementation. New artwork is limited to the recorded package IDs.
+
+| Group | New assets | Drive package | Implementation handoff |
+|---|---|---|---|
+| Beer Detail | BD-01–05 | [Package](https://drive.google.com/drive/folders/13CLKtVTMReLDEX6-cYtZR2kxRzMVWs1E) | [Handoff](https://drive.google.com/file/d/1TFrZNrpSqCfaq36Eb-_sWrTzI3yU9haq/view) |
+| Collections | Reuse; no new masters | [Package](https://drive.google.com/drive/folders/1uCN09_WC9Hgm49c8jsqRu8_G4Wh_iej9) | [Handoff](https://drive.google.com/file/d/10hgT-pkyT04_Wb4QbCMd1tAJOnWISZ7c/view) |
+| Social Profiles | SO-01 | [Package](https://drive.google.com/drive/folders/1gHPp34TS7nqgBsbudPfQl1f2Oza6PiTe) | [Handoff](https://drive.google.com/file/d/178leL7uE_MW2WUDqjmja5o8-Dl979mE6/view) |
+| Account | AC-01–05 | [Package](https://drive.google.com/drive/folders/1gD4U5N2p9WEOQ6NmwrzIl51orIa70Eq3) | [Handoff](https://drive.google.com/file/d/1gh__T-JNZPM1KYwVU6P_x_66N8jRlSo2/view) |
+| Brewery Category | Reuse; no new masters | [Package](https://drive.google.com/drive/folders/1wa8zc9cP3UBbWUUpVwrwvjesB2y4wlVr) | [Handoff](https://drive.google.com/file/d/19wSmJT7ghny2DRkmk674p2O8mbfOZIn3/view) |
+| Shared States | SS-01–03 | [Package](https://drive.google.com/drive/folders/1e7Kn4EqZSF8lI6NDIGRK4kg6gOgAQmRo) | [Handoff](https://drive.google.com/file/d/1zir_xvc7R3ySMO49FEueE3tiU4IgFSVN/view) |
+
+### Corresponding beer artwork (all beer surfaces)
+
+Resolve the actual beer's approved product image first, then an owned category/style illustration, then the bundled AV-10 glass fallback. Use fixed-aspect contain-fit art slots, a semantic surface background, stable layout and readable labels outside artwork. Reuse the shared resolver/rendering behavior across Discover, Home/recent beers, Passport, Beer Detail, collections, profiles, brewery/category and other beer rows. Maintain D6/D7's approved contract, provenance and independent glass/background resolution; the local fallback does not authorize schema or production changes. Artwork never changes tried/liked, progress, privacy or earned stamps.
+
+Other design constraints: collection progress and completion must be confirmed by server data; unknown/failed reads must not imply completion or zero. Filter known empty collections only while preserving existing catalog and detail contracts. Profiles use Passport stamps terminology. The Beer Detail concept shows no tab bar; the approved four-tab navigation behavior remains authoritative, and any change to detail tab visibility requires Frank's review. New share/help/appearance/notification controls and recommendation examples are supported only when existing functionality and real data back them. Preserve existing provider availability, privacy rules, and account deletion protections. Integrate curated avatar picker behavior with D7 once supported; until then use existing avatar/initials behavior. Do not add custom uploads. Shared states keep prior data, show honest retry copy, support accessibility and reduced motion.
 
 ## Avatars and artwork package
 
