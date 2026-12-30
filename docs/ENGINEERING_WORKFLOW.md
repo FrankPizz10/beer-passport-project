@@ -69,7 +69,7 @@ Use this sequence for implementation assignments. Keep it as one bounded pass an
 5. Read current state and relevant source first. Consult historical plans, full logs and dependency internals only when needed; use targeted searches and bounded diagnostics, and reuse verified facts.
 6. Turn the criteria into a bounded checklist with an explicit completion condition.
 7. Implement only the assigned scope. Run focused checks while iterating, investigate baseline failures early, and distinguish them from introduced regressions. Preserve required compatibility, security and product acceptance criteria.
-8. Before first PR publication, complete applicable broader checks and required native verification. For mobile, native UI verification defaults to iOS and uses the existing simulator workflow, test accounts, dependency preflight, service reuse and resumable verifier. Preserve lockfiles. Keep Android code compatible, cover Android Back in automated tests where practical, and retain applicable Android CI checks; report native Android verification as deferred when applicable; investigate Android emulators, SDKs, physical devices or native builds only when Android native testing is explicitly required.
+8. Before first PR publication, complete applicable broader checks and required native verification. For mobile, native UI verification defaults to iOS and uses the existing simulator workflow, test accounts, dependency preflight, service reuse and resumable verifier. Preserve lockfiles. Keep Android code compatible, cover Android Back in automated tests where practical, and retain applicable Android CI checks. Android native testing is out of scope.
 9. Batch completed changes into a small number of pushes. Monitor CI for state changes and investigate failures; avoid repeated polling when no new evidence is available.
 10. Review the final diff, report checks and evidence, risks, remaining conflicts and next action. Stop when the assigned deliverable and required verification are complete. The orchestrator reconciles the launch backlog and summary after Frank merges, before dispatching dependent work; see [launch handoff rules](../LAUNCH_STATUS.md#agent-handoff-rules). Agents check merged PR evidence when task status disagrees with the assignment.
 
@@ -79,11 +79,19 @@ Use `/goal` for substantial implementation with meaningful dependencies or persi
 
 Implementation handoff reports should include repository/branch/PR/commit, changed files, exact checks and results (including anything not run), evidence links, decisions and risks, unresolved instruction conflicts, and one next action. Use the [session handoff template](../templates/session-handoff-template.md) when ending an implementation session. Preserve Frank's merge, release and product authority and the [Safe Git and feature-branch rules](../AGENTS.md).
 
+### Mobile verification policy
+
+Use the iPhone 18 Pro Max at standard text size as the primary native acceptance target. Prioritize Day/Night appearance and functional verification of affected screens. Defer dedicated iPhone 17e, maximum dynamic text size and comprehensive native accessibility testing until the end of the relevant epic or integrated D8 QA. Run compact-device or maximum-text checks earlier only when directly relevant, investigating a concrete regression, or explicitly requested by Frank.
+
+Retain automated accessibility assertions, semantic controls and accessible implementation standards throughout. Android native testing is out of scope. Record deferred checks, their reason and their scheduled epic or D8 milestone in the [Heritage baseline](../product/redesign/Heritage_2.0_Integration_Baseline.md). Deferred checks remain scheduled QA and do not constitute failed implementation requirements.
+
+Reuse compatible native builds, simulators, Metro instances and local services after checking identity, mode, health and ownership. Preserve Frank-owned and other Codex-owned sessions. Avoid redundant Maestro runs, rebuilds and simulator configuration changes. Report launcher, simulator, service or permission blockers immediately in a progress update. Investigate the cause and allow at most one targeted recovery attempt before escalating an unresolved blocker. Continue independent checks when possible.
+
 ### Mobile operational details
 
-The concise mobile sequence above links to, and does not replace, the [mobile repository instructions](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/AGENTS.md). Mobile's startup guidance now follows the hub lifecycle and `bp`. Keep the mobile instructions' simulator launch/reuse and shutdown ownership rules, normal versus synthetic test accounts, dependency preflight and resumable verification intact. If service identity, compatibility or ownership is uncertain, diagnose before reuse or shutdown. Focused tests belong in the implementation loop; complete one applicable check pass and required iOS native verification before initial PR publication. The supported `bp` command is preferred when it wraps the documented mobile operation.
+Follow the [mobile repository instructions](https://github.com/FrankPizz10/beer-passport/blob/release/2.0/AGENTS.md) for implementation and ownership safeguards. The verification policy above supersedes older device and text-size acceptance guidance in mobile documentation. Mobile's startup guidance now follows the hub lifecycle and `bp`. Keep the mobile instructions' simulator launch/reuse and shutdown ownership rules, normal versus synthetic test accounts, dependency preflight and resumable verification intact. If service identity, compatibility or ownership is uncertain, diagnose before reuse or shutdown. Focused tests belong in the implementation loop. Complete one applicable check pass and affected-screen native verification under the policy above before initial PR publication. The supported `bp` command is preferred when it wraps the documented mobile operation.
 
-For native verification, group authenticated test-mode flows together, then group manual authentication and account-switching flows; repeat only scenarios affected by later changes. Start with `./bp doctor mobile`, reuse healthy compatible services, Metro sessions and native builds, and resume with `./bp verify mobile --resume`. The launcher and verifier retain their ownership, mode, lockfile and recovery checks; never bypass them for reuse.
+For native verification, group authenticated test-mode flows together, then group manual authentication and account-switching flows when applicable. Repeat only scenarios affected by later changes. Start with `./bp doctor mobile` and use `./bp verify mobile --resume` for an interrupted compatible run. Use `./bp franksim` for Frank’s release inspection and the separate Codex workflow documented in the [CLI reference](cli.md#franks-ios-simulator) for feature verification. Preserve launcher and verifier ownership, mode, lockfile and recovery checks.
 
 ## Practical workflows
 
@@ -96,7 +104,7 @@ cd /path/to/ProjectHub/beer-passport-project
 ./bp services
 ```
 
-Manually test mobile with normal authentication:
+For Frank’s release inspection, use `./bp franksim` and `./bp franksim status` as documented in the [CLI reference](cli.md#franks-ios-simulator). For normal authentication in the feature checkout:
 
 ```bash
 ./bp doctor mobile
@@ -110,6 +118,7 @@ Implement and verify a mobile feature (run checks from the hub; add device evide
 ./bp status
 ./bp doctor mobile
 ./bp check mobile
+# Resume a compatible interrupted run when needed.
 ./bp verify mobile --resume
 ```
 

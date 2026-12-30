@@ -2,6 +2,10 @@
 
 R0 · GitHub and Drive checked 2026-12-29. This is a development baseline, not a release approval. The [implementation plan](Heritage_2.0_Implementation_Plan.md) owns scope; the [backlog](../../LAUNCH_BACKLOG.md) owns status. PR checks apply to the cited heads, not automatically to release branches or production.
 
+## Deferred native QA
+
+The [mobile verification policy](../../docs/ENGINEERING_WORKFLOW.md#mobile-verification-policy) governs acceptance timing. Track outstanding iPhone 17e, maximum dynamic text and comprehensive native accessibility checks at the relevant epic close or D8. Record the affected screens, reason, planned milestone and eventual evidence here as checks are scheduled and completed. Deferred checks are not failed implementation requirements. Android native testing is out of scope.
+
 ## Integration heads
 
 | Repository | Integration evidence | Boundary |
@@ -15,7 +19,7 @@ R0 · GitHub and Drive checked 2026-12-29. This is a development baseline, not a
 
 | Task | State | Evidence / remaining gate |
 |---|---|---|
-| D2a / D2b | Merged; automated green | [#100](https://github.com/FrankPizz10/beer-passport/pull/100), [#101](https://github.com/FrankPizz10/beer-passport/pull/101); native large text, compact, keyboard and offline coverage remains deferred to D8. |
+| D2a / D2b | Merged; automated green | [#100](https://github.com/FrankPizz10/beer-passport/pull/100), [#101](https://github.com/FrankPizz10/beer-passport/pull/101); comprehensive native large text and compact coverage remains deferred to epic close or D8. Verify keyboard and offline behavior on affected screens when relevant; retain automated assertions. |
 | D3a | Merged | [#102](https://github.com/FrankPizz10/beer-passport/pull/102), CI green; Frank accepts Home visually. Native acceptance was not completed in that PR. |
 | D3b | Merged | [#103](https://github.com/FrankPizz10/beer-passport/pull/103), CI green; targeted 18 Pro Max smoke and Day/Night screenshots, compact/Android deferred. |
 | D3c | Merged | [#104](https://github.com/FrankPizz10/beer-passport/pull/104), CI green; 226 Jest tests and reported 18 Pro Max Day/Night. |
@@ -34,7 +38,7 @@ R0 · GitHub and Drive checked 2026-12-29. This is a development baseline, not a
 | D5b | Blocked on ingestion | Admin review/preview/publish/retire/rollback, role and audit checks, browser acceptance. |
 | D6 | Blocked on D5/D5b | Server resolver and transactional assignments plus admin composition previews; calibrate visual values against approved references and deterministic fixtures. |
 | D7 | Blocked on D6 | Mobile dynamic resolver and curated avatar select/clear; withdrawn selection remains stored, display default, never expose withdrawn art. |
-| D8 | Blocked on D1–D7 | Integrated QA and release evidence; prioritize iPhone 18 Pro Max Day/Night. Defer dedicated iPhone 17e standard/maximum text and Android native QA; record gaps. |
+| D8 | Blocked on D1–D7 | Integrated QA and release evidence. Prioritize iPhone 18 Pro Max standard-text Day/Night and affected-screen function. Complete remaining iPhone 17e, maximum dynamic text and comprehensive native accessibility coverage; Android native QA is out of scope. |
 | A1–A3.3 | Merged scoped workflow code | [Workflow](../../docs/ENGINEERING_WORKFLOW.md): doctor, guarded Metro reuse, resumable verifier, bp and owned services. Live service reuse remains scenario dependent; no measured savings claimed. |
 | A4 / A5 | Blocked on D8 | [A4](../../issues/015-api-contracts.md) API contracts then [A5](../../issues/016-prisma-releases.md) coordinated Prisma releases; preserve compatibility and separate generated clients. |
 

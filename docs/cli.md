@@ -44,7 +44,7 @@ Exit status is the first child command's status. CLI usage errors return 2, miss
 
 ### Frank's iOS simulator
 
-From the hub, keep the launcher terminal open while using the simulator.
+From the hub, keep the launcher terminal open while using the simulator. The default is the primary iPhone 18 Pro Max target. For feature acceptance and deferred checks, follow the [mobile verification policy](ENGINEERING_WORKFLOW.md#mobile-verification-policy). Use the separate Codex feature-checkout workflow below for agent verification.
 
 ```bash
 ./bp franksim             # iPhone 18 Pro Max, synthetic Riley sign-in
