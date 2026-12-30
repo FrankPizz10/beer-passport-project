@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/startup.py
       - scripts/test_startup.py
+      - scripts/bp_views.py
+      - scripts/test_bp_views.py
       - scripts/bp_cli.py
       - scripts/franksim.py
       - scripts/test_bp_cli.py
@@ -22,6 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B scripts/test_startup.py
+      - run: python3 -B scripts/test_bp_views.py
       - run: python3 -B scripts/test_bp_cli.py
       - run: python3 -B scripts/test_franksim.py
       - run: BP_RUN_DOCKER_INTEGRATION=1 python3 -B scripts/test_bp_shared_integration.py
