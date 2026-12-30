@@ -1354,8 +1354,7 @@ def main(argv=None):
         for device in _paired_ios_status():
             print(json.dumps(device))
         sys.stdout.flush()
-        if not machine:
-            _status_explanation(roots)
+        _status_explanation(roots)
         return result
     if args == ["doctor"]:
         status = 0

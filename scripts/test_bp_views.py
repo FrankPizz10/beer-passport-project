@@ -2,6 +2,8 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -85,6 +87,24 @@ class ViewsTests(unittest.TestCase):
         compose.assert_not_called()
         auth.assert_not_called()
         self.assertEqual(report["readiness"]["shared"], "unknown")
+
+    def test_redirected_status_preserves_legacy_json_lines_and_exit(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            # Keep diagnostics away from the developer's Docker checkout.
+            docker = Path(directory) / "docker"
+            docker.write_text("#!/bin/sh\nexit 1\n")
+            docker.chmod(0o700)
+            env = dict(os.environ, BP_HUB_ROOT=str(root), BP_SERVER_ROOT=directory,
+                       PATH=directory + os.pathsep + os.environ.get("PATH", ""))
+            result = subprocess.run([str(root / "bp"), "status"], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=45)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(rows[0]["project"], "hub")
+        self.assertEqual([row["component"] for row in rows[1:6]],
+                         ["shared", "auth", "mobile", "admin", "franksim"])
+        self.assertIn("Frank simulator readiness", result.stderr)
 
     def test_status_json_is_one_object(self):
         output = io.StringIO()
