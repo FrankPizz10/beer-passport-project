@@ -22,6 +22,10 @@ class BpCliTests(unittest.TestCase):
         owners = patch.object(bp_cli, "IOS_OWNERS", Path(self.temp.name) / "ios-owners")
         owners.start()
         self.addCleanup(owners.stop)
+        for name in ("RUNS", "LOCKS"):
+            isolated = patch.object(bp_cli, name, Path(self.temp.name) / name.lower())
+            isolated.start()
+            self.addCleanup(isolated.stop)
         self.roots = {name: Path(self.temp.name) / name for name in bp_cli.DEFAULTS}
         for path in self.roots.values():
             path.mkdir()
@@ -36,7 +40,7 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "_service_down_owned_locked") as down, \
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
-            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
             down.assert_not_called()
 
     def test_mobile_identity_includes_account_and_device(self):
@@ -820,7 +824,7 @@ sys.exit(b._service_up('mobile', {'mobile': root, 'server': root}))
         with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_compose_snapshot", return_value=[{"id": "foreign", "service": "postgres", "running": True}]), \
-                patch.object(bp_cli, "_read_lease", side_effect=lambda c: None if c in ("mobile", "admin") else json.loads((run_dir / "shared.json").read_text())), \
+                patch.object(bp_cli, "_read_lease", side_effect=lambda c: json.loads((run_dir / "shared.json").read_text()) if c == "shared" else None), \
                 patch.object(bp_cli, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
             execute.assert_not_called()
@@ -838,7 +842,7 @@ sys.exit(b._service_up('mobile', {'mobile': root, 'server': root}))
         with patch.object(bp_cli, "RUNS", run_dir), patch.object(bp_cli, "LOCKS", Path(self.temp.name) / "locks"), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_compose_snapshot", side_effect=[snapshot, stopped]), \
-                patch.object(bp_cli, "_read_lease", side_effect=lambda c: None if c in ("mobile", "admin") else json.loads((run_dir / "shared.json").read_text())), \
+                patch.object(bp_cli, "_read_lease", side_effect=lambda c: json.loads((run_dir / "shared.json").read_text()) if c == "shared" else None), \
                 patch.object(bp_cli, "_stop_compose_ids", return_value=0) as execute:
             self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 0)
             self.assertEqual(execute.call_args.args[1], ["full-api-id", "full-postgres-id"])

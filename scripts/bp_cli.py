@@ -15,15 +15,21 @@ import subprocess
 import sys
 if __package__:
     from scripts.startup import PROJECTS, is_expected_origin, probe
+    from scripts import franksim
 else:  # direct execution of scripts/test_bp_cli.py
     from startup import PROJECTS, is_expected_origin, probe
+    import franksim
+
+auth_ready = franksim.auth_ready
+frank_checkout = franksim.checkout
 
 HUB = Path(__file__).resolve().parents[1]
+WORKSPACE = HUB.parent if (HUB.parent / "Frontend").is_dir() else HUB.parents[1]
 DEFAULTS = {
     "hub": HUB,
-    "mobile": HUB.parents[1] / "Frontend" / "beer-passport",
-    "server": HUB.parents[1] / "Backend" / "beer-passport-server",
-    "admin": HUB.parents[1] / "Admin" / "beer-passport-admin",
+    "mobile": WORKSPACE / "Frontend" / "beer-passport",
+    "server": WORKSPACE / "Backend" / "beer-passport-server",
+    "admin": WORKSPACE / "Admin" / "beer-passport-admin",
 }
 ENV_KEYS = {name: f"BP_{name.upper()}_ROOT" for name in DEFAULTS}
 GIT_DIR = HUB / ".git"
@@ -43,6 +49,9 @@ def _paired_ios_status():
         if IOS_OWNERS.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
             raise OSError("unsafe ownership directory")
         for entry in IOS_OWNERS.iterdir():
+            if entry.is_symlink():
+                rows.append({"component": "ios-device", "device": entry.name, "state": "unknown"})
+                continue
             if not entry.is_dir():
                 continue
             try:
@@ -69,6 +78,8 @@ def _paired_ios_guard(include_legacy=False):
     with (IOS_OWNERS / "admission.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for entry in IOS_OWNERS.iterdir():
+            if entry.is_symlink():
+                raise RuntimeError("unsafe iOS ownership record")
             if not entry.is_dir():
                 continue
             try:
@@ -396,11 +407,17 @@ def _component_lock(component):
         os.close(fd)
 
 
-def _service_up(component, roots, mode="normal"):
+def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None):
     if component == "shared":
         root = roots["server"]
         runtime = _shared_runtime(root)
         compose, project = runtime["compose"], runtime["project"]
+        existing = _read_lease("shared")
+        isolated_project = f"beerpassport-frank-{os.getuid()}"
+        if shared_project is not None and shared_project != isolated_project:
+            raise ValueError("Unrecognized isolated Compose project")
+        if shared_project or (existing and existing.get("identity", {}).get("compose_project") == isolated_project):
+            project = isolated_project
         port, api_port = runtime["postgres_port"], runtime["api_port"]
         repo = "server"
         script = None
@@ -409,6 +426,10 @@ def _service_up(component, roots, mode="normal"):
         script = "ios:simulator:test" if mode == "synthetic" else "ios:simulator"
     elif component == "admin":
         root, port, repo, script = roots["admin"], None, "admin", None
+    elif component == "auth":
+        root, port, repo, script = roots["mobile"], None, "mobile", None
+    elif component == "franksim" and launch:
+        root, port, repo, script = launch["root"], None, "mobile", None
     else:
         return 2
     if not root.is_dir():
@@ -428,6 +449,8 @@ def _service_up(component, roots, mode="normal"):
     identity = _identity(root, component, mode)
     if identity is None:
         return 2
+    if launch:
+        identity.update(launch["identity"])
     proc = None
     service_guard = None
     run_id = _run_id()
@@ -439,6 +462,15 @@ def _service_up(component, roots, mode="normal"):
                 print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
                 return 3
             lease = _read_lease(component)
+            if lease and lease.get("state") == "stopping":
+                print(f"bp: {component} shutdown is in progress; preserving state", file=sys.stderr)
+                return 3
+            if component == "auth" and auth_ready():
+                print("bp: verified local Auth Emulator is available; borrowing it")
+                return 0
+            if component == "auth" and _port_state(9099) != "free":
+                print("bp: Auth Emulator listener is incompatible or unverifiable; preserving it", file=sys.stderr)
+                return 3
             if component == "shared" and lease and lease.get("state") == "stopping":
                 print("bp: shared shutdown is in progress; preserving state", file=sys.stderr)
                 return 3
@@ -508,6 +540,12 @@ def _service_up(component, roots, mode="normal"):
                 if snapshot:
                     print("bp: Compose project has unleased containers; preserving them", file=sys.stderr)
                     return 3
+                if project == f"beerpassport-frank-{os.getuid()}":
+                    volumes = subprocess.run(["docker", "volume", "ls", "--format", "{{.Name}}"],
+                                             capture_output=True, text=True, timeout=5)
+                    if volumes.returncode or project + "_beerpassport-postgres-data" in volumes.stdout.splitlines():
+                        print("bp: isolated volume ownership is uncertain; preserving it", file=sys.stderr)
+                        return 3
                 command = ["docker", "compose", "-p", project, "-f", str(compose), "up", "-d", "postgres", "api"]
                 result = execute(command, root)
                 if result:
@@ -556,10 +594,31 @@ def _service_up(component, roots, mode="normal"):
             listener.listen(4)
             listener.settimeout(.1)
             session = secrets.token_hex(32)
-            command = (["npm", "run", "--silent", script] if component == "mobile"
-                       else ["bash", "scripts/dev-local.sh"])
+            env = None
+            if component == "franksim":
+                command, env = launch["command"], launch["env"]
+            elif component == "auth":
+                try:
+                    directory, *_ = runtime_bin(root)
+                except (ValueError, OSError) as error:
+                    print(f"bp: Auth runtime unavailable: {error}", file=sys.stderr)
+                    os.close(service_guard)
+                    service_guard = None
+                    _lease_path(component).unlink(missing_ok=True)
+                    listener.close()
+                    shutil.rmtree(socket_dir)
+                    return 2
+                env = dict(os.environ, PATH=str(directory) + os.pathsep + os.environ.get("PATH", ""))
+                firebase = root / "node_modules/.bin/firebase"
+                if not firebase.is_file():
+                    firebase = frank_checkout(roots) / "node_modules/.bin/firebase"
+                command = [str(firebase), "emulators:start",
+                           "--only", "auth", "--project", "beerpassport-b31d8", "--config", "firebase.json"]
+            else:
+                command = (["npm", "run", "--silent", script] if component == "mobile"
+                           else ["bash", "scripts/dev-local.sh"])
             try:
-                proc = subprocess.Popen(command, cwd=root, start_new_session=True)
+                proc = subprocess.Popen(command, cwd=root, env=env, start_new_session=True)
             except OSError as error:
                 current = _read_lease(component)
                 if current and current.get("run_id") == run_id:
@@ -575,6 +634,8 @@ def _service_up(component, roots, mode="normal"):
                                      "state": "running", "manager_pid": os.getpid(),
                                      "socket": str(socket_path), "session": session,
                                      "created": True, "started": int(time.time())})
+            if on_started:
+                on_started()
     except RuntimeError as error:
         if service_guard is not None:
             os.close(service_guard)
@@ -596,6 +657,7 @@ def _service_up(component, roots, mode="normal"):
         return 0
 
     stop_requested = False
+    owned_stop = False
 
     def request_local_stop(_signum, _frame):
         nonlocal stop_requested
@@ -606,7 +668,7 @@ def _service_up(component, roots, mode="normal"):
         try:
             while proc.poll() is None:
                 if stop_requested:
-                    _stop_wrapper_owned_group(proc)
+                    owned_stop = _stop_wrapper_owned_group(proc) or owned_stop
                     stop_requested = False
                 try:
                     connection, _ = listener.accept()
@@ -629,9 +691,15 @@ def _service_up(component, roots, mode="normal"):
                             if component == "mobile" and _read_lease("admin"):
                                 valid = False
                             stopped = bool(valid and _stop_wrapper_owned_group(proc))
+                            owned_stop = owned_stop or stopped
                         connection.sendall(b"ok\n" if stopped else b"denied\n")
                     except (OSError, ValueError, UnicodeError, RuntimeError):
                         pass
+            if component == "franksim":
+                if owned_stop:
+                    return 0
+                print(f"bp: Frank launcher exited unexpectedly (status {proc.returncode})", file=sys.stderr)
+                return proc.returncode or 3
             return proc.returncode
         except KeyboardInterrupt:
             _stop_wrapper_owned_group(proc)
@@ -655,13 +723,16 @@ def _service_up(component, roots, mode="normal"):
 def _service_down_owned(component, roots):
     if component == "mobile":
         lease = _read_lease(component)
+        if lease is None:
+            print("bp: no owned mobile service recorded; nothing stopped")
+            return 0
         if lease and lease.get("identity", {}).get("simulator_owner") in ("frank", "codex"):
             # Paired launchers borrow shared services and stop only their own Metro.
             return _service_down_owned_locked(component, roots)
-    if component in ("shared", "mobile"):
+    if component in ("shared", "mobile", "auth"):
         try:
-            with _paired_ios_guard(include_legacy=component == "shared"):
-                if component == "shared":
+            with _paired_ios_guard(include_legacy=component in ("shared", "auth")):
+                if component in ("shared", "auth"):
                     return _service_down_owned_locked(component, roots)
         except (OSError, RuntimeError) as error:
             print(f"bp: {error}; preserving {component} services", file=sys.stderr)
@@ -683,13 +754,17 @@ def _service_down_owned_locked(component, roots):
                 print("bp: shared shutdown is already in progress; preserving ownership", file=sys.stderr)
                 return 3
             identity = lease.get("identity", {})
-            root = roots.get(component, roots["server"])
+            root = (frank_checkout(roots) if component == "franksim" else
+                    roots["mobile"] if component == "auth" else roots.get(component, roots["server"]))
             current = _identity(root, component, identity.get("mode", "normal"))
             keys = ("root", "revision", "device", "inode") if component == "shared" else ("root", "device", "inode")
             if not current or any(current.get(k) != identity.get(k) for k in keys):
                 print(f"bp: {component} ownership identity changed; preserving service", file=sys.stderr)
                 return 3
             if component != "shared":
+                if component == "auth" and any(_read_lease(name) for name in ("mobile", "admin", "franksim")):
+                    print("bp: Auth Emulator may have active borrowers; preserving it", file=sys.stderr)
+                    return 3
                 if component == "mobile" and _read_lease("admin"):
                     print("bp: admin may depend on the mobile-owned Auth Emulator; stop admin first", file=sys.stderr)
                     return 3
@@ -705,8 +780,10 @@ def _service_down_owned_locked(component, roots):
                     return 3
                 request = {"run_id": lease["run_id"], "session": lease["session"]}
                 socket_path = lease["socket"]
+                if component == "auth":
+                    _write_lease(component, {**lease, "state": "stopping"})
             else:
-                borrowers = [name for name in ("mobile", "admin") if _read_lease(name)]
+                borrowers = [name for name in ("mobile", "admin", "franksim", "auth") if _read_lease(name)]
                 if borrowers:
                     print(f"bp: shared service has recorded active borrowers ({', '.join(borrowers)}); preserving it", file=sys.stderr)
                     return 3
@@ -735,7 +812,7 @@ def _service_down_owned_locked(component, roots):
                 client.sendall(json.dumps(request).encode())
                 if client.recv(32) != b"ok\n":
                     raise OSError("manager rejected shutdown")
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + (20 if component == "franksim" else 5)
             while time.monotonic() < deadline:
                 guard = _open_component_guard(component)
                 if guard is not None:
@@ -849,12 +926,22 @@ def runtime_bin(root):
 
 
 def usage():
+    print("       bp franksim [18|18p|18pm|17e] [login] | status | stop", file=sys.stderr)
     print("Usage: bp runtime {mobile|server|admin} | exec {mobile|server|admin} -- <command> [args...] | status | doctor [mobile] | services | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
 
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     roots = roots_from_env()
+    if args in (["--help"], ["help"], ["franksim", "--help"]):
+        usage()
+        return 0
+    if args and args[0] == "franksim":
+        try:
+            return franksim.main(sys.modules[__name__], args[1:], roots)
+        except (ValueError, OSError, subprocess.SubprocessError, RuntimeError) as error:
+            print(f"bp: franksim: {error}", file=sys.stderr)
+            return 3
     if len(args) >= 2 and args[0] in ("runtime", "exec") and args[1] in ("mobile", "server", "admin"):
         if (args[0] == "runtime" and len(args) != 2) or (args[0] == "exec" and (len(args) < 4 or args[2] != "--")):
             usage()
@@ -885,7 +972,7 @@ def main(argv=None):
             return 126
     if args == ["status"]:
         result = run_repo(roots, "hub", [sys.executable, str(HUB / "scripts/startup.py"), "hub", "--root", str(roots["hub"]), "--local"])
-        for component in ("shared", "mobile", "admin"):
+        for component in ("shared", "auth", "mobile", "admin", "franksim"):
             lease = _read_lease(component)
             ownership = "unknown" if lease and lease.get("_invalid") else "owned" if lease and lease.get("created") else "unowned"
             report = {"component": component, "ownership": ownership,
@@ -915,7 +1002,7 @@ def main(argv=None):
         return 0
     if args == ["doctor", "mobile"]:
         return run_repo(roots, "mobile", ["npm", "run", "--silent", "ios:doctor", "--", "--json"])
-    if len(args) in (2, 3) and args[0] == "up" and args[1] in ("shared", "mobile", "admin"):
+    if len(args) in (2, 3) and args[0] == "up" and args[1] in ("shared", "mobile", "admin", "auth"):
         if len(args) == 3 and not (args[1] == "mobile" and args[2] == "--synthetic-auth"):
             usage()
             return 2
@@ -923,10 +1010,10 @@ def main(argv=None):
         return _service_up(args[1], roots, mode)
     if args[:2] == ["down", "--owned"]:
         selected = args[2] if len(args) == 3 else "all" if len(args) == 2 else None
-        if selected not in ("shared", "mobile", "admin", "all"):
+        if selected not in ("shared", "mobile", "admin", "auth", "all"):
             usage()
             return 2
-        components = ("admin", "mobile", "shared") if selected == "all" else (selected,)
+        components = ("admin", "mobile", "auth", "shared") if selected == "all" else (selected,)
         for component in components:
             code = _service_down_owned(component, roots)
             if code:

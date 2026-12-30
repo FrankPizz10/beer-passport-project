@@ -42,33 +42,79 @@ Service leases and atomic per-component startup/service locks are stored under t
 
 Exit status is the first child command's status. CLI usage errors return 2, missing checkout returns 2, an unavailable executable returns 127, and an executable launch error returns 126.
 
-### Paired iOS sessions and chat handoff
+### Frank's iOS simulator
 
-The hub manages one mobile launcher. For a second session use the mobile
-repository's explicit owner workflow documented in its README. Paired
-launchers borrow the local API and Auth Emulator; they do not stop them.
-The hub preserves shared services while either paired lease exists.
-
-After a merge, check the PR's merged status and merge commit on GitHub,
-then fetch and compare the mobile checkout with the integration head:
+From the hub, keep the launcher terminal open while using the simulator.
 
 ```bash
-git -C "$BP_MOBILE_ROOT" fetch origin release/2.0
-git -C "$BP_MOBILE_ROOT" rev-parse HEAD origin/release/2.0
-./bp status
-./bp services
-./bp doctor mobile
+./bp franksim             # iPhone 18 Pro Max, synthetic Riley sign-in
+./bp franksim 18          # iPhone 18
+./bp franksim 18p         # iPhone 18 Pro
+./bp franksim 18pm        # iPhone 18 Pro Max
+./bp franksim 17e         # iPhone 17e
+./bp franksim 18p login   # normal login and registration
+./bp franksim status
+./bp franksim stop        # from another terminal
 ```
 
-Set `BP_MOBILE_ROOT` to the intended checkout first (the default checkout
-works without this variable; use its absolute path in the Git commands).
-Check the recorded session's checkout, revision, owner, device, Metro
-port, authentication mode and account. Run the doctor with the same
-owner and device environment as the launcher. A healthy compatible
-Metro and matching native signature can be reused by the launcher.
-An incompatible session stays running: use a separate release checkout
-and device for Frank, or ask its owner to stop it with its original
-launcher. Do not use `down --owned all` as a recovery shortcut.
+The launcher fetches `origin/release/2.0` and advances only the clean,
+detached `Frontend/beer-passport-frank-release` worktree by fast-forward.
+It preserves other branches and refuses dirty or divergent worktrees. The
+first run installs the committed mobile dependencies and may build a native
+client. Compatible builds are cached per owner and device.
+
+The launcher chooses an available unowned device. A booted device without
+a verified lease is also preserved. If every matching device is occupied,
+an interactive terminal asks before creating one. Noninteractive launches
+fail safely. Missing models or runtimes need an Xcode runtime installed by
+the owner. DeviceHub and Simulator GUI absence is reported, and CoreSimulator
+continues headlessly when possible. Stopping Frank shuts down a simulator
+only when the launcher booted it and still verifies its lease.
+On first launch iOS may ask to open the development app, followed by Expo's
+developer-menu introduction. Confirm Open and close the developer menu.
+
+Riley is the existing local synthetic fixture reserved for Frank. Codex uses
+Jamie. Login mode disables synthetic sign-in and clears the previous local
+app session once on startup after the mobile PR is merged. Normal provider
+and registration flows remain available. An older release without the
+login-reset feature may retain a prior session, so sign out in the app before
+using it for login testing.
+
+The API and Auth Emulator have independent shared ownership. Frank borrows
+compatible services and never stops them with `franksim stop`. If the default
+Compose project contains stopped unleased containers, the launcher preserves
+them and uses a separately verified local project and volume. Fixture seeding
+is allowed only on a freshly started Auth Emulator with verified owned API
+containers and no admitted sessions. If a borrowed stack lacks Riley, ask its
+owner to provision the local fixtures. Stop shared services explicitly with
+`./bp down --owned auth` and `./bp down --owned shared` only after all
+borrowers have stopped. Volumes are retained.
+
+### Codex and post-merge handoff
+
+Codex can retain the advanced environment workflow for automation and
+diagnostics. Use a separate unoccupied UDID and keep the feature checkout
+selected. The paired launcher borrows shared services.
+
+```bash
+export IOS_SIMULATOR_OWNER=codex
+export IOS_SIMULATOR_UDID=<unoccupied-device-udid>
+export IOS_SIMULATOR_TEST_ACCOUNT=jamie
+./bp exec mobile -- npm run ios:simulator:test
+# In another terminal with the same environment
+./bp verify mobile --resume
+```
+
+At the start of the next chat, check the PR's merged status and merge commit,
+fetch the integration branch, and compare its head with the intended
+checkout. Inspect `./bp status`, `./bp franksim status`, and
+`./bp services` for active owners, revisions, authentication modes and
+devices. Reuse a session only when its checkout, revision, owner, device,
+Metro configuration and account agree. Native signature checks determine
+whether the cached build can be reused. Preserve an incompatible session and
+ask its owner to stop it through its original command, or use a separate
+checkout and device. Never reset, stash, reseed or stop a borrowed service
+as a recovery shortcut.
 
 ### Manual orphan reconciliation
 
