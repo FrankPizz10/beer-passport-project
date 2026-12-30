@@ -78,6 +78,23 @@ def inventory():
     return json.loads(run(["xcrun", "simctl", "list", "--json"], capture_output=True).stdout)
 
 
+def wait_for_shutdown(bp, udid, timeout=30):
+    """Wait for the launcher's asynchronous device shutdown; never signal it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if any(row.get("device", "").upper() == udid.upper() for row in bp._paired_ios_status()):
+            time.sleep(.2)
+            continue
+        devices = [device for group in inventory().get("devices", {}).values() for device in group
+                   if device.get("udid", "").upper() == udid.upper()]
+        if len(devices) != 1:
+            raise ValueError("Frank's simulator state cannot be verified; preserve it")
+        if devices[0].get("state") == "Shutdown":
+            return
+        time.sleep(.2)
+    raise ValueError("Frank's simulator is still booting or shutting down; inspect it before retrying")
+
+
 def select(data, model, leases, interactive=False, ask=input):
     name = MODELS[model]
     types = {t["identifier"]: t["name"] for t in data.get("devicetypes", [])}
@@ -138,6 +155,9 @@ def account_ready(bp, roots):
         snapshot = bp._compose_snapshot(
             roots["server"], runtime["compose"], project, allow_legacy_postgres=True,
             postgres_port=runtime["postgres_port"], api_port=runtime["api_port"])
+        if not bp._compose_healthy(snapshot) and not lease:
+            peer = bp._peer_shared_snapshot(roots["server"])
+            snapshot = peer[1] if peer else None
         if not bp._compose_healthy(snapshot):
             return False
         api = next(row["id"] for row in snapshot if row["service"] == "api")
@@ -198,7 +218,6 @@ def ensure_services(bp, roots, synthetic):
             print("bp: preserving stopped unleased Compose containers; using a separate local project and volume")
     if bp._service_up("shared", roots, shared_project=isolated):
         raise ValueError("Local API and PostgreSQL could not be verified or started")
-    created_auth = False
     if not auth_ready():
         if bp._port_state(9099) != "free":
             raise ValueError("Auth Emulator identity is unverified; preserve it and ask its owner")
@@ -213,12 +232,6 @@ def ensure_services(bp, roots, synthetic):
         for _ in range(160):
             if auth_ready():
                 ready = True
-                lease = bp._read_lease("auth") or {}
-                owner = bp._guard_owner("auth") or {}
-                created_auth = (lease.get("state") == "running"
-                                and lease.get("manager_pid") == child.pid
-                                and owner.get("manager_pid") == child.pid
-                                and owner.get("run_id") == lease.get("run_id"))
                 break
             if child.poll() is not None:
                 break
@@ -226,27 +239,9 @@ def ensure_services(bp, roots, synthetic):
         if not ready:
             raise ValueError(f"Auth Emulator did not become ready; inspect {log_path}")
     if synthetic and not account_ready(bp, roots):
-        # Seeding changes all fixtures. Only allow it on a freshly started auth
-        # emulator and a verified bp-owned API with no admitted sessions.
-        with bp._paired_ios_guard(include_legacy=True), bp._component_lock("seed"):
-            shared = bp._read_lease("shared")
-            if (not created_auth or not shared or not shared.get("created")
-                    or any(bp._read_lease(n) for n in ("mobile", "admin", "franksim"))):
-                raise ValueError("Riley fixture is missing on a shared service; ask its owner to provision local fixtures")
-            snapshot = bp._owned_compose_snapshot(roots["server"], shared.get("identity", {}))
-            if not bp._compose_healthy(snapshot):
-                raise ValueError("Cannot verify owned API containers for local fixture setup")
-            api = next(row["id"] for row in snapshot if row["service"] == "api")
-            result = subprocess.run(["docker", "exec", api, "node", "scripts/seed-local-users.js"],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if result.returncode:
-                raise ValueError("Local fixture setup failed; inspect the owned local API and Auth Emulator")
-            for _ in range(15):
-                if account_ready(bp, roots):
-                    break
-                time.sleep(1)
-            else:
-                raise ValueError("Local Riley fixture did not become ready; preserve the services for inspection")
+        # The broad seeder also changes activity and admin access. Never run it
+        # implicitly as part of a simulator launch.
+        raise ValueError("Riley fixture is missing or unverified; inspect the local Auth export and profile before provisioning")
     # Shared resources remain under their own leases and are never stopped by Frank.
     print("bp: local API and Auth Emulator ready; shared services remain independently managed")
 
@@ -267,7 +262,12 @@ def main(bp, args, roots):
         if guard is None:
             raise ValueError("Frank launch is preparing; preserve it until admission completes")
         try:
-            return bp._service_down_owned("franksim", roots)
+            lease = bp._read_lease("franksim")
+            result = bp._service_down_owned("franksim", roots)
+            udid = (lease or {}).get("identity", {}).get("simulator_udid")
+            if result == 0 and udid:
+                wait_for_shutdown(bp, udid)
+            return result
         finally:
             os.close(guard)
     if bp.validate_repo(roots, "mobile") or bp.validate_repo(roots, "server"):

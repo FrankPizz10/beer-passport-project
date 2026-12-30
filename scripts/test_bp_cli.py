@@ -65,6 +65,98 @@ class BpCliTests(unittest.TestCase):
             result = bp_cli.main(args)
         return result, calls
 
+    def test_status_explains_unverified_services_without_claiming_readiness(self):
+        output = io.StringIO()
+        with patch.object(bp_cli, "_compose_snapshot", return_value=None), \
+                patch.object(bp_cli, "auth_ready", return_value=False), \
+                patch.object(bp_cli, "_peer_shared_snapshot", return_value=None), \
+                contextlib.redirect_stderr(output):
+            bp_cli._status_explanation(self.roots)
+        self.assertIn("could not verify containers", output.getvalue())
+        self.assertIn("Auth Emulator: not verified", output.getvalue())
+        self.assertIn("not a fresh-launch recommendation", output.getvalue())
+
+    def test_status_distinguishes_stopped_and_healthy_projects(self):
+        healthy = [{"service": "postgres", "running": True, "health": "healthy"},
+                   {"service": "api", "running": True, "health": "none"}]
+        stopped = [{"service": "postgres", "running": False},
+                   {"service": "api", "running": False}]
+        output = io.StringIO()
+        with patch.object(bp_cli, "_compose_snapshot", side_effect=[stopped, healthy]), \
+                patch.object(bp_cli, "auth_ready", return_value=True), \
+                patch.object(bp_cli, "_peer_shared_snapshot", return_value=None), \
+                patch.object(bp_cli.franksim, "account_ready", return_value=False), \
+                contextlib.redirect_stderr(output):
+            bp_cli._status_explanation(self.roots)
+        self.assertIn("not running", output.getvalue())
+        self.assertIn("containers and PostgreSQL health verified", output.getvalue())
+        self.assertIn("API health endpoint not checked", output.getvalue())
+
+    def test_peer_stack_requires_recorded_container_identity_and_health(self):
+        common = Path(self.temp.name) / "common"
+        peer = common / "worktrees" / "peer" / "bp-runs"
+        peer.mkdir(parents=True)
+        root = self.roots["server"]
+        identity = {"root": str(root), "device": 1, "inode": 2,
+                    "revision": "old", "compose_project": f"beerpassport-frank-{os.getuid()}",
+                    "postgres_port": 54329, "api_port": 3000, "containers": ["api", "pg"]}
+        (peer / "shared.json").write_text(json.dumps({"created": True, "identity": identity}))
+        healthy = [{"service": "postgres", "running": True, "health": "healthy"},
+                   {"service": "api", "running": True, "health": "none"}]
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value={**identity, "revision": "new"}), \
+                patch.object(bp_cli, "_api_healthy", return_value=True), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=healthy) as inspect:
+            result = bp_cli._peer_shared_snapshot(root)
+            self.assertEqual(result[0]["identity"]["revision"], "old")
+            inspect.assert_called_once_with(root, identity)
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=None):
+            self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=healthy), \
+                patch.object(bp_cli, "_api_healthy", return_value=False):
+            self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+
+    def test_peer_stack_rejects_other_checkout_or_stopping_lease(self):
+        common = Path(self.temp.name) / "common"
+        peer = common / "worktrees" / "peer" / "bp-runs"
+        peer.mkdir(parents=True)
+        record = {"created": True, "state": "stopping", "identity": {"root": "other"}}
+        (peer / "shared.json").write_text(json.dumps(record))
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value={"root": "current"}), \
+                patch.object(bp_cli, "_owned_compose_snapshot") as inspect:
+            self.assertIsNone(bp_cli._peer_shared_snapshot(self.roots["server"]))
+            record["state"] = "running"
+            (peer / "shared.json").write_text(json.dumps(record))
+            self.assertIsNone(bp_cli._peer_shared_snapshot(self.roots["server"]))
+            inspect.assert_not_called()
+
+    def test_standard_text_size_requires_live_matching_device_owner(self):
+        device = "00000000-0000-0000-0000-000000000001"
+        base = bp_cli.IOS_OWNERS
+        base.mkdir(mode=0o700)
+        (base / device).mkdir()
+        record = {"owner": "frank", "pid": 123, "root": "/frank", "identity": "start"}
+        (base / device / "owner.json").write_text(json.dumps(record))
+        proc = Mock(pid=123)
+        proc.poll.return_value = None
+        identity = {"simulator_udid": device, "root": "/frank"}
+        def run(args, **_kwargs):
+            return subprocess.CompletedProcess(args, 0, "start\n" if args[0] == "ps" else "")
+        with patch.object(bp_cli.subprocess, "run", side_effect=run) as command:
+            bp_cli._apply_frank_text_size(proc, identity)
+            self.assertEqual(command.call_args.args[0],
+                             ["xcrun", "simctl", "ui", device, "content_size", "large"])
+        record["pid"] = 456
+        (base / device / "owner.json").write_text(json.dumps(record))
+        with patch.object(bp_cli.subprocess, "run") as command:
+            bp_cli._apply_frank_text_size(proc, identity)
+            command.assert_not_called()
+
     def test_runtime_selects_matching_pin_and_npm(self):
         root = self.roots["mobile"]
         (root / ".nvmrc").write_text("24.22.1\n")

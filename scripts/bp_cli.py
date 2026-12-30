@@ -10,6 +10,8 @@ import shutil
 import tempfile
 import contextlib
 import fcntl
+import threading
+import urllib.request
 from pathlib import Path
 import subprocess
 import sys
@@ -35,6 +37,7 @@ ENV_KEYS = {name: f"BP_{name.upper()}_ROOT" for name in DEFAULTS}
 GIT_DIR = HUB / ".git"
 if GIT_DIR.is_file():
     GIT_DIR = (HUB / GIT_DIR.read_text().strip().removeprefix("gitdir: ")).resolve()
+COMMON_GIT_DIR = GIT_DIR.parent.parent if GIT_DIR.parent.name == "worktrees" else GIT_DIR
 RUNS = GIT_DIR / "bp-runs"
 LOCKS = GIT_DIR / "bp-locks"
 IOS_OWNERS = Path("/tmp") / f"beerpassport-ios-owners-{os.getuid()}"
@@ -91,6 +94,51 @@ def _paired_ios_guard(include_legacy=False):
             if owner in ("frank", "codex") or include_legacy:
                 raise RuntimeError(f"iOS session ({owner}) may depend on shared services")
         yield
+
+
+def _apply_frank_text_size(proc, identity, timeout=120):
+    """Set standard text only while this launcher's device lease is live."""
+    device = identity.get("simulator_udid", "")
+    try:
+        if str(uuid.UUID(device)).upper() != device.upper():
+            raise ValueError("noncanonical simulator identifier")
+    except (ValueError, AttributeError, TypeError):
+        print("bp: invalid Frank simulator identifier; text size was not changed", file=sys.stderr)
+        return
+    deadline = time.monotonic() + timeout
+    while proc.poll() is None and time.monotonic() < deadline:
+        try:
+            info = IOS_OWNERS.lstat()
+            if IOS_OWNERS.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise OSError("unsafe simulator ownership directory")
+            with (IOS_OWNERS / "admission.lock").open("a") as guard:
+                fcntl.flock(guard, fcntl.LOCK_EX)
+                path = IOS_OWNERS / device.upper() / "owner.json"
+                if path.parent.is_symlink() or path.is_symlink():
+                    raise OSError("unsafe simulator ownership record")
+                record = json.loads(path.read_text())
+                if (record.get("owner") != "frank" or record.get("pid") != proc.pid
+                        or record.get("root") != identity.get("root")):
+                    print("bp: Frank's device lease changed; text size was not changed", file=sys.stderr)
+                    return
+                ps = subprocess.run(["ps", "-p", str(proc.pid), "-o", "lstart="],
+                                    capture_output=True, text=True, timeout=2)
+                if not ps.stdout.strip() or ps.stdout.strip() != record.get("identity"):
+                    print("bp: cannot verify Frank's launcher; text size was not changed", file=sys.stderr)
+                    return
+                result = subprocess.run(["xcrun", "simctl", "ui", device, "content_size", "large"],
+                                        capture_output=True, text=True, timeout=5)
+                if result.returncode == 0:
+                    print("bp: Frank's simulator uses standard text size", flush=True)
+                    return
+        except (FileNotFoundError, json.JSONDecodeError, subprocess.TimeoutExpired):
+            pass  # The launcher may not have acquired and booted its device yet.
+        except OSError as error:
+            print(f"bp: could not set Frank's text size: {error}", file=sys.stderr)
+            return
+        time.sleep(.5)
+    if proc.poll() is None:
+        print("bp: could not verify standard text size; inspect Frank's simulator settings", file=sys.stderr)
 
 
 def _run_id():
@@ -309,6 +357,94 @@ def _compose_health_problem(snapshot):
     return "the required service set is incomplete"
 
 
+def _status_explanation(roots):
+    """Human guidance; the existing JSON lines remain available on stdout."""
+    print("\nFrank simulator readiness (local checks only):", file=sys.stderr)
+    print("  Checkout and lease records are in the JSON output; a lease does not prove a service is running.", file=sys.stderr)
+    mobile = _read_lease("mobile") or {}
+    pid = mobile.get("manager_pid")
+    if isinstance(pid, int) and pid > 1:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            print("  Mobile lease: recorded manager is absent; the lease is preserved. Inspect manual orphan reconciliation before restarting that mobile service.", file=sys.stderr)
+        except (PermissionError, OSError):
+            print("  Mobile lease: manager process could not be verified; preserve the lease.", file=sys.stderr)
+        else:
+            print("  Mobile lease: recorded PID exists, but the manager's ownership has not been verified.", file=sys.stderr)
+    runtime = _shared_runtime(roots["server"])
+    projects = (runtime["project"], f"beerpassport-frank-{os.getuid()}")
+    healthy = []
+    unknown = False
+    for project in projects:
+        diagnostics = []
+        snapshot = _compose_snapshot(roots["server"], runtime["compose"], project,
+                                     allow_legacy_postgres=True, diagnostics=diagnostics,
+                                     postgres_port=runtime["postgres_port"], api_port=runtime["api_port"])
+        if _compose_healthy(snapshot):
+            healthy.append(project)
+            print(f"  {project}: containers and PostgreSQL health verified; API health endpoint not checked.", file=sys.stderr)
+        elif snapshot is None:
+            unknown = True
+            print(f"  {project}: could not verify containers ({diagnostics[0] if diagnostics else 'inspection unavailable'}).", file=sys.stderr)
+        elif snapshot:
+            print(f"  {project}: {_compose_health_problem(snapshot)}.", file=sys.stderr)
+        else:
+            print(f"  {project}: no containers found.", file=sys.stderr)
+    auth = auth_ready()
+    print(f"  Auth Emulator: {'configuration verified' if auth else 'not verified'}.", file=sys.stderr)
+    peer = None
+    try:
+        peer = _peer_shared_snapshot(roots["server"])
+    except ValueError as error:
+        unknown = True
+        print(f"  Peer ownership: {error}.", file=sys.stderr)
+    if peer:
+        recorded = peer[0]["identity"]
+        current = _identity(roots["server"], "shared", "normal") or {}
+        print(f"  Shared stack: verified peer record, container IDs and API health; recorded backend revision {recorded.get('revision', 'unknown')}.", file=sys.stderr)
+        if recorded.get("revision") != current.get("revision"):
+            print("  Backend checkout changed since that record; the running image may differ. It is not rebuilt automatically.", file=sys.stderr)
+    local = _read_lease("shared")
+    usable = bool(peer) or runtime["project"] in healthy
+    if local:
+        current = _identity(roots["server"], "shared", "normal") or {}
+        saved = local.get("identity", {}) if isinstance(local, dict) else {}
+        saved = saved if isinstance(saved, dict) else {}
+        usable = (bool(current) and not local.get("_invalid") and local.get("state") not in ("stopping", "stopped")
+                  and all(saved.get(k) == current.get(k) for k in ("root", "revision", "device", "inode"))
+                  and _compose_healthy(_owned_compose_snapshot(roots["server"], saved)))
+    if healthy and not usable:
+        print("  Action: inspect the local shared-service record; the launcher cannot safely borrow the verified containers yet.", file=sys.stderr)
+    fixture = auth and bool(healthy) and franksim.account_ready(sys.modules[__name__], roots)
+    if auth and healthy:
+        print(f"  Riley fixture: {'account and profile verified' if fixture else 'not verified'}.", file=sys.stderr)
+    if not auth:
+        print("  Action: inspect Auth Emulator and its local account export before launching.", file=sys.stderr)
+    if unknown or not healthy:
+        print("  Action: inspect Docker and service ownership; preserve unverified services.", file=sys.stderr)
+    if auth and healthy and not fixture:
+        print("  Action: inspect Riley's local account and profile; do not run the broad fixture seeder without required approval.", file=sys.stderr)
+    devices = _paired_ios_status()
+    frank_devices = [row for row in devices if row.get("owner") == "frank"]
+    uncertain = any(row.get("state") in ("unknown", "stale") for row in devices)
+    if uncertain:
+        print("  Action: inspect uncertain simulator ownership records; preserve the devices and records.", file=sys.stderr)
+    if frank_devices:
+        lease = _read_lease("franksim") or {}
+        local_device = lease.get("identity", {}).get("simulator_udid")
+        if any(row.get("state") == "live" and row.get("device") == local_device for row in frank_devices):
+            print("  Frank session: a live device lease is recorded here; use ./bp franksim status or ./bp franksim stop.", file=sys.stderr)
+        else:
+            print("  Action: a Frank device lease is recorded elsewhere or is stale; inspect its owning worktree before launching.", file=sys.stderr)
+    if auth and healthy and fixture and usable and not unknown and not uncertain and not frank_devices:
+        print("  Launch readiness: local services and Riley are ready to try ./bp franksim.", file=sys.stderr)
+    else:
+        print("  Launch readiness: not a fresh-launch recommendation; follow the actions above.", file=sys.stderr)
+    print("  Release fetch, simulator availability, Metro compatibility and app sign-in are checked at launch.", file=sys.stderr)
+    print("  Remote branch and pull requests were not checked. Do not stop services until their owners and borrowers are verified.", file=sys.stderr)
+
+
 def _wait_compose_ready(root, compose, project, timeout=30, postgres_port=54329, api_port=3000):
     deadline = time.monotonic() + timeout
     last = None
@@ -344,6 +480,56 @@ def _owned_compose_snapshot(root, identity, diagnostics=None):
     if not recorded or sorted(recorded) != sorted(row["id"] for row in snapshot):
         return None
     return snapshot
+
+
+def _peer_shared_snapshot(root):
+    """Find a live stack recorded by another hub worktree, without adopting it."""
+    runtime = _shared_runtime(root)
+    directories = [COMMON_GIT_DIR]
+    try:
+        worktrees = COMMON_GIT_DIR / "worktrees"
+        if worktrees.exists():
+            directories.extend(worktrees.iterdir())
+        current = _identity(root, "shared", "normal")
+        if not current:
+            return None
+        candidates = []
+        for directory in directories:
+            if directory == GIT_DIR or directory.is_symlink() or not directory.is_dir():
+                continue
+            path = directory / "bp-runs" / "shared.json"
+            if not path.exists():
+                continue
+            if path.is_symlink():
+                raise ValueError("unsafe peer shared lease")
+            record = json.loads(path.read_text())
+            if not isinstance(record, dict) or not isinstance(record.get("identity"), dict):
+                raise ValueError("invalid peer shared lease")
+            identity = record.get("identity", {})
+            if not record.get("created") or record.get("state") in ("stopped", "stopping"):
+                continue
+            if any(identity.get(key) != current.get(key) for key in ("root", "device", "inode")):
+                continue
+            if (identity.get("compose_project") not in (runtime["project"], f"beerpassport-frank-{os.getuid()}")
+                    or identity.get("postgres_port", identity.get("port")) != runtime["postgres_port"]
+                    or identity.get("api_port") != runtime["api_port"]):
+                continue
+            snapshot = _owned_compose_snapshot(root, identity)
+            if _compose_healthy(snapshot) and _api_healthy(runtime["api_port"]):
+                candidates.append((record, snapshot))
+        if len(candidates) > 1:
+            raise ValueError("multiple peer shared leases match; preserve them for inspection")
+        return candidates[0] if candidates else None
+    except (OSError, ValueError, TypeError) as error:
+        raise ValueError(f"cannot safely inspect peer shared leases: {error}") from error
+
+
+def _api_healthy(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
 
 
 def _pid_exists(pid):
@@ -480,6 +666,19 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                     print("bp: shared service shutdown is in progress; preserving state", file=sys.stderr)
                     return 3
             if component == "shared":
+                if not lease and all(_port_state(p) == "busy" for p in (port, api_port)):
+                    try:
+                        peer = _peer_shared_snapshot(root)
+                    except ValueError as error:
+                        print(f"bp: {error}; preserving services", file=sys.stderr)
+                        return 3
+                    if peer:
+                        recorded, _ = peer
+                        revision = recorded["identity"].get("revision", "unknown")
+                        print(f"bp: borrowing verified peer containers (recorded backend revision {revision}); no shutdown ownership claimed")
+                        if revision != identity.get("revision"):
+                            print("bp: backend checkout revision has changed; the running image may differ from the checkout")
+                        return 0
                 snapshot_diagnostics = []
                 snapshot = _compose_snapshot(root, compose, project,
                                              allow_legacy_postgres=True,
@@ -614,6 +813,9 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                     firebase = frank_checkout(roots) / "node_modules/.bin/firebase"
                 command = [str(firebase), "emulators:start",
                            "--only", "auth", "--project", "beerpassport-b31d8", "--config", "firebase.json"]
+                export = root / ".firebase/auth-emulator-data"
+                if (export / "firebase-export-metadata.json").is_file():
+                    command.extend(["--import", str(export)])
             else:
                 command = (["npm", "run", "--silent", script] if component == "mobile"
                            else ["bash", "scripts/dev-local.sh"])
@@ -655,6 +857,9 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
         return 126
     if not proc:
         return 0
+
+    if component == "franksim":
+        threading.Thread(target=_apply_frank_text_size, args=(proc, identity), daemon=True).start()
 
     stop_requested = False
     owned_stop = False
@@ -974,9 +1179,10 @@ def main(argv=None):
         result = run_repo(roots, "hub", [sys.executable, str(HUB / "scripts/startup.py"), "hub", "--root", str(roots["hub"]), "--local"])
         for component in ("shared", "auth", "mobile", "admin", "franksim"):
             lease = _read_lease(component)
-            ownership = "unknown" if lease and lease.get("_invalid") else "owned" if lease and lease.get("created") else "unowned"
+            ownership = "unknown" if lease and lease.get("_invalid") else "recorded" if lease and lease.get("created") else "unowned"
             report = {"component": component, "ownership": ownership,
-                      "run_id": lease.get("run_id") if lease else None}
+                      "run_id": lease.get("run_id") if lease else None,
+                      "scope": "this hub worktree", "live_verification": "not checked"}
             if component == "mobile" and lease and not lease.get("_invalid"):
                 identity = lease.get("identity", {})
                 report["session"] = {key: identity.get(key) for key in (
@@ -985,6 +1191,8 @@ def main(argv=None):
             print(json.dumps(report))
         for device in _paired_ios_status():
             print(json.dumps(device))
+        sys.stdout.flush()
+        _status_explanation(roots)
         return result
     if args == ["doctor"]:
         status = 0
