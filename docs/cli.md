@@ -42,6 +42,80 @@ Service leases and atomic per-component startup/service locks are stored under t
 
 Exit status is the first child command's status. CLI usage errors return 2, missing checkout returns 2, an unavailable executable returns 127, and an executable launch error returns 126.
 
+### Frank's iOS simulator
+
+From the hub, keep the launcher terminal open while using the simulator.
+
+```bash
+./bp franksim             # iPhone 18 Pro Max, synthetic Riley sign-in
+./bp franksim 18          # iPhone 18
+./bp franksim 18p         # iPhone 18 Pro
+./bp franksim 18pm        # iPhone 18 Pro Max
+./bp franksim 17e         # iPhone 17e
+./bp franksim 18p login   # normal login and registration
+./bp franksim status
+./bp franksim stop        # from another terminal
+```
+
+The launcher fetches `origin/release/2.0` and advances only the clean,
+detached `Frontend/beer-passport-frank-release` worktree by fast-forward.
+It preserves other branches and refuses dirty or divergent worktrees. The
+first run installs the committed mobile dependencies and may build a native
+client. Compatible builds are cached per owner and device.
+
+The launcher chooses an available unowned device. A booted device without
+a verified lease is also preserved. If every matching device is occupied,
+an interactive terminal asks before creating one. Noninteractive launches
+fail safely. Missing models or runtimes need an Xcode runtime installed by
+the owner. DeviceHub and Simulator GUI absence is reported, and CoreSimulator
+continues headlessly when possible. Stopping Frank shuts down a simulator
+only when the launcher booted it and still verifies its lease.
+On first launch iOS may ask to open the development app, followed by Expo's
+developer-menu introduction. Confirm Open and close the developer menu.
+
+Riley is the existing local synthetic fixture reserved for Frank. Codex uses
+Jamie. Login mode disables synthetic sign-in and clears the previous local
+app session once on startup after the mobile PR is merged. Normal provider
+and registration flows remain available. An older release without the
+login-reset feature may retain a prior session, so sign out in the app before
+using it for login testing.
+
+The API and Auth Emulator have independent shared ownership. Frank borrows
+compatible services and never stops them with `franksim stop`. If the default
+Compose project contains stopped unleased containers, the launcher preserves
+them and uses a separately verified local project and volume. Fixture seeding
+is allowed only on a freshly started Auth Emulator with verified owned API
+containers and no admitted sessions. If a borrowed stack lacks Riley, ask its
+owner to provision the local fixtures. Stop shared services explicitly with
+`./bp down --owned auth` and `./bp down --owned shared` only after all
+borrowers have stopped. Volumes are retained.
+
+### Codex and post-merge handoff
+
+Codex can retain the advanced environment workflow for automation and
+diagnostics. Use a separate unoccupied UDID and keep the feature checkout
+selected. The paired launcher borrows shared services.
+
+```bash
+export IOS_SIMULATOR_OWNER=codex
+export IOS_SIMULATOR_UDID=<unoccupied-device-udid>
+export IOS_SIMULATOR_TEST_ACCOUNT=jamie
+./bp exec mobile -- npm run ios:simulator:test
+# In another terminal with the same environment
+./bp verify mobile --resume
+```
+
+At the start of the next chat, check the PR's merged status and merge commit,
+fetch the integration branch, and compare its head with the intended
+checkout. Inspect `./bp status`, `./bp franksim status`, and
+`./bp services` for active owners, revisions, authentication modes and
+devices. Reuse a session only when its checkout, revision, owner, device,
+Metro configuration and account agree. Native signature checks determine
+whether the cached build can be reused. Preserve an incompatible session and
+ask its owner to stop it through its original command, or use a separate
+checkout and device. Never reset, stash, reseed or stop a borrowed service
+as a recovery shortcut.
+
 ### Manual orphan reconciliation
 
 An interrupted manager can leave a durable lease while a launcher or containers remain alive. Treat the lease as an ownership reservation: do not delete it to make `up` succeed, and do not signal any PID or process group recovered from it. Inspect `./bp status`, `./bp services`, and live process/container identities using read-only operating system and Docker inspection. For shared Compose, verify project labels, full container IDs, configured ports and volume identity. For mobile/admin, identify the launcher through live process ancestry and check local service dependencies. Use only a live verified control channel or an operator-held process handle to stop work; stop admin before an Auth Emulator owner. If identity is uncertain, leave resources and lease intact until identity can be established or the machine restarts. After independently confirming the exact owned resources are absent, archive/remove only that component's stale lease as a reviewed maintenance action, then retry `bp up`. Process-group containment is best effort: descendants may create another session/group or outlive the launcher, so group signaling does not prove every descendant stopped.
