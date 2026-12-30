@@ -47,3 +47,38 @@ made the Home smoke assertion fail; standard text size passed.
 Frank reviews both PRs. After merging, fetch the mobile integration head,
 check `./bp status`, `./bp services` and `./bp doctor mobile`, and follow
 the mobile README's paired launch instructions.
+
+## Follow-up: primary hub readiness
+
+Hub [PR 61](https://github.com/FrankPizz10/beer-passport-project/pull/61),
+branch `fix/franksim-readiness`, adds peer-worktree backend verification,
+human-readable status, existing Auth export import, and guarded Frank text
+size and shutdown waiting. It does not seed fixtures automatically. The
+primary hub was temporarily checked out detached at the PR implementation
+commit for live verification; its untracked files and legacy mobile lease
+were preserved. Frank owns merge decisions.
+
+Local startup (5), CLI (70), Frank simulator (12), and isolated Docker
+integration tests passed. Startup diagnostics CI passed at the implementation
+commit. From the primary hub, status, launch, Frank status, stop and relaunch
+were exercised. Riley's profile appeared on iPhone 18 Pro Max at standard
+text; Codex ran on a separate iPhone 17e and Metro. Stopping Frank preserved
+Codex, Auth and the exact API/PostgreSQL containers. Cached builds were reused;
+no native rebuild was needed. The Docker harness was isolated from active iOS
+leases after its first attempt correctly refused shutdown in their presence.
+
+The backend owner's recorded revision differs from its current checkout; the
+record does not prove the image revision. Reconcile only after borrowers stop
+and ownership is established. The primary hub's legacy mobile manager PID
+was absent, but its record remains for reviewed orphan reconciliation. Auth
+is managed from the feature worktree and was restored from its existing export;
+both Riley and Jamie matched existing profiles. The feature-worktree Auth,
+primary Frank and task-started Codex sessions were running at handoff. Live
+shared shutdown guard attempts were rejected by automatic approval review;
+isolated guard coverage passed. Direct shutdown outside the guarded workflow
+can still interrupt borrowers.
+
+Next: Frank reviews PR 61 and its current CI. After merge, align the primary
+hub with the merged integration head once its running session is no longer in
+use, and schedule reviewed reconciliation of the stale records and backend
+revision before any shared-service maintenance.

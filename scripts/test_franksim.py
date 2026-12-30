@@ -112,6 +112,20 @@ class FrankTests(unittest.TestCase):
             self.assertEqual(bp._service_down_owned("franksim", {"server": Path("/")}), 0)
             stop.assert_not_called()
 
+    def test_stop_waits_for_asynchronous_device_shutdown(self):
+        states = [{"devices": {"runtime": [{"udid": "A", "state": "Booted"}]}},
+                  {"devices": {"runtime": [{"udid": "A", "state": "Shutdown"}]}}]
+        with patch.object(frank, "inventory", side_effect=states), \
+                patch.object(frank.time, "sleep"), \
+                patch.object(bp, "_paired_ios_status", return_value=[]):
+            frank.wait_for_shutdown(bp, "A")
+
+    def test_stop_preserves_device_with_unverifiable_state(self):
+        with patch.object(frank, "inventory", return_value={"devices": {}}), \
+                patch.object(bp, "_paired_ios_status", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "cannot be verified"):
+                frank.wait_for_shutdown(bp, "A")
+
     def test_stop_during_preparation_preserves_launch(self):
         with patch.object(bp, "_open_component_guard", return_value=None), \
              patch.object(bp, "_service_down_owned") as stop:

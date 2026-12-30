@@ -205,6 +205,8 @@ volumes:
     def _bp(self, operation, *, runtime=None):
         settings = self.runtime if runtime is None else runtime
         with patch.object(bp_cli, "RUNS", self.runs), patch.object(bp_cli, "LOCKS", self.locks), \
+                patch.object(bp_cli, "IOS_OWNERS", self.ownership / "ios-owners"), \
+                patch.object(bp_cli, "COMMON_GIT_DIR", self.ownership / "git-common"), \
                 patch.object(bp_cli, "_shared_runtime", return_value=settings):
             if operation == "up":
                 return bp_cli._service_up("shared", self.roots)
@@ -256,6 +258,7 @@ volumes:
             return actual_run(command, *args, **kwargs)
 
         with patch.object(bp_cli, "RUNS", self.runs), patch.object(bp_cli, "LOCKS", self.locks), \
+                patch.object(bp_cli, "COMMON_GIT_DIR", self.ownership / "git-common"), \
                 patch.object(bp_cli, "_shared_runtime", return_value=self.runtime), \
                 patch.object(bp_cli.subprocess, "run", side_effect=fail_inspect), \
                 patch.object(bp_cli, "execute") as execute:
@@ -275,6 +278,34 @@ volumes:
         original_ids = sorted(lease["identity"]["containers"])
         self.assertTrue(lease["created"])
         self._verify_project_ids(self.project, original_ids)
+        # A second hub worktree borrows only the exact recorded healthy stack.
+        common = self.ownership / "git-common"
+        peer_runs = common / "worktrees" / "owner" / "bp-runs"
+        peer_runs.mkdir(parents=True)
+        (peer_runs / "shared.json").write_text(json.dumps(lease))
+        borrower_runs = self.ownership / "borrower-runs"
+        borrower_locks = self.ownership / "borrower-locks"
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "GIT_DIR", common / "worktrees" / "borrower"), \
+                patch.object(bp_cli, "RUNS", borrower_runs), \
+                patch.object(bp_cli, "LOCKS", borrower_locks), \
+                patch.object(bp_cli, "_shared_runtime", return_value=self.runtime), \
+                patch.object(bp_cli, "execute") as execute:
+            self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
+            execute.assert_not_called()
+            self.assertFalse((borrower_runs / "shared.json").exists())
+        self.assertEqual(sorted(self._compose_ids(self.project)), original_ids)
+        # A paired simulator lease in the isolated guard prevents shutdown.
+        isolated_owners = self.ownership / "guard-test"
+        isolated_owners.mkdir(mode=0o700)
+        (isolated_owners / "device").mkdir(mode=0o700)
+        (isolated_owners / "device" / "owner.json").write_text('{"owner":"codex"}')
+        with patch.object(bp_cli, "RUNS", self.runs), patch.object(bp_cli, "LOCKS", self.locks), \
+                patch.object(bp_cli, "IOS_OWNERS", isolated_owners), \
+                patch.object(bp_cli, "_shared_runtime", return_value=self.runtime):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+        self.assertEqual(sorted(self._compose_ids(self.project)), original_ids)
+        self.assertTrue(all(row["running"] for row in _snapshot_rows(self.project)))
         with patch.object(bp_cli, "execute") as execute:
             self.assertEqual(self._bp("up"), 0)
             execute.assert_not_called()

@@ -43,6 +43,59 @@ class BpCliTests(unittest.TestCase):
             self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
             down.assert_not_called()
 
+    def test_peer_reservation_blocks_shutdown_until_session_releases(self):
+        # Separate callers share IOS_OWNERS, even when their lease directories differ.
+        with patch.object(bp_cli, "_service_down_owned_locked", return_value=0) as down, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with bp_cli._shared_borrow_reservation():
+                # Startup, before any device lease exists.
+                self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+                down.assert_not_called()
+                # Protection continues after the device lease is acquired.
+                device = bp_cli.IOS_OWNERS / "device"
+                device.mkdir()
+                (device / "owner.json").write_text('{"owner":"frank"}')
+                self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+                (device / "owner.json").unlink()
+                device.rmdir()
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 0)
+            down.assert_called_once_with("shared", self.roots)
+
+    def test_failed_startup_releases_only_its_reservation(self):
+        with bp_cli._shared_borrow_reservation():
+            with self.assertRaisesRegex(ValueError, "startup failed"):
+                with bp_cli._shared_borrow_reservation():
+                    self.assertEqual(len(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json"))), 2)
+                    raise ValueError("startup failed")
+            self.assertEqual(len(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json"))), 1)
+        self.assertEqual(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json")), [])
+
+    def test_reservation_waits_for_shutdown_admission_lock(self):
+        entered, acquired = threading.Event(), threading.Event()
+        def reserve():
+            entered.set()
+            with bp_cli._shared_borrow_reservation():
+                acquired.set()
+        with bp_cli._paired_ios_guard(include_legacy=True):
+            thread = threading.Thread(target=reserve)
+            thread.start()
+            self.assertTrue(entered.wait(2))
+            self.assertFalse(acquired.wait(.05))
+        thread.join(2)
+        self.assertTrue(acquired.is_set())
+
+    def test_unverifiable_reservation_and_owner_cannot_authorize_shutdown(self):
+        bp_cli.IOS_OWNERS.mkdir(mode=0o700)
+        (bp_cli.IOS_OWNERS / "shared-borrow-stale.json").write_text("invalid")
+        with patch.object(bp_cli, "_service_down_owned_locked") as down, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+            down.assert_not_called()
+        (bp_cli.IOS_OWNERS / "shared-borrow-stale.json").unlink()
+        with patch.object(bp_cli, "_read_lease", return_value={"_invalid": True}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+
     def test_mobile_identity_includes_account_and_device(self):
         with patch.dict(os.environ, {"IOS_SIMULATOR_OWNER": "codex",
                                     "IOS_SIMULATOR_UDID": "device",
@@ -64,6 +117,98 @@ class BpCliTests(unittest.TestCase):
         with patch.object(bp_cli, "run_repo", side_effect=lambda _roots, repo, cmd: run(cmd, self.roots[repo])):
             result = bp_cli.main(args)
         return result, calls
+
+    def test_status_explains_unverified_services_without_claiming_readiness(self):
+        output = io.StringIO()
+        with patch.object(bp_cli, "_compose_snapshot", return_value=None), \
+                patch.object(bp_cli, "auth_ready", return_value=False), \
+                patch.object(bp_cli, "_peer_shared_snapshot", return_value=None), \
+                contextlib.redirect_stderr(output):
+            bp_cli._status_explanation(self.roots)
+        self.assertIn("could not verify containers", output.getvalue())
+        self.assertIn("Auth Emulator: not verified", output.getvalue())
+        self.assertIn("not a fresh-launch recommendation", output.getvalue())
+
+    def test_status_distinguishes_stopped_and_healthy_projects(self):
+        healthy = [{"service": "postgres", "running": True, "health": "healthy"},
+                   {"service": "api", "running": True, "health": "none"}]
+        stopped = [{"service": "postgres", "running": False},
+                   {"service": "api", "running": False}]
+        output = io.StringIO()
+        with patch.object(bp_cli, "_compose_snapshot", side_effect=[stopped, healthy]), \
+                patch.object(bp_cli, "auth_ready", return_value=True), \
+                patch.object(bp_cli, "_peer_shared_snapshot", return_value=None), \
+                patch.object(bp_cli.franksim, "account_ready", return_value=False), \
+                contextlib.redirect_stderr(output):
+            bp_cli._status_explanation(self.roots)
+        self.assertIn("not running", output.getvalue())
+        self.assertIn("containers and PostgreSQL health verified", output.getvalue())
+        self.assertIn("API health endpoint not checked", output.getvalue())
+
+    def test_peer_stack_requires_recorded_container_identity_and_health(self):
+        common = Path(self.temp.name) / "common"
+        peer = common / "worktrees" / "peer" / "bp-runs"
+        peer.mkdir(parents=True)
+        root = self.roots["server"]
+        identity = {"root": str(root), "device": 1, "inode": 2,
+                    "revision": "old", "compose_project": f"beerpassport-frank-{os.getuid()}",
+                    "postgres_port": 54329, "api_port": 3000, "containers": ["api", "pg"]}
+        (peer / "shared.json").write_text(json.dumps({"created": True, "identity": identity}))
+        healthy = [{"service": "postgres", "running": True, "health": "healthy"},
+                   {"service": "api", "running": True, "health": "none"}]
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value={**identity, "revision": "new"}), \
+                patch.object(bp_cli, "_api_healthy", return_value=True), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=healthy) as inspect:
+            result = bp_cli._peer_shared_snapshot(root)
+            self.assertEqual(result[0]["identity"]["revision"], "old")
+            inspect.assert_called_once_with(root, identity)
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=None):
+            self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value=identity), \
+                patch.object(bp_cli, "_owned_compose_snapshot", return_value=healthy), \
+                patch.object(bp_cli, "_api_healthy", return_value=False):
+            self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+
+    def test_peer_stack_rejects_other_checkout_or_stopping_lease(self):
+        common = Path(self.temp.name) / "common"
+        peer = common / "worktrees" / "peer" / "bp-runs"
+        peer.mkdir(parents=True)
+        record = {"created": True, "state": "stopping", "identity": {"root": "other"}}
+        (peer / "shared.json").write_text(json.dumps(record))
+        with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
+                patch.object(bp_cli, "_identity", return_value={"root": "current"}), \
+                patch.object(bp_cli, "_owned_compose_snapshot") as inspect:
+            self.assertIsNone(bp_cli._peer_shared_snapshot(self.roots["server"]))
+            record["state"] = "running"
+            (peer / "shared.json").write_text(json.dumps(record))
+            self.assertIsNone(bp_cli._peer_shared_snapshot(self.roots["server"]))
+            inspect.assert_not_called()
+
+    def test_standard_text_size_requires_live_matching_device_owner(self):
+        device = "00000000-0000-0000-0000-000000000001"
+        base = bp_cli.IOS_OWNERS
+        base.mkdir(mode=0o700)
+        (base / device).mkdir()
+        record = {"owner": "frank", "pid": 123, "root": "/frank", "identity": "start"}
+        (base / device / "owner.json").write_text(json.dumps(record))
+        proc = Mock(pid=123)
+        proc.poll.return_value = None
+        identity = {"simulator_udid": device, "root": "/frank"}
+        def run(args, **_kwargs):
+            return subprocess.CompletedProcess(args, 0, "start\n" if args[0] == "ps" else "")
+        with patch.object(bp_cli.subprocess, "run", side_effect=run) as command:
+            bp_cli._apply_frank_text_size(proc, identity)
+            self.assertEqual(command.call_args.args[0],
+                             ["xcrun", "simctl", "ui", device, "content_size", "large"])
+        record["pid"] = 456
+        (base / device / "owner.json").write_text(json.dumps(record))
+        with patch.object(bp_cli.subprocess, "run") as command:
+            bp_cli._apply_frank_text_size(proc, identity)
+            command.assert_not_called()
 
     def test_runtime_selects_matching_pin_and_npm(self):
         root = self.roots["mobile"]

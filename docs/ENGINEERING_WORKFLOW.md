@@ -42,7 +42,7 @@ flowchart LR
 
 | Command | Directory / runner | Purpose and prerequisites | Result, failure and safety |
 |---|---|---|---|
-| `./bp status` | Hub; either | Local checkout and service ownership snapshot; Python/Git | Read-only, no network. Nonzero on invalid checkout/probe. |
+| `./bp status` | Hub; either | Local checkout, lease records and bounded service diagnostics; Python/Git/Docker | Read-only, no network. Lease records are not proof of live ownership. Nonzero on invalid checkout/probe. |
 | `./bp doctor` | Hub; either | Local diagnostics for hub/mobile/server/admin; all configured checkouts | Read-only; unknown or invalid checkout is reported, no repairs. |
 | `./bp doctor mobile` | Hub; either | Mobile iOS doctor; compatible mobile checkout and npm | Read-only. Failure indicates unsafe/unknown reuse. |
 | `./bp services` | Hub; either | Bounded TCP listener checks; none | `busy` proves listener only, not service identity/health. Read-only. |

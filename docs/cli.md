@@ -19,7 +19,7 @@ Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Ba
 | `./bp runtime {mobile|server|admin}` | Report a matching local Node installation and npm pin, if declared. |
 | `./bp exec {mobile|server|admin} -- <command> [args...]` | Run the exact argument vector in the validated checkout with that runtime in the child PATH; propagate exit status. |
 | `./bp status` | `python3 scripts/startup.py hub --root <hub> --local`: local root, origin, HEAD, branch, dirty state and local branches. No network probes. |
-| `./bp status` | Also reports owned or unowned state and local lease IDs for shared, mobile and admin services without printing configuration or process environments. |
+| `./bp status` | Also emits local lease records as JSON on stdout and a human-readable local readiness explanation on stderr. A `recorded` lease is not proof of a live owner. Compose checks inspect the default and Frank projects; they do not grant shutdown ownership or prove that the launcher can safely borrow them. Remote state, simulator availability, Metro compatibility and authentication are not fully verified by this command. |
 | `./bp doctor` | Existing `scripts/startup.py --local` diagnostics for hub, mobile, server and admin checkouts, in order. |
 | `./bp services` | Bounded TCP availability checks for local ports 54329 (PostgreSQL), 9099 (Auth Emulator), 3000 (API) and 3001 (admin). `busy` means only that a listener answered; it does not prove identity or health. |
 | `./bp doctor mobile` | `npm run --silent ios:doctor -- --json` in the mobile checkout. Reuses the mobile read-only iOS doctor. |
@@ -44,7 +44,7 @@ Exit status is the first child command's status. CLI usage errors return 2, miss
 
 ### Frank's iOS simulator
 
-From the hub, keep the launcher terminal open while using the simulator. The default is the primary iPhone 18 Pro Max target. For feature acceptance and deferred checks, follow the [mobile verification policy](ENGINEERING_WORKFLOW.md#mobile-verification-policy). Use the separate Codex feature-checkout workflow below for agent verification.
+From the primary `ProjectHub/beer-passport-project` checkout, keep the launcher terminal open while using the simulator. The default is iPhone 18 Pro Max, standard (`large`) text size, and Riley automatic authentication. The manager sets text size only after verifying the live launcher's device lease. For feature acceptance and deferred checks, follow the [mobile verification policy](ENGINEERING_WORKFLOW.md#mobile-verification-policy). Use the separate Codex feature-checkout workflow below for agent verification.
 
 ```bash
 ./bp franksim             # iPhone 18 Pro Max, synthetic Riley sign-in
@@ -70,6 +70,8 @@ fail safely. Missing models or runtimes need an Xcode runtime installed by
 the owner. DeviceHub and Simulator GUI absence is reported, and CoreSimulator
 continues headlessly when possible. Stopping Frank shuts down a simulator
 only when the launcher booted it and still verifies its lease.
+Stop waits for that simulator's asynchronous shutdown before returning; if its
+state cannot be verified, the command reports the uncertainty and preserves it.
 On first launch iOS may ask to open the development app, followed by Expo's
 developer-menu introduction. Confirm Open and close the developer menu.
 
@@ -81,14 +83,42 @@ login-reset feature may retain a prior session, so sign out in the app before
 using it for login testing.
 
 The API and Auth Emulator have independent shared ownership. Frank borrows
-compatible services and never stops them with `franksim stop`. If the default
+compatible services and never stops them with `franksim stop`. The Auth
+launcher imports the configured mobile checkout's existing Firebase emulator
+export when present; it does not overwrite that export on exit. Frank's
+launcher does not automatically run the local user seeder, which also changes
+activity and admin-access records. If the default
 Compose project contains stopped unleased containers, the launcher preserves
-them and uses a separately verified local project and volume. Fixture seeding
-is allowed only on a freshly started Auth Emulator with verified owned API
-containers and no admitted sessions. If a borrowed stack lacks Riley, ask its
-owner to provision the local fixtures. Stop shared services explicitly with
+them and uses a separately verified local project and volume. If Riley is
+missing or cannot be verified, inspect the export and profile and obtain any
+required approval before provisioning. Stop shared services explicitly with
 `./bp down --owned auth` and `./bp down --owned shared` only after all
-borrowers have stopped. Volumes are retained.
+borrowers have stopped, from the hub worktree that owns each service. Volumes
+are retained. The emulator imports the existing export at startup but does not
+write account changes back to it on shutdown.
+
+Hub worktrees retain separate ownership records. When the backend ports are
+already occupied, `bp` can borrow a stack recorded by another worktree of the
+same hub Git repository after checking the backend checkout path and filesystem
+identity, exact recorded container IDs, Compose labels, ports and volume,
+PostgreSQL health, and the API health endpoint. It does not take shutdown
+ownership. The simulator launcher reserves shared services under the same
+admission lock used by shutdown, before checking the services. The reservation
+lasts until the launcher exits, including startup failures. Shared shutdown
+also checks active device leases across hub worktrees. A crashed launcher can
+leave a reservation behind. Preserve it until the process and its sessions
+have been independently checked, then reconcile it through reviewed local
+maintenance. All hub owners must run the updated `bp` for the reservation check
+to take effect. Direct Docker or process shutdown bypasses these guards.
+
+A backend checkout revision change does not rebuild an already running image.
+Status and launch report the revision recorded in the owner's lease and warn
+when it differs from the checkout. The record describes when ownership was
+recorded; it does not independently prove the image's source revision. After
+all borrowers stop, the backend owner should inspect that image and the changed
+checkout, then plan a supported restart or rebuild. Existing revision-mismatched
+owner leases remain protected and may require reviewed reconciliation; do not
+delete a lease or stop a container to make launch succeed.
 
 ### Codex and post-merge handoff
 
