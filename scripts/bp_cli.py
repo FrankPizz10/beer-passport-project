@@ -16,11 +16,14 @@ from pathlib import Path
 import subprocess
 import sys
 if __package__:
+    from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim
+    from scripts import franksim, bp_views
 else:  # direct execution of scripts/test_bp_cli.py
+    import startup
     from startup import PROJECTS, is_expected_origin, probe
     import franksim
+    import bp_views
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -233,7 +236,8 @@ def _write_lease(component, value):
 
 def _read_lease(component):
     try:
-        return json.loads(_lease_path(component).read_text())
+        value = json.loads(_lease_path(component).read_text())
+        return value if isinstance(value, dict) else {"_invalid": True}
     except FileNotFoundError:
         return None
     except OSError:
@@ -1154,15 +1158,150 @@ def runtime_bin(root):
 
 
 def usage():
-    print("       bp franksim [18|18p|18pm|17e] [login] | status | stop", file=sys.stderr)
-    print("Usage: bp runtime {mobile|server|admin} | exec {mobile|server|admin} -- <command> [args...] | status | doctor [mobile] | services | verify mobile [--resume] | up {shared|mobile|admin} [--synthetic-auth] | down --owned [shared|mobile|admin|all] | check {mobile|server|admin} | context A4", file=sys.stderr)
+    print(bp_views.help_text(), file=sys.stderr)
+
+
+def _status_server_valid(root):
+    if not root.is_dir():
+        return False
+    state, origin = probe(root, "git", "--no-optional-locks", "remote", "get-url", "origin")
+    return state == "ok" and is_expected_origin(origin, "FrankPizz10/beer-passport-server")
+
+
+def _status_report(roots):
+    """Collect local evidence without acquiring, releasing or repairing resources."""
+    checkout = startup.inspect("hub", roots["hub"], True, None)
+    leases = []
+    for component in ("shared", "auth", "mobile", "admin", "franksim"):
+        lease = _read_lease(component)
+        state = "unknown" if lease and lease.get("_invalid") else "recorded" if lease and lease.get("created") else "unowned"
+        leases.append(dict(component=component, state=state, live_verification="not checked"))
+    devices = _paired_ios_status()
+    if checkout.get("checkout") != "ok" or not _status_server_valid(roots["server"]):
+        return dict(schema_version=1, checkout=checkout, leases=leases, devices=devices,
+                    readiness=dict(shared="unknown", backend_revision="unknown", auth="unknown",
+                                   riley="unknown", remote="unchecked", launch="not verified"),
+                    next_action="Inspect the hub and server checkout identities before checking services.")
+    runtime = _shared_runtime(roots["server"])
+    snapshots = [_compose_snapshot(roots["server"], runtime["compose"], project,
+                 allow_legacy_postgres=True, postgres_port=runtime["postgres_port"],
+                 api_port=runtime["api_port"]) for project in
+                 (runtime["project"], f"beerpassport-frank-{os.getuid()}")]
+    healthy = any(_compose_healthy(s) for s in snapshots)
+    unknown = any(s is None for s in snapshots)
+    peer = None
+    try:
+        peer = _peer_shared_snapshot(roots["server"])
+    except ValueError:
+        unknown = True
+    local = _read_lease("shared")
+    owned = False
+    revision_stale = False
+    revision_matches = False
+    if local and not local.get("_invalid"):
+        saved = local.get("identity") or {}
+        saved = saved if isinstance(saved, dict) else {}
+        current = _identity(roots["server"], "shared", "normal") or {}
+        revision_stale = bool(saved.get("revision") and current.get("revision")
+                              and saved["revision"] != current["revision"])
+        revision_matches = bool(saved.get("revision") and saved.get("revision") == current.get("revision"))
+        owned = (bool(local.get("created")) and bool(current) and local.get("state") not in ("stopping", "stopped")
+                 and all(saved.get(k) == current.get(k) for k in ("root", "revision", "device", "inode"))
+                 and _compose_healthy(_owned_compose_snapshot(roots["server"], saved)))
+    if peer:
+        recorded = peer[0]["identity"].get("revision")
+        current = (_identity(roots["server"], "shared", "normal") or {}).get("revision")
+        revision_stale = bool(recorded and current and recorded != current)
+        revision_matches = bool(recorded and recorded == current)
+    auth = auth_ready()
+    fixture = bool(auth and healthy and franksim.account_ready(sys.modules[__name__], roots))
+    stack = ("borrowed" if peer else "verified owned containers" if owned else
+             "verified containers, ownership unknown" if healthy else "unknown" if unknown else "not running")
+    uncertain = any(d.get("state") in ("unknown", "stale") for d in devices)
+    frank = any(d.get("owner") == "frank" for d in devices)
+    if uncertain or frank:
+        action = "Inspect ./bp franksim status and the owning worktree before changing sessions."
+    elif revision_stale:
+        action = "Ask the shared stack owner to inspect the changed backend checkout before launch."
+    elif unknown or not (owned or peer):
+        action = "Check Docker and shared ownership with ./bp services; preserve unverified resources."
+    elif not auth or not fixture:
+        action = "Inspect Auth Emulator and the local Riley fixture before launching."
+    else:
+        action = "Try ./bp franksim. Release, device and sign-in checks still run at launch."
+    return dict(schema_version=1, checkout=checkout, leases=leases, devices=devices,
+                readiness=dict(shared=stack, backend_revision=("stale" if revision_stale else "matches recorded checkout" if revision_matches else "unknown"),
+                               auth="verified" if auth else "unknown",
+                               riley="verified" if fixture else "unknown",
+                               remote="unchecked", launch="not verified"), next_action=action)
+
+
+def _human_status(report):
+    checkout = report["checkout"]
+    branch = checkout.get("branch", "unknown")
+    head = checkout.get("head", "unknown")[:8]
+    dirty = "changed" if checkout.get("dirty") else "clean" if "dirty" in checkout else "unknown"
+    lines = ["BeerPassport workspace", f"  Hub: {branch} · {head} · {dirty}",
+             f"  Checkout: {checkout['checkout']} · remote and PRs unchecked", "Hub ownership records"]
+    for lease in report["leases"]:
+        lines.append(f"  {lease['component']}: {lease['state']}" +
+                     (" (live ownership unchecked)" if lease["state"] == "recorded" else ""))
+    for device in report["devices"]:
+        lines.append(f"  iOS {device.get('owner', 'unknown')}: {device.get('state', 'unknown')}"
+                     + (f" · {device['device']}" if device.get("device") else ""))
+    ready = report["readiness"]
+    lines += ["Local readiness", f"  Shared stack: {ready['shared']}",
+              f"  Backend revision: {ready['backend_revision']}",
+              f"  Auth configuration: {ready['auth']}", f"  Riley fixture: {ready['riley']}",
+              "  Full launch readiness: unknown", "Next: " + report["next_action"]]
+    return "\n".join(lines)
 
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     roots = roots_from_env()
-    if args in (["--help"], ["help"], ["franksim", "--help"]):
-        usage()
+    if args in (["--help"], ["-h"], ["help"]):
+        print(bp_views.help_text())
+        return 0
+    if len(args) == 2 and args[0] == "help" and args[1] in bp_views.HELP:
+        print(bp_views.help_text(args[1]))
+        return 0
+    if (len(args) >= 2 and args[0] in bp_views.HELP and args[-1] in ("--help", "-h")
+            and (args[0] != "exec" or len(args) == 2)):
+        print(bp_views.help_text(args[0]))
+        return 0
+    if args == ["guide"]:
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            print("bp: guide requires a terminal; use ./bp --help", file=sys.stderr)
+            return 2
+        return bp_views.guide(sys.stdin, sys.stdout)
+    if args in (["launch", "status"], ["launch", "status", "--json"]):
+        result = validate_repo(roots, "hub")
+        if result:
+            return result
+        try:
+            report = bp_views.launch_progress(roots["hub"])
+        except (OSError, ValueError) as error:
+            print(f"bp: launch status: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(report) if "--json" in args else bp_views.launch_text(report))
+        return 0
+    if args in (["status", "--json"], ["status", "--human"]) or (args == ["status"] and sys.stdout.isatty()):
+        report = _status_report(roots)
+        print(json.dumps(report) if "--json" in args else _human_status(report))
+        return 0 if report["checkout"]["checkout"] == "ok" else 2
+    if args in (["franksim", "status", "--json"], ["franksim", "status", "--human"]) or (
+            args == ["franksim", "status"] and sys.stdout.isatty()):
+        lease = _read_lease("franksim")
+        devices = [row for row in _paired_ios_status()
+                   if row.get("owner") == "frank" or row.get("state") == "unknown"]
+        if "--json" in args:
+            public_lease = {k: v for k, v in (lease or {}).items()
+                            if k in ("state", "run_id", "identity", "_invalid")}
+            print(json.dumps(dict(schema_version=1, lease=public_lease, devices=devices,
+                                  session_health="unknown")))
+        else:
+            print(bp_views.frank_text(lease, devices))
         return 0
     if args and args[0] == "franksim":
         try:

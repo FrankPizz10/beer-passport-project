@@ -2,6 +2,51 @@
 
 Run `./bp` from the project hub. It uses Python's standard library and calls existing repository tools; it does not install dependencies, change global PATH, or modify repository configuration.
 
+## Start here
+
+```bash
+./bp status                 # local workspace and readiness
+./bp franksim status        # inspect Frank's session and ownership
+./bp launch status          # recorded launch progress and next action
+./bp --help
+./bp up --help              # syntax, examples and effects
+./bp guide                  # terminal-only help browser
+```
+
+Commands never require the guide. It displays help and never executes a selection.
+Use `./bp status --human` or `./bp franksim status --human` to request readable
+output when redirecting. On a terminal these commands display readable output
+by default. Redirected invocations without a format flag retain the original
+JSON-lines output for existing scripts. Legacy `status` also writes readiness
+guidance to stderr.
+
+### Machine-readable output
+
+```bash
+./bp status --json
+./bp franksim status --json
+./bp launch status --json
+```
+
+Each explicit `--json` command emits one JSON object with `schema_version: 1`
+on stdout. Status includes `checkout`, `leases`, `devices`, `readiness` and
+`next_action`. Frank status includes `lease`, `devices` and `session_health`.
+Launch status includes `counts`, `tasks`, `next_action`, `source` and
+`evidence`. Errors and diagnostics may go to stderr. Check the exit status
+before consuming output. The legacy JSON-lines format remains available by
+redirecting the commands without flags.
+
+Status checks are local and read-only. A recorded lease is a reservation and
+does not establish a live owner. A verified device process identity does not
+establish app health or sign-in. A borrowed stack belongs to another worktree
+and retains its owner's shutdown rights. A stale backend revision means the
+checkout differs from the recorded revision. The running image's source is
+unverified. Unknown means the available checks could not establish the fact.
+Remote branches and PRs remain unchecked. Launch progress is a summary of the
+recorded ledger, including separate merged, historical and unknown categories.
+It does not verify deployments or current acceptance. Follow the recorded next
+action only after checking current PRs, dependencies and branch heads.
+
 ## Agent workflow
 
 Prefer `./bp` for supported workspace status, readiness diagnostics, repository checks, mobile simulator launch and resumable native verification. Use direct repository commands only for focused checks or operations not exposed by `bp`; note the specific bypass and reason in the handoff. `bp` is a wrapper, not a substitute for checking remote branch/PR state or for repository CI requirements. Resolve the target repository's pinned runtime once before invoking its tools. For mobile, use the checked-in `.nvmrc` and `packageManager`/`engines` declarations to select Node and npm consistently; preserve the committed lockfile and use `npm ci` when dependency installation is required.
@@ -18,8 +63,8 @@ Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Ba
 |---|---|
 | `./bp runtime {mobile|server|admin}` | Report a matching local Node installation and npm pin, if declared. |
 | `./bp exec {mobile|server|admin} -- <command> [args...]` | Run the exact argument vector in the validated checkout with that runtime in the child PATH; propagate exit status. |
-| `./bp status` | `python3 scripts/startup.py hub --root <hub> --local`: local root, origin, HEAD, branch, dirty state and local branches. No network probes. |
-| `./bp status` | Also emits local lease records as JSON on stdout and a human-readable local readiness explanation on stderr. A `recorded` lease is not proof of a live owner. Compose checks inspect the default and Frank projects; they do not grant shutdown ownership or prove that the launcher can safely borrow them. Remote state, simulator availability, Metro compatibility and authentication are not fully verified by this command. |
+| `./bp status [--human|--json]` | Local checkout, ownership records and read-only readiness evidence. See output formats above. No remote probes. |
+| `./bp launch status [--json]` | Summarize recorded backlog states and the next action in the launch status page. |
 | `./bp doctor` | Existing `scripts/startup.py --local` diagnostics for hub, mobile, server and admin checkouts, in order. |
 | `./bp services` | Bounded TCP availability checks for local ports 54329 (PostgreSQL), 9099 (Auth Emulator), 3000 (API) and 3001 (admin). `busy` means only that a listener answered; it does not prove identity or health. |
 | `./bp doctor mobile` | `npm run --silent ios:doctor -- --json` in the mobile checkout. Reuses the mobile read-only iOS doctor. |
