@@ -26,8 +26,60 @@ DEFAULTS = {
     "admin": HUB.parents[1] / "Admin" / "beer-passport-admin",
 }
 ENV_KEYS = {name: f"BP_{name.upper()}_ROOT" for name in DEFAULTS}
-RUNS = HUB / ".git" / "bp-runs"
-LOCKS = HUB / ".git" / "bp-locks"
+GIT_DIR = HUB / ".git"
+if GIT_DIR.is_file():
+    GIT_DIR = (HUB / GIT_DIR.read_text().strip().removeprefix("gitdir: ")).resolve()
+RUNS = GIT_DIR / "bp-runs"
+LOCKS = GIT_DIR / "bp-locks"
+IOS_OWNERS = Path("/tmp") / f"beerpassport-ios-owners-{os.getuid()}"
+
+
+def _paired_ios_status():
+    if not IOS_OWNERS.exists():
+        return []
+    rows = []
+    try:
+        stat = IOS_OWNERS.lstat()
+        if IOS_OWNERS.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+            raise OSError("unsafe ownership directory")
+        for entry in IOS_OWNERS.iterdir():
+            if not entry.is_dir():
+                continue
+            try:
+                record = json.loads((entry / "owner.json").read_text())
+                ps = subprocess.run(["ps", "-p", str(record["pid"]), "-o", "lstart="],
+                                    capture_output=True, text=True, timeout=2)
+                state = "live" if ps.stdout.strip() == record["identity"] else "stale"
+                rows.append({"component": "ios-device", "device": entry.name,
+                             "owner": record["owner"], "checkout": record["root"], "state": state})
+            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+                rows.append({"component": "ios-device", "device": entry.name, "state": "unknown"})
+    except OSError:
+        rows.append({"component": "ios-device", "state": "unknown"})
+    return rows
+
+
+@contextlib.contextmanager
+def _paired_ios_guard(include_legacy=False):
+    """Serialize shared shutdown with simulator lease admission."""
+    IOS_OWNERS.mkdir(mode=0o700, exist_ok=True)
+    stat = IOS_OWNERS.lstat()
+    if IOS_OWNERS.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+        raise RuntimeError("unsafe iOS ownership directory")
+    with (IOS_OWNERS / "admission.lock").open("a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for entry in IOS_OWNERS.iterdir():
+            if not entry.is_dir():
+                continue
+            try:
+                owner = json.loads((entry / "owner.json").read_text())["owner"]
+            except (OSError, ValueError, KeyError):
+                raise RuntimeError("unreadable iOS ownership record")
+            if owner not in ("legacy", "frank", "codex"):
+                raise RuntimeError("unknown iOS ownership record")
+            if owner in ("frank", "codex") or include_legacy:
+                raise RuntimeError(f"iOS session ({owner}) may depend on shared services")
+        yield
 
 
 def _run_id():
@@ -47,8 +99,18 @@ def _identity(root, component, mode):
         if result.returncode != 0:
             return None
         revision = result.stdout.strip()
-        return {"component": component, "root": str(root.resolve()), "mode": mode,
-                "revision": revision, "device": stat.st_dev, "inode": stat.st_ino}
+        identity = {"component": component, "root": str(root.resolve()), "mode": mode,
+                    "revision": revision, "device": stat.st_dev, "inode": stat.st_ino}
+        if component == "mobile":
+            owner = os.environ.get("IOS_SIMULATOR_OWNER", "legacy")
+            identity.update(simulator_owner=owner,
+                            simulator_udid=os.environ.get("IOS_SIMULATOR_UDID", ""),
+                            simulator_name=os.environ.get("IOS_SIMULATOR_NAME", ""),
+                            metro_port={"frank": "8081", "codex": "8082"}.get(
+                                owner, os.environ.get("IOS_METRO_PORT", "8081")),
+                            account=os.environ.get("IOS_SIMULATOR_TEST_ACCOUNT", "alex")
+                            if mode == "synthetic" else "")
+        return identity
     except (OSError, subprocess.TimeoutExpired):
         return None
 
@@ -468,7 +530,9 @@ def _service_up(component, roots, mode="normal"):
                         and owner.get("run_id") == lease.get("run_id")
                         and _pid_exists(lease.get("manager_pid"))):
                     recorded = lease.get("identity", {})
-                    keys = ("root", "revision", "device", "inode", "mode")
+                    keys = ("root", "revision", "device", "inode", "mode",
+                            "simulator_owner", "simulator_udid", "simulator_name",
+                            "metro_port", "account")
                     if all(recorded.get(key) == identity.get(key) for key in keys):
                         print(f"bp: verified active {component} manager lock; reusing its launcher")
                         return 0
@@ -589,6 +653,23 @@ def _service_up(component, roots, mode="normal"):
 
 
 def _service_down_owned(component, roots):
+    if component == "mobile":
+        lease = _read_lease(component)
+        if lease and lease.get("identity", {}).get("simulator_owner") in ("frank", "codex"):
+            # Paired launchers borrow shared services and stop only their own Metro.
+            return _service_down_owned_locked(component, roots)
+    if component in ("shared", "mobile"):
+        try:
+            with _paired_ios_guard(include_legacy=component == "shared"):
+                if component == "shared":
+                    return _service_down_owned_locked(component, roots)
+        except (OSError, RuntimeError) as error:
+            print(f"bp: {error}; preserving {component} services", file=sys.stderr)
+            return 3
+    return _service_down_owned_locked(component, roots)
+
+
+def _service_down_owned_locked(component, roots):
     try:
         with _component_lock(component):
             lease = _read_lease(component)
@@ -807,8 +888,16 @@ def main(argv=None):
         for component in ("shared", "mobile", "admin"):
             lease = _read_lease(component)
             ownership = "unknown" if lease and lease.get("_invalid") else "owned" if lease and lease.get("created") else "unowned"
-            print(json.dumps({"component": component, "ownership": ownership,
-                              "run_id": lease.get("run_id") if lease else None}))
+            report = {"component": component, "ownership": ownership,
+                      "run_id": lease.get("run_id") if lease else None}
+            if component == "mobile" and lease and not lease.get("_invalid"):
+                identity = lease.get("identity", {})
+                report["session"] = {key: identity.get(key) for key in (
+                    "root", "revision", "mode", "account", "simulator_owner",
+                    "simulator_udid", "simulator_name", "metro_port")}
+            print(json.dumps(report))
+        for device in _paired_ios_status():
+            print(json.dumps(device))
         return result
     if args == ["doctor"]:
         status = 0

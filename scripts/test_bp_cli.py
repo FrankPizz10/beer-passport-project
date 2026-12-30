@@ -19,9 +19,36 @@ class BpCliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        owners = patch.object(bp_cli, "IOS_OWNERS", Path(self.temp.name) / "ios-owners")
+        owners.start()
+        self.addCleanup(owners.stop)
         self.roots = {name: Path(self.temp.name) / name for name in bp_cli.DEFAULTS}
         for path in self.roots.values():
             path.mkdir()
+
+    def test_paired_sessions_block_owned_shutdown(self):
+        owners = Path(self.temp.name) / "ios-owners"
+        owners.mkdir(mode=0o700)
+        device = owners / "device"
+        device.mkdir()
+        (device / "owner.json").write_text('{"owner":"codex"}')
+        with patch.object(bp_cli, "IOS_OWNERS", owners), \
+                patch.object(bp_cli, "_service_down_owned_locked") as down, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+            self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 3)
+            down.assert_not_called()
+
+    def test_mobile_identity_includes_account_and_device(self):
+        with patch.dict(os.environ, {"IOS_SIMULATOR_OWNER": "codex",
+                                    "IOS_SIMULATOR_UDID": "device",
+                                    "IOS_SIMULATOR_TEST_ACCOUNT": "jamie"}), \
+                patch.object(bp_cli.subprocess, "run",
+                             return_value=subprocess.CompletedProcess([], 0, "revision\n")):
+            identity = bp_cli._identity(self.roots["mobile"], "mobile", "synthetic")
+        self.assertEqual(identity["account"], "jamie")
+        self.assertEqual(identity["simulator_udid"], "device")
+        self.assertEqual(identity["metro_port"], "8082")
 
     def invoke(self, args, code=0):
         calls = []

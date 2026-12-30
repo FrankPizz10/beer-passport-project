@@ -42,6 +42,34 @@ Service leases and atomic per-component startup/service locks are stored under t
 
 Exit status is the first child command's status. CLI usage errors return 2, missing checkout returns 2, an unavailable executable returns 127, and an executable launch error returns 126.
 
+### Paired iOS sessions and chat handoff
+
+The hub manages one mobile launcher. For a second session use the mobile
+repository's explicit owner workflow documented in its README. Paired
+launchers borrow the local API and Auth Emulator; they do not stop them.
+The hub preserves shared services while either paired lease exists.
+
+After a merge, check the PR's merged status and merge commit on GitHub,
+then fetch and compare the mobile checkout with the integration head:
+
+```bash
+git -C "$BP_MOBILE_ROOT" fetch origin release/2.0
+git -C "$BP_MOBILE_ROOT" rev-parse HEAD origin/release/2.0
+./bp status
+./bp services
+./bp doctor mobile
+```
+
+Set `BP_MOBILE_ROOT` to the intended checkout first (the default checkout
+works without this variable; use its absolute path in the Git commands).
+Check the recorded session's checkout, revision, owner, device, Metro
+port, authentication mode and account. Run the doctor with the same
+owner and device environment as the launcher. A healthy compatible
+Metro and matching native signature can be reused by the launcher.
+An incompatible session stays running: use a separate release checkout
+and device for Frank, or ask its owner to stop it with its original
+launcher. Do not use `down --owned all` as a recovery shortcut.
+
 ### Manual orphan reconciliation
 
 An interrupted manager can leave a durable lease while a launcher or containers remain alive. Treat the lease as an ownership reservation: do not delete it to make `up` succeed, and do not signal any PID or process group recovered from it. Inspect `./bp status`, `./bp services`, and live process/container identities using read-only operating system and Docker inspection. For shared Compose, verify project labels, full container IDs, configured ports and volume identity. For mobile/admin, identify the launcher through live process ancestry and check local service dependencies. Use only a live verified control channel or an operator-held process handle to stop work; stop admin before an Auth Emulator owner. If identity is uncertain, leave resources and lease intact until identity can be established or the machine restarts. After independently confirming the exact owned resources are absent, archive/remove only that component's stale lease as a reviewed maintenance action, then retry `bp up`. Process-group containment is best effort: descendants may create another session/group or outlive the launcher, so group signaling does not prove every descendant stopped.
