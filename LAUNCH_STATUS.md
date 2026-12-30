@@ -36,8 +36,8 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 - Approved and pending implementation — [A4 — API contracts](issues/015-api-contracts.md) and [A5 — Prisma and coordinated releases](issues/016-prisma-releases.md).
 
 - Mobile #100 (D2a) and #101 (D2b) merged; native acceptance gaps remain. [#102](https://github.com/FrankPizz10/beer-passport/pull/102) merged D3a Home and Frank accepts the visual result. [#103](https://github.com/FrankPizz10/beer-passport/pull/103) merged Passport stamps, with no empty next-stamp slot.
-- Muse reports approved Discover, Updates and Login concepts and complete artwork packages. [#104](https://github.com/FrankPizz10/beer-passport/pull/104) merged Discover (reported green CI, 226 Jest tests, verified standard iPhone 18 Pro Max Day/Night; compact/Android deferred). [#105](https://github.com/FrankPizz10/beer-passport/pull/105) is open for Updates. Login D3e is next; see the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md) and [Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md). Dedicated compact 17e review is deferred by Frank; record unverified criteria for D8.
-- Six remaining design groups approved Dec 29 (ART-10): Beer Detail, Collections, Friends/Search/Profiles, Account/onboarding, Brewery/Category and Shared states. D3f–D3k are proposed dispatch tasks; Drive packages and handoffs are linked in the design standard. Corresponding beer artwork uses real approved product art, category/style art, then AV-10 fallback across beer surfaces.
+- Mobile [#104](https://github.com/FrankPizz10/beer-passport/pull/104) merged Discover. Updates [#105](https://github.com/FrankPizz10/beer-passport/pull/105), Login [#106](https://github.com/FrankPizz10/beer-passport/pull/106), Beer Detail [#107](https://github.com/FrankPizz10/beer-passport/pull/107) and Collections [#109](https://github.com/FrankPizz10/beer-passport/pull/109) are merged to release/2.0. Collections passed focused tests, full bp check and CI. Guarded iPhone 18 Pro Max Day/Night acceptance remains pending because the active session was incompatible. No native rebuild or screenshots were captured. Dedicated 17e and Android acceptance remain deferred.
+- Muse confirmed Social Profiles and Account designs remain approved. D3h is next, then D3i, D3j and D3k. The [Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md) records navigation changes, package provenance and dispatch order.
 - Avatar fitted-derivative disposition remains approved under ART-07. Ingestion, admin publication and avatar integration still await D4–D7.
 
 ## Release blockers
@@ -51,12 +51,12 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 ## Integration reconciliation
 
-[R0 evidence and acceptance table](product/redesign/Heritage_2.0_Integration_Baseline.md) records exact branch heads, PRs and CI. Mobile #105 is open with green CI, not merged. Server #82/#86 and admin #71/#75 merged into staging, not their release branches. Server #87 is open for local storage only. Admin #70 scanner is merged. Staging integration does not establish production readiness.
+[R0 evidence and acceptance table](product/redesign/Heritage_2.0_Integration_Baseline.md) records historical branch heads and CI. Mobile #105, #106, #107 and #109 have since merged. Server #82/#86 and admin #71/#75 merged into staging, not their release branches. Server #87 was open for local storage in R0; verify current state before proceeding. Staging integration does not establish production readiness.
 
 | Open PR | Disposition |
 |---|---|
 | [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38), [#44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | Historical prototype and code-first evidence; no checks reported. Preserve unchanged. |
-| [Mobile #105](https://github.com/FrankPizz10/beer-passport/pull/105) | Frank reviews D3d; unread/request native visuals remain unverified. |
+| [Mobile #105](https://github.com/FrankPizz10/beer-passport/pull/105) | Merged for Updates; historical native gaps remain in the integration baseline. |
 | [Server #87](https://github.com/FrankPizz10/beer-passport-server/pull/87) | Frank reviews D5a storage; CI passed. Ingestion follows storage and schema integration. |
 | [Admin #46](https://github.com/FrankPizz10/beer-passport-admin/pull/46) | BP-006 remains open. Reconcile 15-minute RPO text with DEC-005 (24h RPO, 4h RTO); isolated restore evidence remains required. |
 
@@ -69,13 +69,13 @@ No PR was modified or merged during R0. CI is scoped to the cited heads; no depl
 ## Pending decisions
 
 - DEC-006/007 approved 2026-12-23 supersede DEC-002/003; see [decisions](LAUNCH_DECISIONS.md) and [implementation plan](product/redesign/Heritage_2.0_Implementation_Plan.md).
-- DEC-006 visible tab labels are Home, Discover, Updates, Passport. Mobile #98 implemented Activity; #105 implements the Updates label but is still open. DEC-009 approves flat duotone art and marks avatar visual design complete. Frank has owner-confirmed avatar provenance/rights (ART-06) and approved fitted ingestion derivatives with local-only previews (ART-07). These decisions do not authorize ingestion; it remains dependent on D4a/b/c. Eight source variants exceed the strict 80% circle and must not be treated as compliant; masters remain unchanged. See the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md). ART-01 coverage is complete: Frank reports approved UI-01–UI-04, HERO-01 and VISA-01–03 assets covering audited Home/Passport gaps; no further avatar or Home/Passport icon design is needed. Separate Mobile integration tasks are D3a Home and D3b Passport after D2a.
+- DEC-006 visible tab labels are Home, Discover, Updates, Passport. Mobile #98 implemented Activity; #105 merged the Updates label. DEC-009 approves flat duotone art and marks avatar visual design complete. Frank has owner-confirmed avatar provenance/rights (ART-06) and approved fitted ingestion derivatives with local-only previews (ART-07). These decisions do not authorize ingestion; it remains dependent on D4a/b/c. Eight source variants exceed the strict 80% circle and must not be treated as compliant; masters remain unchanged. See the [design standard](product/redesign/Heritage_Flat_Duotone_Design_Standard.md). ART-01 coverage is complete: Frank reports approved UI-01–UI-04, HERO-01 and VISA-01–03 assets covering audited Home/Passport gaps; no further avatar or Home/Passport icon design is needed. Separate Mobile integration tasks are D3a Home and D3b Passport after D2a.
 - Rendering values still need visual calibration; Frank approves material visual/architecture choices and production activation.
 - Current marketing version/build and EAS remote counters are separate facts; Frank chooses the V2 public version when the release process reaches that gate.
 
 ## Next recommended action
 
-**D3e — Flat Login**, after Frank merges #105 and the mobile release head is verified. Use the [approved Login handoff](https://drive.google.com/file/d/18FkZQLhEgrVjjiemKg52sBEEPtTArvOv/view); preserve provider, recovery and registration behavior. Continue D3f → D3g → D3h → D3i → D3j → D3k in order. Server #87 storage review and admin manifest preparation can proceed independently. D5 ingestion follows settled storage and D4 staging schemas; D6 → D7 → D8 precede A4/A5.
+**D3h — Friends and Profiles** from the verified latest mobile release/2.0. Use the approved Social Profiles handoff and the updated navigation/privacy scope in the Heritage plan. D3i Account/onboarding follows, then D3j and D3k. Server and admin work can proceed independently under the documented dependencies.
 
 ## Agent handoff rules
 
