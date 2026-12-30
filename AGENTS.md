@@ -6,6 +6,10 @@ Instructions for any AI coding agent working on BeerPassport. These apply whethe
 
 Use [docs/ENGINEERING_WORKFLOW.md](docs/ENGINEERING_WORKFLOW.md) as the concise onboarding and operations map when relevant; consult [docs/cli.md](docs/cli.md) for authoritative `bp` command syntax. Read only the sections needed for the assigned task.
 
+## Mobile verification policy
+
+For native acceptance, follow the [mobile verification policy](docs/ENGINEERING_WORKFLOW.md#mobile-verification-policy). It governs when device, text-size and accessibility checks are due, including when repository guidance still prescribes iPhone 17e or maximum text for every PR. Preserve repository ownership, safety and implementation standards. The [Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md) schedules deferred QA.
+
 ## Agent execution lifecycle
 
 For each assignment, follow [the lifecycle in the engineering workflow](docs/ENGINEERING_WORKFLOW.md#agent-execution-lifecycle). Start supported workspace, readiness, verification and check operations with `./bp`; resolve the target repository's pinned runtime once; keep the acceptance checklist bounded; and stop when the deliverable and required evidence are complete. Direct commands are for targeted checks or unsupported `bp` operations; record why a command bypassed `bp`.
