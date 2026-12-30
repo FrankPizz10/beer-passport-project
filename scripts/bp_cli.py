@@ -80,6 +80,8 @@ def _paired_ios_guard(include_legacy=False):
         raise RuntimeError("unsafe iOS ownership directory")
     with (IOS_OWNERS / "admission.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if any(IOS_OWNERS.glob("shared-borrow-*.json")):
+            raise RuntimeError("a simulator startup or session reserves shared services")
         for entry in IOS_OWNERS.iterdir():
             if entry.is_symlink():
                 raise RuntimeError("unsafe iOS ownership record")
@@ -94,6 +96,27 @@ def _paired_ios_guard(include_legacy=False):
             if owner in ("frank", "codex") or include_legacy:
                 raise RuntimeError(f"iOS session ({owner}) may depend on shared services")
         yield
+
+
+@contextlib.contextmanager
+def _shared_borrow_reservation():
+    """Reserve before checking services and retain through the manager lifetime."""
+    IOS_OWNERS.mkdir(mode=0o700, exist_ok=True)
+    stat = IOS_OWNERS.lstat()
+    if IOS_OWNERS.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+        raise RuntimeError("unsafe iOS ownership directory")
+    path = IOS_OWNERS / f"shared-borrow-{uuid.uuid4().hex}.json"
+    with (IOS_OWNERS / "admission.lock").open("a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as record:
+            json.dump({"pid": os.getpid(), "purpose": "franksim"}, record)
+    try:
+        yield
+    finally:
+        with (IOS_OWNERS / "admission.lock").open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            path.unlink(missing_ok=True)
 
 
 def _apply_frank_text_size(proc, identity, timeout=120):

@@ -324,11 +324,12 @@ def main(bp, args, roots):
             run(["npm", "ci", "--no-audit", "--no-fund"], cwd=root, env=env)
         udid = select(inventory(), model, bp._paired_ios_status(), sys.stdin.isatty() and sys.stdout.isatty())
         env.update(IOS_SIMULATOR_UDID=udid, IOS_SIMULATOR_NAME=MODELS[model])
-        ensure_services(bp, roots, mode == "test")
-        command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
-        launch = {"root": root, "command": command, "env": env,
-                  "identity": {"model": model, "simulator_udid": udid, "mode": mode,
-                               "account": "riley" if mode == "test" else "", "metro_port": "8081"}}
-        return bp._service_up("franksim", roots, mode, launch=launch, on_started=unlock)
+        with bp._shared_borrow_reservation():
+            ensure_services(bp, roots, mode == "test")
+            command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
+            launch = {"root": root, "command": command, "env": env,
+                      "identity": {"model": model, "simulator_udid": udid, "mode": mode,
+                                   "account": "riley" if mode == "test" else "", "metro_port": "8081"}}
+            return bp._service_up("franksim", roots, mode, launch=launch, on_started=unlock)
     finally:
         unlock()

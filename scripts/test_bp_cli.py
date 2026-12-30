@@ -43,6 +43,59 @@ class BpCliTests(unittest.TestCase):
             self.assertEqual(bp_cli._service_down_owned("mobile", self.roots), 0)
             down.assert_not_called()
 
+    def test_peer_reservation_blocks_shutdown_until_session_releases(self):
+        # Separate callers share IOS_OWNERS, even when their lease directories differ.
+        with patch.object(bp_cli, "_service_down_owned_locked", return_value=0) as down, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with bp_cli._shared_borrow_reservation():
+                # Startup, before any device lease exists.
+                self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+                down.assert_not_called()
+                # Protection continues after the device lease is acquired.
+                device = bp_cli.IOS_OWNERS / "device"
+                device.mkdir()
+                (device / "owner.json").write_text('{"owner":"frank"}')
+                self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+                (device / "owner.json").unlink()
+                device.rmdir()
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 0)
+            down.assert_called_once_with("shared", self.roots)
+
+    def test_failed_startup_releases_only_its_reservation(self):
+        with bp_cli._shared_borrow_reservation():
+            with self.assertRaisesRegex(ValueError, "startup failed"):
+                with bp_cli._shared_borrow_reservation():
+                    self.assertEqual(len(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json"))), 2)
+                    raise ValueError("startup failed")
+            self.assertEqual(len(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json"))), 1)
+        self.assertEqual(list(bp_cli.IOS_OWNERS.glob("shared-borrow-*.json")), [])
+
+    def test_reservation_waits_for_shutdown_admission_lock(self):
+        entered, acquired = threading.Event(), threading.Event()
+        def reserve():
+            entered.set()
+            with bp_cli._shared_borrow_reservation():
+                acquired.set()
+        with bp_cli._paired_ios_guard(include_legacy=True):
+            thread = threading.Thread(target=reserve)
+            thread.start()
+            self.assertTrue(entered.wait(2))
+            self.assertFalse(acquired.wait(.05))
+        thread.join(2)
+        self.assertTrue(acquired.is_set())
+
+    def test_unverifiable_reservation_and_owner_cannot_authorize_shutdown(self):
+        bp_cli.IOS_OWNERS.mkdir(mode=0o700)
+        (bp_cli.IOS_OWNERS / "shared-borrow-stale.json").write_text("invalid")
+        with patch.object(bp_cli, "_service_down_owned_locked") as down, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+            down.assert_not_called()
+        (bp_cli.IOS_OWNERS / "shared-borrow-stale.json").unlink()
+        with patch.object(bp_cli, "_read_lease", return_value={"_invalid": True}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp_cli._service_down_owned("shared", self.roots), 3)
+
     def test_mobile_identity_includes_account_and_device(self):
         with patch.dict(os.environ, {"IOS_SIMULATOR_OWNER": "codex",
                                     "IOS_SIMULATOR_UDID": "device",

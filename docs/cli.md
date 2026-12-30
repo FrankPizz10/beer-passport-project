@@ -102,12 +102,14 @@ already occupied, `bp` can borrow a stack recorded by another worktree of the
 same hub Git repository after checking the backend checkout path and filesystem
 identity, exact recorded container IDs, Compose labels, ports and volume,
 PostgreSQL health, and the API health endpoint. It does not take shutdown
-ownership. The global simulator admission guard prevents shared-service shutdown
-while a Frank or Codex device lease exists, including leases from another hub
-worktree. If a service stops before the launcher acquires its device lease,
-startup fails rather than adopting or stopping an unknown service; inspect and
-retry. Owners must use the supported `bp down --owned` path, not an independent
-Docker or process shutdown, while borrowers are active.
+ownership. The simulator launcher reserves shared services under the same
+admission lock used by shutdown, before checking the services. The reservation
+lasts until the launcher exits, including startup failures. Shared shutdown
+also checks active device leases across hub worktrees. A crashed launcher can
+leave a reservation behind. Preserve it until the process and its sessions
+have been independently checked, then reconcile it through reviewed local
+maintenance. All hub owners must run the updated `bp` for the reservation check
+to take effect. Direct Docker or process shutdown bypasses these guards.
 
 A backend checkout revision change does not rebuild an already running image.
 Status and launch report the revision recorded in the owner's lease and warn
