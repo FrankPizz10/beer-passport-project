@@ -61,7 +61,13 @@ def _hub_dirs(bp):
 
 def _manager_matches(directory, component, lease, bp):
     """Observe an existing held guard without creating or writing lock files."""
-    if not lease.get("created") or not lease.get("run_id") or not bp._pid_exists(lease.get("manager_pid")):
+    identity = lease.get("identity")
+    if (not lease.get("created") or not lease.get("run_id") or
+        not isinstance(identity, dict) or not identity.get("root") or
+        any(identity.get(k) is None for k in ("device", "inode")) or
+        not all(isinstance(lease.get(k), str) and lease[k] for k in ("socket", "session")) or
+        not isinstance(lease.get("manager_pid"), int) or lease["manager_pid"] <= 0 or
+        not bp._pid_exists(lease["manager_pid"])):
         return False
     lock = directory / "bp-locks" / (component + ".service.lock")
     owner = _read_record(lock)
@@ -95,6 +101,7 @@ def collect(bp, roots):
                             _manager_matches(directory, component, record, bp))
             leases.append(dict(component=component, hub=str(hub), here=directory == bp.GIT_DIR,
                                identity=identity, verified=verified,
+                               container_match=False, container_state=None, shutdown_candidate=False,
                                invalid=not bool(record), state=(record or {}).get("state", "recorded"),
                                record=record or {}))
 
@@ -102,9 +109,11 @@ def collect(bp, roots):
     issues = []
     server_ok = bp._status_server_valid(roots["server"])
     snapshots = []
+    projects = []
     if server_ok:
         runtime = bp._shared_runtime(roots["server"])
-        for project in (runtime["project"], f"beerpassport-frank-{os.getuid()}"):
+        projects = [runtime["project"], f"beerpassport-frank-{os.getuid()}"]
+        for project in projects:
             snapshots.append(bp._compose_snapshot(roots["server"], runtime["compose"], project,
                              allow_legacy_postgres=True, postgres_port=runtime["postgres_port"],
                              api_port=runtime["api_port"]))
@@ -114,6 +123,15 @@ def collect(bp, roots):
         issues.append(("warn", "Docker inspection was incomplete. Shared service ownership may be unknown."))
 
     shared_leases = [lease for lease in leases if lease["component"] == "shared"]
+    complete = server_ok and all(snapshot is not None for snapshot in snapshots)
+    ambiguous = any(not l["record"].get("created") or not isinstance(l["identity"].get("containers"), list)
+                    or not l["identity"].get("containers") or not l["identity"].get("root")
+                    or not l["identity"].get("compose_project")
+                    or not all(isinstance(i, str) for i in l["identity"].get("containers"))
+                    for l in shared_leases)
+    if ambiguous:
+        issues.append(("warn", "A shared ownership record is ambiguous. Preserve services until it is inspected."))
+    current = bp._identity(roots["server"], "shared", "normal") if server_ok and shared_leases else None
     for service, label, port in (("postgres", "PostgreSQL", "54329"), ("api", "Backend API", "3000")):
         found = [(snapshot, row) for snapshot in snapshots if snapshot is not None
                  for row in snapshot if row["service"] == service]
@@ -127,34 +145,66 @@ def collect(bp, roots):
                            f"Multiple {'running' if running else 'stopped'} {label} containers match the local projects."))
             continue
         if not found:
-            state = "Unknown" if not server_ok or any(s is None for s in snapshots) else "Stopped"
-            resources.append(dict(name=label, state=state, owner="—", access="—", port=port))
+            state = "Unknown" if not complete or ambiguous else "Stopped"
+            resources.append(dict(name=label, state=state, owner="Unknown" if not complete or ambiguous else "—",
+                                  access="Preserve" if not complete or ambiguous else "—", port=port))
             continue
         snapshot, row = found[0]
+        project = projects[next(i for i, s in enumerate(snapshots) if s is snapshot)]
         matching = []
+        related = []
         for lease in shared_leases:
             identity = lease["identity"]
             ids = identity.get("containers") or []
+            if isinstance(ids, list) and any(r["id"] in ids for r in snapshot):
+                related.append(lease)
             if (isinstance(ids, list) and all(isinstance(i, str) for i in ids) and
                 lease["record"].get("created") and row["id"] in ids and
                 sorted(ids) == sorted(r["id"] for r in snapshot) and
                 identity.get("root") == str(roots["server"].resolve()) and
-                identity.get("compose_project") in (bp._shared_runtime(roots["server"])["project"],
-                                                    f"beerpassport-frank-{os.getuid()}")):
+                identity.get("compose_project") == project):
                 matching.append(lease)
         owner = ("This hub" if matching[0]["here"] else "Other hub") if len(matching) == 1 else "Unmanaged" if not matching else "Conflict"
+        if not complete or ambiguous or len(matching) > 1 or len(related) != len(matching):
+            conflict = len(related) > 1
+            resources.append(dict(name=label, state="Conflict" if conflict else "Unknown",
+                                  owner="Conflict" if conflict else "Unknown", access="Preserve", port=port))
+            if conflict:
+                issues.append(("bad", f"Multiple hub leases reference {label}. Preserve services."))
+            continue
         if len(matching) == 1:
-            matching[0]["verified"] = True
-            state, head = bp.probe(roots["server"], "git", "--no-optional-locks", "rev-parse", "HEAD")
+            lease = matching[0]
+            lease["container_match"] = True
+            current_config = all(r.get("config_identity") == "current" for r in snapshot)
+            same_checkout = bool(current and all(current.get(k) is not None and
+                                 lease["identity"].get(k) == current.get(k) for k in ("root", "device", "inode")))
+            live_set = ({r["service"] for r in snapshot} == {"postgres", "api"}
+                        and all(r["running"] for r in snapshot) and current_config and same_checkout
+                        and lease["state"] not in ("stopping", "stopped"))
+            lease["verified"] = live_set
+            lease["container_state"] = ("live" if live_set else "stopped"
+                                        if not any(r["running"] for r in snapshot) else "unverified live")
+            runtime = bp._shared_runtime(roots["server"])
+            ports_match = (lease["identity"].get("postgres_port", lease["identity"].get("port", runtime["postgres_port"]))
+                           == runtime["postgres_port"] and
+                           lease["identity"].get("api_port", runtime["api_port"]) == runtime["api_port"])
+            lease["shutdown_candidate"] = bool(same_checkout and current_config and ports_match and lease["state"] != "stopping" and
+                all(current.get(k) is not None for k in ("root", "revision", "device", "inode")) and
+                all(lease["identity"].get(k) == current.get(k) for k in ("root", "revision", "device", "inode")))
             revision = matching[0]["identity"].get("revision")
-            if state == "ok" and revision and revision != head:
+            if current and revision and revision != current.get("revision"):
                 warning = "Backend checkout differs from the recorded revision. Running image source is unknown."
                 if ("warn", warning) not in issues:
                     issues.append(("warn", warning))
-        borrowable = (owner == "Other hub" and bp._compose_healthy(snapshot)
+        borrowable = (owner == "Other hub" and matching[0]["verified"] and bp._compose_healthy(snapshot)
                       and bp._api_healthy(3000))
         access = "Owned here" if owner == "This hub" else "Borrowable" if borrowable else "Preserve"
         state = "Running" if row["running"] else "Stopped"
+        if not row["running"] and len(matching) == 1:
+            owner += " (recorded)"
+            access = "Recorded here" if matching[0]["here"] and matching[0]["shutdown_candidate"] else "Preserve"
+        elif len(matching) == 1 and not matching[0]["verified"]:
+            owner, access = "Unknown", "Preserve"
         if row["running"] and row.get("health") not in ("healthy", "none"):
             state = "Unhealthy"
         resources.append(dict(name=label, state=state, owner=owner, access=access, port=port))
@@ -162,19 +212,23 @@ def collect(bp, roots):
             issues.append(("warn", f"{label} has {owner.lower()} ownership. Preserve it."))
 
     auth = bp.auth_ready()
-    auth_leases = [l for l in leases if l["component"] == "auth" and l["verified"]]
-    auth_owner = ("This hub" if auth_leases[0]["here"] else "Other hub") if len(auth_leases) == 1 else "Unknown" if auth else "—"
-    resources.append(dict(name="Auth Emulator", state="Ready" if auth else "Unknown" if bp._port_state(9099) == "busy" else "Stopped",
-                          owner=auth_owner, access="Owned here" if auth and auth_owner == "This hub" else
-                          "Borrowable" if auth else "Preserve" if auth_leases else "—", port="9099"))
-
-    admin = [l for l in leases if l["component"] == "admin"]
-    admin_live = [l for l in admin if l["verified"]]
-    resources.append(dict(name="Admin", state="Launcher live" if admin_live else
-                          "Unknown" if admin or bp._port_state(3001) == "busy" else "No lease",
-                          owner=("This hub" if admin_live[0]["here"] else "Other hub") if len(admin_live) == 1 else "—",
-                          access=("Owned here" if admin_live[0]["here"] else "Other hub") if len(admin_live) == 1 else
-                          "Preserve" if admin else "—", port="3001"))
+    for component, name, port in (("auth", "Auth Emulator", 9099), ("admin", "Admin", 3001)):
+        records = [l for l in leases if l["component"] == component]
+        live = [l for l in records if l["verified"]]
+        if len(live) > 1:
+            state, owner, access = "Conflict", "Conflict", "Preserve"
+            issues.append(("bad", f"Multiple verified {name} controllers exist. Preserve them."))
+        elif len(records) != len(live) or any(l["state"] == "stopping" for l in live):
+            state, owner, access = "Unknown", "Unknown", "Preserve"
+        elif component == "auth":
+            state = "Ready" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
+            owner = ("This hub" if live[0]["here"] else "Other hub") if live else "Unknown" if auth else "—"
+            access = ("Owned here" if live and live[0]["here"] else "Borrowable") if auth else "Preserve" if live else "—"
+        else:
+            state = "Launcher live" if live else "Unknown" if bp._port_state(port) == "busy" else "No lease"
+            owner = ("This hub" if live[0]["here"] else "Other hub") if live else "—"
+            access = ("Owned here" if live[0]["here"] else "Other hub") if live else "—"
+        resources.append(dict(name=name, state=state, owner=owner, access=access, port=str(port)))
 
     for actor, label, port in (("frank", "Frank iOS", "8081"), ("codex", "Codex iOS", "8082")):
         rows = [d for d in devices if d.get("owner") == actor]
@@ -182,10 +236,16 @@ def collect(bp, roots):
         component = "franksim" if actor == "frank" else "mobile"
         candidates = [l for l in leases if l["component"] == component and
                       (actor == "frank" or l["identity"].get("simulator_owner") == "codex")]
-        here = any(l["here"] and l["verified"] and any(
+        if len([l for l in candidates if l["verified"]]) > 1 or (live and any(
+                not l["verified"] for l in candidates)):
+            resources.append(dict(name=label, state="Conflict" if len(candidates) > 1 else "Unknown",
+                                  owner="Unknown", access="Preserve", port=port))
+            issues.append(("warn", f"{label} has conflicting or unverified controllers. Preserve sessions."))
+            continue
+        here = any(l["here"] and l["verified"] and l["state"] not in ("stopping", "stopped") and any(
             d.get("device") == l["identity"].get("simulator_udid") and
             d.get("checkout") == l["identity"].get("root") for d in live) for l in candidates)
-        elsewhere = any(not l["here"] and l["verified"] and any(
+        elsewhere = any(not l["here"] and l["verified"] and l["state"] not in ("stopping", "stopped") and any(
             d.get("device") == l["identity"].get("simulator_udid") and
             d.get("checkout") == l["identity"].get("root") for d in live) for l in candidates)
         state = "Live lease" if live else "Stale lease" if rows else "Unknown" if any(d.get("state") == "unknown" for d in devices) else "No lease"
@@ -261,6 +321,45 @@ def _tone_state(state):
             "No lease": "muted", "Unhealthy": "bad", "Conflict": "bad"}.get(state, "warn")
 
 
+def _shared_commands(report):
+    """Describe prerequisites only. Shutdown still performs its own checks."""
+    shared = [r for r in report["resources"] if r["name"] in ("PostgreSQL", "Backend API")]
+    if any(r["state"] in ("Conflict", "Unhealthy") for r in shared):
+        launch = "Blocked"
+    elif any(r["state"] == "Unknown" or r["access"] == "Preserve" for r in shared):
+        launch = "Unknown"
+    else:
+        launch = "Conditional"
+    local = [l for l in report["leases"] if l["here"] and l["component"] == "shared"]
+    borrowers = report["borrowers"] or any(l["here"] and l["component"] in
+                  ("auth", "mobile", "admin", "franksim") for l in report["leases"])
+    if any(r["state"] == "Conflict" for r in shared):
+        stop = "Blocked"
+    elif any(r["state"] == "Unknown" for r in shared):
+        stop = "Unknown"
+    elif borrowers:
+        stop = "Blocked"
+    elif len(local) == 1 and local[0]["shutdown_candidate"]:
+        stop = "Conditional"
+    elif any(r["access"] in ("Borrowable", "Preserve") for r in shared):
+        stop = "Blocked"
+    elif local:
+        stop = "Blocked"
+    else:
+        stop = "No session"
+    return launch, stop
+
+
+def _session_launch(report):
+    shared, _ = _shared_commands(report)
+    auth = next(r for r in report["resources"] if r["name"] == "Auth Emulator")
+    if shared == "Blocked" or auth["state"] == "Conflict":
+        return "Blocked"
+    if shared == "Unknown" or auth["access"] == "Preserve":
+        return "Unknown"
+    return "Conditional"
+
+
 def render(report, color=False, section=None):
     def heading(s):
         return paint(s, "info", color)
@@ -291,7 +390,8 @@ def render(report, color=False, section=None):
                       for b in report["branches"]]
     if section == "owners":
         rows = [[(l["component"], "info"), ("This hub" if l["here"] else "Other hub", "info"),
-                 (("Containers verified" if l["component"] == "shared" else "Controller verified") if l["verified"] else "Recorded / unverified", "good" if l["verified"] else "warn"),
+                 (("Containers verified live" if l["component"] == "shared" else "Controller verified") if l["verified"] else
+                  f"Containers match / {l['container_state']}" if l["container_match"] else "Recorded / unverified", "good" if l["verified"] else "warn"),
                  (l["hub"], "muted")] for l in report["leases"]]
         lines += ["", heading("Lease records"), table(["Resource", "Hub", "Evidence", "Hub checkout"], rows, color),
                   "Run ./bp status to see live service evidence.",
@@ -303,29 +403,31 @@ def render(report, color=False, section=None):
         def stop(r):
             return "Conditional" if r["access"] == "Owned here" else "Blocked" if r["access"] in ("Other hub", "Preserve") else "No session" if r["state"] == "No lease" else "Unknown"
         def launch(r):
-            return "In use" if r["state"] == "Live lease" else "Conditional" if r["state"] == "No lease" else "Blocked"
+            return ("Unknown" if r["access"] == "Preserve" else "In use" if r["state"] == "Live lease"
+                    else "Conditional" if r["state"] == "No lease" else "Blocked")
         def tone(s):
             return "good" if s == "Available" else "bad" if s == "Blocked" else "muted" if s in ("No session", "In use") else "warn"
-        shared = [r for r in report["resources"] if r["name"] in ("PostgreSQL", "Backend API")]
-        shared_blocked = any(r["state"] in ("Conflict", "Unhealthy") for r in shared)
-        shared_stop = ("Blocked" if report["borrowers"] or any(r["access"] in ("Borrowable", "Preserve") for r in shared)
-                       else "Conditional" if all(r["access"] == "Owned here" for r in shared)
-                       else "Unknown" if any(r["state"] == "Unknown" for r in shared) else "No session")
+        shared_launch, shared_stop = _shared_commands(report)
+        session_launch = _session_launch(report)
+        auth = by_name["Auth Emulator"]
+        auth_up = "Blocked" if auth["state"] == "Conflict" else "Unknown" if auth["access"] == "Preserve" else "Conditional"
         commands = [("./bp status", "Available", "Available"),
                     ("./bp franksim status", "Available", "Available"),
-                    ("./bp franksim", "Blocked" if shared_blocked else launch(frank), "Blocked" if shared_blocked else launch(frank)),
+                    ("./bp franksim", session_launch if session_launch != "Conditional" else launch(frank),
+                     session_launch if session_launch != "Conditional" else launch(frank)),
                     ("./bp franksim stop", stop(frank), stop(frank)),
-                    ("./bp up shared", "Blocked" if shared_blocked else "Conditional", "Blocked" if shared_blocked else "Conditional"),
+                    ("./bp up shared", shared_launch, shared_launch),
                     ("./bp down --owned shared", shared_stop, shared_stop),
-                    ("./bp up auth", "Conditional", "Conditional"),
-                    ("./bp up mobile", launch(mobile), launch(mobile)),
+                    ("./bp up auth", auth_up, auth_up),
+                    ("./bp up mobile", session_launch if session_launch != "Conditional" else launch(mobile),
+                     session_launch if session_launch != "Conditional" else launch(mobile)),
                     ("./bp down --owned mobile", stop(mobile), stop(mobile))]
         rows = [[(cmd, "info"), (f, tone(f)), (c, tone(c))] for cmd, f, c in commands]
         lines += ["", heading("Commands from this hub"), table(["Command", "Frank", "Codex"], rows, color),
                   "Both callers have the same checkout rights. Conditional commands recheck at execution."]
     if report["issues"]:
         if any(t == "bad" for t, _ in report["issues"]):
-            lines.append("Next: inspect the conflicting local projects and ./bp status --owners. Preserve resources.")
+            lines.append("Next: inspect conflicting controllers or projects with ./bp status --owners. Preserve resources.")
         else:
             lines.append("Next: inspect ./bp status --owners and ./bp franksim status before changing services.")
     elif section is None:
@@ -344,6 +446,10 @@ def frank_render(report, color=False):
     sessions = [l for l in report["leases"] if l["component"] == "franksim"]
     session = sessions[0] if len(sessions) == 1 else None
     device = next(r for r in report["resources"] if r["name"] == "Frank iOS")
+    launch = _session_launch(report)
+    if launch == "Conditional":
+        launch = ("Unknown" if device["access"] == "Preserve" else "In use" if device["state"] == "Live lease" else
+                  "Conditional" if device["state"] == "No lease" else "Blocked")
     identity = session["identity"] if session else {}
     controller = ("This hub" if session["here"] else "Other hub") if session and session["verified"] else "Unverified"
     lines = [heading("Frank simulator"), "", heading("Session & dependencies"),
@@ -356,8 +462,7 @@ def frank_render(report, color=False):
              f"Git: {branch['branch']} @ {branch['head'] or 'unknown'} · {branch['checkout']}",
              "App health and sign-in: not verified", "",
              "Commands", "  ./bp franksim status   Available",
-             "  ./bp franksim          " + ("In use" if device["state"] == "Live lease" else
-                                              "Conditional" if device["state"] == "No lease" else "Blocked"),
+             "  ./bp franksim          " + launch,
              "  ./bp franksim stop     " + ("Conditional" if device["access"] == "Owned here" else
                                               "No session" if device["state"] == "No lease" else "Blocked"),
              "  Stop rechecks ownership and preserves borrowed services.",
