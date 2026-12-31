@@ -86,7 +86,7 @@ def frank_text(lease, devices):
 
 HELP = {
     "status": ("Inspect the hub and local launch readiness.",
-               "./bp status | ./bp status --json",
+               "./bp status | ./bp status --branches | ./bp status --owners | ./bp status --json",
                "Read-only local checks. No fetch, startup or shutdown. Redirected output retains legacy JSON lines."),
     "franksim": ("Launch or inspect Frank's release simulator.",
                  "./bp franksim 18p login | ./bp franksim status | ./bp franksim stop",
@@ -144,7 +144,63 @@ SYNTAX = {
 }
 
 
+def color_help(text, enabled=False):
+    if not enabled:
+        return text
+    headings = {"Start here", "Simulators and services", "Checks and tools", "Project and help",
+                "Quick commands", "Choose a device", "Sign-in", "Examples:", "Effects:"}
+    return "\n".join(f"\033[34m{line}\033[0m" if line in headings else line for line in text.split("\n"))
+
+
 def help_text(command=None):
+    if command == "franksim":
+        return "\n".join([
+            "Frank simulator · local release inspection",
+            "",
+            "Quick commands",
+            "  ./bp franksim              Launch the default iPhone 18 Pro Max",
+            "  ./bp franksim status       Inspect session and dependencies",
+            "  ./bp franksim stop         Stop this hub's owned Frank session",
+            "",
+            "Choose a device",
+            "  18pm   iPhone 18 Pro Max (default)",
+            "  18p    iPhone 18 Pro",
+            "  18     iPhone 18",
+            "  17e    iPhone 17e",
+            "",
+            "Sign-in",
+            "  Default   Riley synthetic sign-in",
+            "  login     Normal login and registration",
+            "",
+            "Examples:",
+            "  ./bp franksim 18p",
+            "  ./bp franksim 18p login",
+            "  ./bp franksim 17e login",
+            "  ./bp franksim status --json",
+            "",
+            "Effects:",
+            "  Launch may fetch and advance the dedicated clean release checkout,",
+            "  install dependencies, build and start local services.",
+            "  Compatible shared services may be borrowed. Stop rechecks ownership",
+            "  and preserves borrowed services.",
+            "  Run ./bp status for the full workspace.",
+        ])
+    if command == "status":
+        return "\n".join([
+            "Workspace status",
+            "  ./bp status                Services, owners, branches and commands",
+            "  ./bp status --branches     Full checkout paths and branch details",
+            "  ./bp status --owners       Lease records and controller evidence",
+            "  ./bp status --human        Readable output when redirected",
+            "  ./bp status --json         Versioned machine-readable output",
+            "",
+            "Examples:",
+            "  ./bp status --owners",
+            "",
+            "Effects:",
+            "  Local read-only checks. No fetch, startup or shutdown.",
+            "  Redirected output without flags retains legacy JSON lines.",
+        ])
     if command:
         title, example, effects = HELP[command]
         return f"{title}\nUsage: {SYNTAX[command]}\nExamples: {example}\nEffects: {effects}\nSee docs/cli.md for syntax and safeguards."

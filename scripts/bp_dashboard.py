@@ -1,0 +1,474 @@
+"""Read-only operational dashboard. Ownership labels describe evidence, not Git authorship."""
+import fcntl
+import json
+import os
+from pathlib import Path
+
+COLORS = {"good": "32", "info": "34", "borrow": "35", "warn": "33",
+          "bad": "31", "muted": "90"}
+COMPONENTS = ("shared", "auth", "mobile", "admin", "franksim")
+
+
+def paint(value, tone, color):
+    return f"\033[{COLORS[tone]}m{value}\033[0m" if color else value
+
+
+def table(headers, rows, color):
+    # Cells are (text, tone) pairs. Measure before adding terminal escapes.
+    widths = [max([len(header)] + [len(str(row[i][0])) for row in rows])
+              for i, header in enumerate(headers)]
+    lines = ["  ".join(header.ljust(widths[i]) for i, header in enumerate(headers))]
+    lines.append("  ".join("─" * width for width in widths))
+    for row in rows:
+        cells = []
+        for i, (value, tone) in enumerate(row):
+            value = str(value)
+            cells.append(paint(value, tone, color) + " " * (widths[i] - len(value)))
+        lines.append("  ".join(cells).rstrip())
+    return "\n".join(lines)
+
+
+def _read_record(path):
+    try:
+        if path.is_symlink():
+            return None
+        value = json.loads(path.read_text())
+        return value if isinstance(value, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _hub_dirs(bp):
+    """Return Git metadata directories and their corresponding hub worktrees."""
+    common = bp.COMMON_GIT_DIR
+    yield common, common.parent
+    try:
+        entries = list((common / "worktrees").iterdir())
+    except OSError:
+        return
+    for directory in entries:
+        try:
+            if directory.is_symlink() or not directory.is_dir():
+                continue
+            gitfile = Path((directory / "gitdir").read_text().strip())
+            if not gitfile.is_absolute():
+                gitfile = directory / gitfile
+            if gitfile.name == ".git" and gitfile.is_file():
+                yield directory, gitfile.parent.resolve()
+        except OSError:
+            continue
+
+
+def _manager_matches(directory, component, lease, bp):
+    """Observe an existing held guard without creating or writing lock files."""
+    identity = lease.get("identity")
+    if (not lease.get("created") or not lease.get("run_id") or
+        not isinstance(identity, dict) or not identity.get("root") or
+        any(identity.get(k) is None for k in ("device", "inode")) or
+        not all(isinstance(lease.get(k), str) and lease[k] for k in ("socket", "session")) or
+        not isinstance(lease.get("manager_pid"), int) or lease["manager_pid"] <= 0 or
+        not bp._pid_exists(lease["manager_pid"])):
+        return False
+    lock = directory / "bp-locks" / (component + ".service.lock")
+    owner = _read_record(lock)
+    if not owner or any(owner.get(k) != lease.get(k) for k in ("run_id", "manager_pid")):
+        return False
+    try:
+        with lock.open("r") as stream:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(stream, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    return False
+
+
+def collect(bp, roots):
+    devices = bp._paired_ios_status()
+    leases = []
+    for directory, hub in _hub_dirs(bp):
+        for component in COMPONENTS:
+            path = directory / "bp-runs" / (component + ".json")
+            if not path.exists():
+                continue
+            record = _read_record(path)
+            identity = (record or {}).get("identity") or {}
+            if not isinstance(identity, dict):
+                identity = {}
+            verified = bool(record and component != "shared" and
+                            _manager_matches(directory, component, record, bp))
+            leases.append(dict(component=component, hub=str(hub), here=directory == bp.GIT_DIR,
+                               identity=identity, verified=verified,
+                               container_match=False, container_state=None, shutdown_candidate=False,
+                               invalid=not bool(record), state=(record or {}).get("state", "recorded"),
+                               record=record or {}))
+
+    resources = []
+    issues = []
+    server_ok = bp._status_server_valid(roots["server"])
+    snapshots = []
+    projects = []
+    if server_ok:
+        runtime = bp._shared_runtime(roots["server"])
+        projects = [runtime["project"], f"beerpassport-frank-{os.getuid()}"]
+        for project in projects:
+            snapshots.append(bp._compose_snapshot(roots["server"], runtime["compose"], project,
+                             allow_legacy_postgres=True, postgres_port=runtime["postgres_port"],
+                             api_port=runtime["api_port"]))
+    if not server_ok:
+        issues.append(("warn", "Server checkout identity could not be verified; shared services were not inspected."))
+    elif any(snapshot is None for snapshot in snapshots):
+        issues.append(("warn", "Docker inspection was incomplete. Shared service ownership may be unknown."))
+
+    shared_leases = [lease for lease in leases if lease["component"] == "shared"]
+    complete = server_ok and all(snapshot is not None for snapshot in snapshots)
+    ambiguous = any(not l["record"].get("created") or not isinstance(l["identity"].get("containers"), list)
+                    or not l["identity"].get("containers") or not l["identity"].get("root")
+                    or not l["identity"].get("compose_project")
+                    or not all(isinstance(i, str) for i in l["identity"].get("containers"))
+                    for l in shared_leases)
+    if ambiguous:
+        issues.append(("warn", "A shared ownership record is ambiguous. Preserve services until it is inspected."))
+    current = bp._identity(roots["server"], "shared", "normal") if server_ok and shared_leases else None
+    for service, label, port in (("postgres", "PostgreSQL", "54329"), ("api", "Backend API", "3000")):
+        found = [(snapshot, row) for snapshot in snapshots if snapshot is not None
+                 for row in snapshot if row["service"] == service]
+        running = [(snapshot, row) for snapshot, row in found if row["running"]]
+        if running:
+            found = running
+        if len(found) > 1:
+            resources.append(dict(name=label, state="Conflict" if running else "Stopped",
+                                  owner="Unknown", access="Preserve", port=port))
+            issues.append(("bad" if running else "warn",
+                           f"Multiple {'running' if running else 'stopped'} {label} containers match the local projects."))
+            continue
+        if not found:
+            state = "Unknown" if not complete or ambiguous else "Stopped"
+            resources.append(dict(name=label, state=state, owner="Unknown" if not complete or ambiguous else "—",
+                                  access="Preserve" if not complete or ambiguous else "—", port=port))
+            continue
+        snapshot, row = found[0]
+        project = projects[next(i for i, s in enumerate(snapshots) if s is snapshot)]
+        matching = []
+        related = []
+        for lease in shared_leases:
+            identity = lease["identity"]
+            ids = identity.get("containers") or []
+            if isinstance(ids, list) and any(r["id"] in ids for r in snapshot):
+                related.append(lease)
+            if (isinstance(ids, list) and all(isinstance(i, str) for i in ids) and
+                lease["record"].get("created") and row["id"] in ids and
+                sorted(ids) == sorted(r["id"] for r in snapshot) and
+                identity.get("root") == str(roots["server"].resolve()) and
+                identity.get("compose_project") == project):
+                matching.append(lease)
+        owner = ("This hub" if matching[0]["here"] else "Other hub") if len(matching) == 1 else "Unmanaged" if not matching else "Conflict"
+        if not complete or ambiguous or len(matching) > 1 or len(related) != len(matching):
+            conflict = len(related) > 1
+            resources.append(dict(name=label, state="Conflict" if conflict else "Unknown",
+                                  owner="Conflict" if conflict else "Unknown", access="Preserve", port=port))
+            if conflict:
+                issues.append(("bad", f"Multiple hub leases reference {label}. Preserve services."))
+            continue
+        if len(matching) == 1:
+            lease = matching[0]
+            lease["container_match"] = True
+            current_config = all(r.get("config_identity") == "current" for r in snapshot)
+            same_checkout = bool(current and all(current.get(k) is not None and
+                                 lease["identity"].get(k) == current.get(k) for k in ("root", "device", "inode")))
+            live_set = ({r["service"] for r in snapshot} == {"postgres", "api"}
+                        and all(r["running"] for r in snapshot) and current_config and same_checkout
+                        and lease["state"] not in ("stopping", "stopped"))
+            lease["verified"] = live_set
+            lease["container_state"] = ("live" if live_set else "stopped"
+                                        if not any(r["running"] for r in snapshot) else "unverified live")
+            runtime = bp._shared_runtime(roots["server"])
+            ports_match = (lease["identity"].get("postgres_port", lease["identity"].get("port", runtime["postgres_port"]))
+                           == runtime["postgres_port"] and
+                           lease["identity"].get("api_port", runtime["api_port"]) == runtime["api_port"])
+            lease["shutdown_candidate"] = bool(same_checkout and current_config and ports_match and lease["state"] != "stopping" and
+                all(current.get(k) is not None for k in ("root", "revision", "device", "inode")) and
+                all(lease["identity"].get(k) == current.get(k) for k in ("root", "revision", "device", "inode")))
+            revision = matching[0]["identity"].get("revision")
+            if current and revision and revision != current.get("revision"):
+                warning = "Backend checkout differs from the recorded revision. Running image source is unknown."
+                if ("warn", warning) not in issues:
+                    issues.append(("warn", warning))
+        borrowable = (owner == "Other hub" and matching[0]["verified"] and bp._compose_healthy(snapshot)
+                      and bp._api_healthy(3000))
+        access = "Owned here" if owner == "This hub" else "Borrowable" if borrowable else "Preserve"
+        state = "Running" if row["running"] else "Stopped"
+        if not row["running"] and len(matching) == 1:
+            owner += " (recorded)"
+            access = "Recorded here" if matching[0]["here"] and matching[0]["shutdown_candidate"] else "Preserve"
+        elif len(matching) == 1 and not matching[0]["verified"]:
+            owner, access = "Unknown", "Preserve"
+        if row["running"] and row.get("health") not in ("healthy", "none"):
+            state = "Unhealthy"
+        resources.append(dict(name=label, state=state, owner=owner, access=access, port=port))
+        if owner in ("Unmanaged", "Conflict"):
+            issues.append(("warn", f"{label} has {owner.lower()} ownership. Preserve it."))
+
+    auth = bp.auth_ready()
+    for component, name, port in (("auth", "Auth Emulator", 9099), ("admin", "Admin", 3001)):
+        records = [l for l in leases if l["component"] == component]
+        live = [l for l in records if l["verified"]]
+        if len(live) > 1:
+            state, owner, access = "Conflict", "Conflict", "Preserve"
+            issues.append(("bad", f"Multiple verified {name} controllers exist. Preserve them."))
+        elif len(records) != len(live) or any(l["state"] == "stopping" for l in live):
+            state, owner, access = "Unknown", "Unknown", "Preserve"
+        elif component == "auth":
+            state = "Ready" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
+            owner = ("This hub" if live[0]["here"] else "Other hub") if live else "Unknown" if auth else "—"
+            access = ("Owned here" if live and live[0]["here"] else "Borrowable") if auth else "Preserve" if live else "—"
+        else:
+            state = "Launcher live" if live else "Unknown" if bp._port_state(port) == "busy" else "No lease"
+            owner = ("This hub" if live[0]["here"] else "Other hub") if live else "—"
+            access = ("Owned here" if live[0]["here"] else "Other hub") if live else "—"
+        resources.append(dict(name=name, state=state, owner=owner, access=access, port=str(port)))
+
+    for actor, label, port in (("frank", "Frank iOS", "8081"), ("codex", "Codex iOS", "8082")):
+        rows = [d for d in devices if d.get("owner") == actor]
+        live = [d for d in rows if d.get("state") == "live"]
+        component = "franksim" if actor == "frank" else "mobile"
+        candidates = [l for l in leases if l["component"] == component and
+                      (actor == "frank" or l["identity"].get("simulator_owner") == "codex")]
+        if len([l for l in candidates if l["verified"]]) > 1 or (live and any(
+                not l["verified"] for l in candidates)):
+            resources.append(dict(name=label, state="Conflict" if len(candidates) > 1 else "Unknown",
+                                  owner="Unknown", access="Preserve", port=port))
+            issues.append(("warn", f"{label} has conflicting or unverified controllers. Preserve sessions."))
+            continue
+        here = any(l["here"] and l["verified"] and l["state"] not in ("stopping", "stopped") and any(
+            d.get("device") == l["identity"].get("simulator_udid") and
+            d.get("checkout") == l["identity"].get("root") for d in live) for l in candidates)
+        elsewhere = any(not l["here"] and l["verified"] and l["state"] not in ("stopping", "stopped") and any(
+            d.get("device") == l["identity"].get("simulator_udid") and
+            d.get("checkout") == l["identity"].get("root") for d in live) for l in candidates)
+        state = "Live lease" if live else "Stale lease" if rows else "Unknown" if any(d.get("state") == "unknown" for d in devices) else "No lease"
+        access = "Owned here" if here else "Other hub" if elsewhere else "Preserve" if rows or candidates else "—"
+        resources.append(dict(name=label, state=state, owner=actor.title() if rows else "—", access=access, port=port))
+        if (rows or candidates) and not (here or elsewhere):
+            issues.append(("warn", f"{label}: device or controller ownership is unverified."))
+    for lease in leases:
+        if lease["invalid"] or (lease["component"] != "shared" and not lease["verified"]):
+            issues.append(("warn", f"{lease['component']} has an unreadable or unverified controller lease."))
+    if any(d.get("state") == "unknown" for d in devices):
+        issues.append(("warn", "An iOS ownership record could not be verified."))
+    if any(d.get("owner") not in ("frank", "codex", None) for d in devices):
+        issues.append(("warn", "A legacy iOS owner is recorded; inspect before changing sessions."))
+
+    borrowers = []
+    try:
+        directory = bp.IOS_OWNERS
+        if directory.exists() and not directory.is_symlink():
+            stat = directory.stat()
+            if stat.st_uid == os.getuid() and not stat.st_mode & 0o077:
+                for path in directory.glob("shared-borrow-*.json"):
+                    record = _read_record(path)
+                    if record and record.get("purpose") == "franksim" and bp._pid_exists(record.get("pid")):
+                        borrowers.append("Frank launch")
+                    else:
+                        issues.append(("warn", "An unverified shared-service reservation exists."))
+    except OSError:
+        issues.append(("warn", "Shared-service reservations could not be inspected."))
+
+    for resource in resources:
+        resource["reserved_by"] = (", ".join(sorted(set(borrowers))) or "—") if resource["name"] in (
+            "PostgreSQL", "Backend API") else "—"
+    branches = []
+    checkouts = [(name, root, name) for name, root in roots.items()]
+    checkouts.append(("frank release", bp.frank_checkout(roots), "mobile"))
+    seen = {str(root.resolve()) for _, root, _ in checkouts}
+    for _, hub in _hub_dirs(bp):
+        if str(hub.resolve()) not in seen:
+            checkouts.append(("hub: " + hub.name, hub, "hub"))
+            seen.add(str(hub.resolve()))
+    for lease in leases:
+        root = Path(lease["identity"].get("root") or "/")
+        project = {"shared": "server", "auth": "mobile", "mobile": "mobile",
+                   "franksim": "mobile", "admin": "admin"}[lease["component"]]
+        if root != Path("/") and str(root.resolve()) not in seen and root.is_dir():
+            checkouts.append((project + ": " + root.name, root, project))
+            seen.add(str(root.resolve()))
+    for name, root, project in checkouts:
+        info = bp.startup.inspect(project, root, True, None)
+        sessions = sorted({("Frank" if l["component"] == "franksim" else
+                            "Codex" if l["identity"].get("simulator_owner") == "codex" else
+                            "This hub" if l["here"] else "Other hub")
+                 for l in leases if (l["identity"].get("root") == str(root.resolve()) or
+                                     l["hub"] == str(root.resolve())) and l["verified"]})
+        source = ""
+        if info.get("branch") == "detached" and project == "mobile":
+            state, head = bp.probe(root, "git", "--no-optional-locks", "rev-parse", "--verify",
+                                   "refs/remotes/origin/release/2.0")
+            if state == "ok" and head == info.get("head"):
+                source = "matches local origin/release/2.0"
+        branches.append(dict(name=name, root=str(root), branch=info.get("branch", "unknown"),
+                             head=info.get("head", "")[:8], checkout=info.get("checkout", "unknown"),
+                             dirty=info.get("dirty"), sessions=", ".join(sessions) or "—", source=source))
+    if any(b["name"] == "hub" and b["dirty"] for b in branches):
+        issues.append(("warn", "Hub checkout has uncommitted changes."))
+    return dict(resources=resources, leases=leases, branches=branches, issues=issues,
+                borrowers=sorted(set(borrowers)))
+
+
+def _tone_state(state):
+    return {"Running": "good", "Ready": "good", "Live lease": "good", "Stopped": "muted",
+            "No lease": "muted", "Unhealthy": "bad", "Conflict": "bad"}.get(state, "warn")
+
+
+def _shared_commands(report):
+    """Describe prerequisites only. Shutdown still performs its own checks."""
+    shared = [r for r in report["resources"] if r["name"] in ("PostgreSQL", "Backend API")]
+    if any(r["state"] in ("Conflict", "Unhealthy") for r in shared):
+        launch = "Blocked"
+    elif any(r["state"] == "Unknown" or r["access"] == "Preserve" for r in shared):
+        launch = "Unknown"
+    else:
+        launch = "Conditional"
+    local = [l for l in report["leases"] if l["here"] and l["component"] == "shared"]
+    borrowers = report["borrowers"] or any(l["here"] and l["component"] in
+                  ("auth", "mobile", "admin", "franksim") for l in report["leases"])
+    if any(r["state"] == "Conflict" for r in shared):
+        stop = "Blocked"
+    elif any(r["state"] == "Unknown" for r in shared):
+        stop = "Unknown"
+    elif borrowers:
+        stop = "Blocked"
+    elif len(local) == 1 and local[0]["shutdown_candidate"]:
+        stop = "Conditional"
+    elif any(r["access"] in ("Borrowable", "Preserve") for r in shared):
+        stop = "Blocked"
+    elif local:
+        stop = "Blocked"
+    else:
+        stop = "No session"
+    return launch, stop
+
+
+def _session_launch(report):
+    shared, _ = _shared_commands(report)
+    auth = next(r for r in report["resources"] if r["name"] == "Auth Emulator")
+    if shared == "Blocked" or auth["state"] == "Conflict":
+        return "Blocked"
+    if shared == "Unknown" or auth["access"] == "Preserve":
+        return "Unknown"
+    return "Conditional"
+
+
+def render(report, color=False, section=None):
+    def heading(s):
+        return paint(s, "info", color)
+    lines = [heading("BeerPassport workspace")]
+    if report["issues"]:
+        lines += [heading("Issues")]
+        lines += [paint(("! " if t == "warn" else "× ") + message, t, color)
+                  for t, message in sorted(report["issues"], key=lambda item: item[0] != "bad")]
+        lines.append("")
+    if section != "branches" and section != "owners":
+        rows = []
+        for r in report["resources"]:
+            access = r["access"]
+            rows.append([(r["name"], "info"), (r["state"], _tone_state(r["state"])),
+                         (r["owner"], "info"), (access, "borrow" if access == "Borrowable" else
+                          "good" if access == "Owned here" else "warn" if access == "Preserve" else "muted"),
+                         (r.get("reserved_by", "—"), "borrow"), (r["port"], "muted")])
+        lines += ["", heading("Services & simulators"), table(["Resource", "State", "Owner", "This hub", "Reserved by", "Port"], rows, color),
+                  "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
+    if section != "owners":
+        rows = [[(b["name"], "info"), (b["branch"] if section == "branches" or len(b["branch"]) <= 32 else b["branch"][:29] + "...", "warn" if b["dirty"] else "good" if b["checkout"] == "ok" else "warn"),
+                 (b["head"] or "—", "muted"), ("Modified" if b["dirty"] else "Clean" if b["dirty"] is False else b["checkout"], "warn" if b["dirty"] else "muted"),
+                 (b["sessions"], "info")] for b in report["branches"]]
+        lines += ["", heading("Branches & checkouts"), table(["Checkout", "Branch / HEAD", "Commit", "Tree", "Session"], rows, color),
+                  "Git branches have no inherent owner. Session labels come from verified controllers."]
+        if section == "branches":
+            lines += [f"  {b['name']}: {b['root']}" + (f" · {b['source']}" if b.get("source") else "")
+                      for b in report["branches"]]
+    if section == "owners":
+        rows = [[(l["component"], "info"), ("This hub" if l["here"] else "Other hub", "info"),
+                 (("Containers verified live" if l["component"] == "shared" else "Controller verified") if l["verified"] else
+                  f"Containers match / {l['container_state']}" if l["container_match"] else "Recorded / unverified", "good" if l["verified"] else "warn"),
+                 (l["hub"], "muted")] for l in report["leases"]]
+        lines += ["", heading("Lease records"), table(["Resource", "Hub", "Evidence", "Hub checkout"], rows, color),
+                  "Run ./bp status to see live service evidence.",
+                  "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
+    if section is None:
+        by_name = {r["name"]: r for r in report["resources"]}
+        frank = by_name["Frank iOS"]
+        mobile = by_name["Codex iOS"]
+        def stop(r):
+            return "Conditional" if r["access"] == "Owned here" else "Blocked" if r["access"] in ("Other hub", "Preserve") else "No session" if r["state"] == "No lease" else "Unknown"
+        def launch(r):
+            return ("Unknown" if r["access"] == "Preserve" else "In use" if r["state"] == "Live lease"
+                    else "Conditional" if r["state"] == "No lease" else "Blocked")
+        def tone(s):
+            return "good" if s == "Available" else "bad" if s == "Blocked" else "muted" if s in ("No session", "In use") else "warn"
+        shared_launch, shared_stop = _shared_commands(report)
+        session_launch = _session_launch(report)
+        auth = by_name["Auth Emulator"]
+        auth_up = "Blocked" if auth["state"] == "Conflict" else "Unknown" if auth["access"] == "Preserve" else "Conditional"
+        commands = [("./bp status", "Available", "Available"),
+                    ("./bp franksim status", "Available", "Available"),
+                    ("./bp franksim", session_launch if session_launch != "Conditional" else launch(frank),
+                     session_launch if session_launch != "Conditional" else launch(frank)),
+                    ("./bp franksim stop", stop(frank), stop(frank)),
+                    ("./bp up shared", shared_launch, shared_launch),
+                    ("./bp down --owned shared", shared_stop, shared_stop),
+                    ("./bp up auth", auth_up, auth_up),
+                    ("./bp up mobile", session_launch if session_launch != "Conditional" else launch(mobile),
+                     session_launch if session_launch != "Conditional" else launch(mobile)),
+                    ("./bp down --owned mobile", stop(mobile), stop(mobile))]
+        rows = [[(cmd, "info"), (f, tone(f)), (c, tone(c))] for cmd, f, c in commands]
+        lines += ["", heading("Commands from this hub"), table(["Command", "Frank", "Codex"], rows, color),
+                  "Both callers have the same checkout rights. Conditional commands recheck at execution."]
+    if report["issues"]:
+        if any(t == "bad" for t, _ in report["issues"]):
+            lines.append("Next: inspect conflicting controllers or projects with ./bp status --owners. Preserve resources.")
+        else:
+            lines.append("Next: inspect ./bp status --owners and ./bp franksim status before changing services.")
+    elif section is None:
+        lines += ["", "No issues detected by local checks. App sign-in and remote branches are unchecked."]
+    return "\n".join(lines)
+
+
+def frank_render(report, color=False):
+    def heading(s):
+        return paint(s, "info", color)
+    names = ("PostgreSQL", "Backend API", "Auth Emulator", "Frank iOS")
+    rows = [[(r["name"], "info"), (r["state"], _tone_state(r["state"])),
+             (r["owner"], "info"), (r["access"], "borrow" if r["access"] == "Borrowable" else "muted")]
+            for r in report["resources"] if r["name"] in names]
+    branch = next(b for b in report["branches"] if b["name"] == "frank release")
+    sessions = [l for l in report["leases"] if l["component"] == "franksim"]
+    session = sessions[0] if len(sessions) == 1 else None
+    device = next(r for r in report["resources"] if r["name"] == "Frank iOS")
+    launch = _session_launch(report)
+    if launch == "Conditional":
+        launch = ("Unknown" if device["access"] == "Preserve" else "In use" if device["state"] == "Live lease" else
+                  "Conditional" if device["state"] == "No lease" else "Blocked")
+    identity = session["identity"] if session else {}
+    controller = ("This hub" if session["here"] else "Other hub") if session and session["verified"] else "Unverified"
+    lines = [heading("Frank simulator"), "", heading("Session & dependencies"),
+             table(["Resource", "State", "Owner", "This hub"], rows, color),
+             f"Controller: {controller}",
+             f"Device: {identity.get('model', 'unknown')} · Metro: {identity.get('metro_port', 'unknown')}",
+             f"Mode: {identity.get('mode', 'unknown')}" +
+             (f" · Account: {identity['account']}" if identity.get("account") else ""), "",
+             heading("Release checkout"), f"Path: {branch['root']}",
+             f"Git: {branch['branch']} @ {branch['head'] or 'unknown'} · {branch['checkout']}",
+             "App health and sign-in: not verified", "",
+             "Commands", "  ./bp franksim status   Available",
+             "  ./bp franksim          " + launch,
+             "  ./bp franksim stop     " + ("Conditional" if device["access"] == "Owned here" else
+                                              "No session" if device["state"] == "No lease" else "Blocked"),
+             "  Stop rechecks ownership and preserves borrowed services.",
+             "  ./bp status --owners   Inspect controller leases"]
+    if session:
+        lines.insert(2, f"Controller checkout: {session['hub']}")
+    if report["issues"]:
+        lines += ["", heading("Workspace issues")] + [paint("! " + msg, tone, color) for tone, msg in report["issues"]]
+    return "\n".join(lines)
