@@ -52,6 +52,18 @@ def descendant(child, parent):
     return False
 
 
+def pid_state(pid):
+    if type(pid) is not int or pid <= 0:
+        return "PID unknown"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return "PID exited"
+    except OSError:
+        return "PID not verified"
+    return "PID exists, identity unverified"
+
+
 def _directory_hash(directory):
     digest = hashlib.sha256()
     for file in sorted(directory.rglob("*")):
@@ -96,6 +108,7 @@ def evidence(bp, roots):
                        Path((directory / "gitdir").read_text().strip()).parent)
                 item = dict(component=component, hub=str(hub), run_id=record.get("run_id"),
                             manager_pid=record.get("manager_pid"), state=record.get("state"),
+                            pid_state=pid_state(record.get("manager_pid")),
                             root=record.get("identity", {}).get("root") if isinstance(record.get("identity"), dict) else None,
                             record_hash=hashlib.sha256(path.read_bytes()).hexdigest())
                 if component == "auth":
@@ -170,18 +183,34 @@ def bp_dashboard_manager(bp, directory, record):
 
 
 def describe(p):
+    controller = p.get("controller")
+    export = p["saved_export"]
     lines = ["Auth recovery plan", "Plan: " + p["id"],
              "Endpoint: " + p["endpoint"] + (" responding" if p["responding"] else " unverified"),
-             "Process: " + str(p["process"]), "Recorded controller: " + str(p["controller"]),
-             "Saved export: " + str(p["saved_export"]), "Recovery export: " + str(p.get("recovery_export")),
-             "Possible borrowers: " + str(p["borrowers"]),
-             "Back up live Auth to a private hub Git metadata directory before stopping.",
+             "Listener: " + ("observed" if p.get("process") else "not verified"),
+             ("Recorded controller: " + str(controller.get("hub")) + " · " +
+              ("process observed" if p.get("manager") else "process not verified")) if controller
+             else "Recorded controller: none or ambiguous",
+             "Saved export: " + export.get("state", "unknown") + " · " + export.get("path", "unknown"),
+             "Recovery export: " + ("preserved" if p.get("recovery_export") else "none recorded"),
+             "Possible borrowers:"]
+    lines += ["  " + str(b.get("component", "unknown")) + " · " +
+              str(b.get("hub") or b.get("owner") or b.get("record") or "unverified") +
+              " · " + str(b.get("state", "unverified")) +
+              (" · " + b["pid_state"] if b.get("pid_state") else "") for b in p["borrowers"]]
+    if not p["borrowers"]:
+        lines.append("  None recorded; unobserved clients may still exist.")
+    lines += [
+             "If approved and verified, back up live Auth to a private hub Git metadata directory before stopping.",
              "Restart only the verified controller using the new export. Verify endpoint and controller.",
              "Impact: Auth requests briefly fail during restart. Existing data remains in the backup."]
     lines.append("Keep an immutable backup and a separate working export for future launches.")
     lines += ["Blocked: " + b for b in p["blockers"]]
     if not p["blockers"]:
-        lines.append("Apply with ./bp fix repair auth --apply " + p["id"])
+        if p.get("owner_selected"):
+            lines.append("Auth restart requires an updated CLI in the owning checkout. Owner selection supports planning only.")
+        else:
+            lines.append("Apply with ./bp fix repair auth --apply " + p["id"])
     return "\n".join(lines)
 
 

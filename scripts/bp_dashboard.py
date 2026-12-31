@@ -3,6 +3,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import subprocess
 
 COLORS = {"good": "92", "info": "96", "borrow": "95", "warn": "93",
           "bad": "91", "muted": "97"}
@@ -123,17 +124,19 @@ def collect(bp, roots):
     server_ok = bp._status_server_valid(roots["server"])
     snapshots = []
     projects = []
+    docker_diagnostics = []
     if server_ok:
         runtime = bp._shared_runtime(roots["server"])
         projects = [runtime["project"], f"beerpassport-frank-{os.getuid()}"]
         for project in projects:
             snapshots.append(bp._compose_snapshot(roots["server"], runtime["compose"], project,
                              allow_legacy_postgres=True, postgres_port=runtime["postgres_port"],
-                             api_port=runtime["api_port"]))
+                             api_port=runtime["api_port"], diagnostics=docker_diagnostics))
     if not server_ok:
         issues.append(("warn", "Server checkout identity could not be verified; shared services were not inspected."))
     elif any(snapshot is None for snapshot in snapshots):
-        issues.append(("warn", "Docker inspection was incomplete. Shared service ownership may be unknown."))
+        issues.append(("warn", "Docker inspection was incomplete. Shared service ownership may be unknown. " +
+                       " ".join(dict.fromkeys(docker_diagnostics))))
 
     shared_leases = [lease for lease in leases if lease["component"] == "shared"]
     complete = server_ok and all(snapshot is not None for snapshot in snapshots)
@@ -243,18 +246,19 @@ def collect(bp, roots):
             state, owner, access = "Conflict", "Conflict", "Preserve"
             issues.append(("bad", f"Multiple verified {name} controllers exist. Preserve them."))
         elif component == "auth" and auth and not live:
-            state, owner, access = "Responding", "Stale record" if stale else "Unverified" if records else "Unmanaged", "Reuse candidate"
+            state, owner, access = "Responding", "Stale record" if stale else "Unverified" if records else "Unmanaged", "Preserve"
             if records:
                 issues.append(("warn", "Auth endpoints respond. Its controller record is " +
                                ("stale." if stale else "unverified.") + " Compatibility remains a launch-time check."))
         elif len(records) != len(live) or any(l["state"] == "stopping" for l in live):
             state, owner, access = ("Stale record", "Exited", "Preserve") if stale else ("Unknown", "Unknown", "Preserve")
         elif component == "auth":
-            state = "Responding" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
+            port_state = bp._port_state(port) if not auth else "busy"
+            state = "Responding" if auth else "Unknown" if live or port_state != "free" else "Stopped"
             owner = ("This hub" if live[0]["here"] else "Other hub") if live else "Unknown" if auth else "—"
-            access = ("Owned here" if live and live[0]["here"] else "Reuse candidate") if auth else "Preserve" if live else "—"
+            access = ("Owned here" if live and live[0]["here"] else "Other hub" if live else "Preserve") if auth else "Preserve" if live else "—"
         else:
-            state = "Launcher live" if live else "Unknown" if bp._port_state(port) == "busy" else "No lease"
+            state = "Launcher live" if live else "No lease" if bp._port_state(port) == "free" else "Unknown"
             owner = ("This hub" if live[0]["here"] else "Other hub") if live else "—"
             access = ("Owned here" if live[0]["here"] else "Other hub") if live else "—"
         resources.append(dict(name=name, state=state, owner=owner, access=access, port=str(port)))
@@ -284,10 +288,13 @@ def collect(bp, roots):
             issues.append(("warn", f"{label}: device or controller ownership is unverified."))
     for lease in leases:
         if lease["invalid"] or (lease["component"] != "shared" and not lease["verified"]):
+            from importlib import import_module
+            fix = import_module(".bp_fix", __package__) if __package__ else import_module("bp_fix")
+            command = fix.owner_command(lease, "./bp fix inspect " + lease["component"])
             if _pid_exited(lease["record"]):
-                issues.append(("warn", f"{lease['component']} controller has exited. Inspect its record with ./bp fix inspect {lease['component']}."))
+                issues.append(("warn", f"{lease['component']} controller has exited. Inspect with {command}."))
             else:
-                issues.append(("warn", f"{lease['component']} has an unverified controller record. Inspect ./bp fix inspect {lease['component']}."))
+                issues.append(("warn", f"{lease['component']} has an unverified controller record. Inspect with {command}."))
     if any(d.get("state") == "unknown" for d in devices):
         issues.append(("warn", "An iOS ownership record could not be verified."))
     if any(d.get("owner") not in ("frank", "codex", None) for d in devices):
@@ -345,7 +352,23 @@ def collect(bp, roots):
     if any(b["name"] == "hub" and b["dirty"] for b in branches):
         issues.append(("warn", "Hub checkout has uncommitted changes."))
     return dict(resources=resources, leases=leases, branches=branches, issues=issues,
+                cli_version=checkout_version(bp),
                 borrowers=sorted(set(borrowers)), provenance=provenance)
+
+
+def checkout_version(bp):
+    """Compare local refs only. Fetching is an explicit user operation."""
+    try:
+        def git(*args):
+            result = subprocess.run(["git", "--no-optional-locks", *args], cwd=bp.HUB,
+                       capture_output=True, text=True, timeout=3, check=False)
+            return result.stdout.strip() if result.returncode == 0 else None
+        head = git("rev-parse", "HEAD")
+        upstream = git("rev-parse", "--verify", "refs/remotes/origin/main")
+        behind = git("rev-list", "--count", "HEAD..refs/remotes/origin/main") if head and upstream else None
+        return dict(head=head, origin_main=upstream, behind=behind)
+    except (OSError, subprocess.SubprocessError):
+        return dict(head=None, origin_main=None, behind=None)
 
 
 def _tone_state(state):
@@ -449,6 +472,14 @@ def render(report, color=False, section=None):
     def heading(s):
         return paint(s, "info", color)
     lines = [heading("BeerPassport workspace")]
+    version = report.get("cli_version")
+    if version:
+        head = (version.get("head") or "unknown")[:8]
+        behind = version.get("behind")
+        lines.append(f"CLI checkout: {head} · " +
+                     (f"{behind} commit(s) behind local origin/main" if behind and behind != "0" else
+                      "matches or includes local origin/main" if behind == "0" else "upstream unknown"))
+        lines.append("Remote freshness unchecked. Fetch origin explicitly to refresh the comparison.")
     if report["issues"]:
         lines += [heading("Issues")]
         lines += [paint(("! " if t == "warn" else "× ") + message, t, color)
@@ -495,6 +526,7 @@ def render(report, color=False, section=None):
                  (l["hub"], "muted")] for l in report["leases"]]
         lines += ["", heading("Lease records"), table(["Resource", "Hub", "Evidence", "Hub checkout"], rows, color),
                   "Run ./bp status to see live service evidence.",
+                  "Run ./bp fix for commands in each record's owning checkout.",
                   "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
     if section is None:
         rows = [[(cmd, "info"), (result, "good" if result in ("Available", "Already running") else

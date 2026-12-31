@@ -86,8 +86,8 @@ def frank_text(lease, devices):
 
 HELP = {
     "fix": ("Inspect local issues and recommended repairs.",
-            "./bp fix | ./bp fix inspect auth | ./bp fix repair auth --plan",
-            "Inspection and plans are read-only. Repair, resume and archive apply require interactive approval."),
+            "./bp fix | ./bp fix reset --plan | ./bp fix repair auth --plan",
+            "Use ./bp --owner-hub <checkout> fix inspect auth to inspect a peer record. Plans are read-only. Apply requires interactive approval."),
     "status": ("Inspect the hub and local launch readiness.",
                "./bp status | ./bp status --branches | ./bp status --owners | ./bp status --json",
                "Read-only local checks. No fetch, startup or shutdown. Redirected output retains legacy JSON lines."),
