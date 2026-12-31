@@ -19,8 +19,8 @@ def inspect(report, component):
         evidence = ("verified live" if l["verified"] else
                     f"container match / {l['container_state']}" if l["container_match"] else "unverified")
         lines.append(f"  Hub: {l['hub']} · {evidence}")
-    if component == "auth" and resources["Auth Emulator"]["state"] == "Ready":
-        lines.append("  Auth endpoints respond. Compatible reuse does not grant shutdown rights.")
+    if component == "auth" and resources["Auth Emulator"]["state"] == "Responding":
+        lines.append("  Auth endpoints respond. Emulator compatibility and shutdown ownership are unverified.")
     lines.append(f"  Repair plan: ./bp fix repair {component} --plan")
     return "\n".join(lines)
 

@@ -33,7 +33,9 @@ with `NO_COLOR` set. Use `--human` for the same plain output in a pipe.
 Command results describe observed resources and include a reason. An already
 running simulator can be used even when a dependency's controller record is
 stale. The launcher still rechecks the release and device when invoked.
-Auth endpoint readiness and shutdown ownership are reported separately.
+Auth endpoint responses and shutdown ownership are reported separately.
+The probe checks HTTP responses and application configuration, which does not
+establish emulator compatibility. A reuse candidate needs launch-time checks.
 
 ### Diagnostics and force shutdown
 
@@ -50,7 +52,10 @@ Preserve stale records until the associated resources have been independently
 accounted for.
 
 Force shutdown supports the current hub's verified shared containers only.
-The plan lists exact container IDs and possible borrowers. Execution requires
+The plan requires an exact verified container set and no active or unresolved
+Auth, mobile, Admin, Frank, simulator or shared-reservation dependencies.
+Occupied dependency ports and unreadable ownership records also block it.
+Execution requires
 an interactive terminal and the user to type the displayed confirmation.
 Codex must obtain explicit approval for the specific plan before execution.
 The command revalidates the plan under the admission and lifecycle locks.

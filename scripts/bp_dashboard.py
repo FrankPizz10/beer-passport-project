@@ -233,16 +233,16 @@ def collect(bp, roots):
             state, owner, access = "Conflict", "Conflict", "Preserve"
             issues.append(("bad", f"Multiple verified {name} controllers exist. Preserve them."))
         elif component == "auth" and auth and not live:
-            state, owner, access = "Ready", "Stale record" if stale else "Unverified" if records else "Unmanaged", "Reuse"
+            state, owner, access = "Responding", "Stale record" if stale else "Unverified" if records else "Unmanaged", "Reuse candidate"
             if records:
-                issues.append(("warn", "Auth responds correctly. Its controller record is " +
-                               ("stale." if stale else "unverified.") + " Reuse is available."))
+                issues.append(("warn", "Auth endpoints respond. Its controller record is " +
+                               ("stale." if stale else "unverified.") + " Compatibility remains a launch-time check."))
         elif len(records) != len(live) or any(l["state"] == "stopping" for l in live):
             state, owner, access = ("Stale record", "Exited", "Preserve") if stale else ("Unknown", "Unknown", "Preserve")
         elif component == "auth":
-            state = "Ready" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
+            state = "Responding" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
             owner = ("This hub" if live[0]["here"] else "Other hub") if live else "Unknown" if auth else "—"
-            access = ("Owned here" if live and live[0]["here"] else "Borrowable") if auth else "Preserve" if live else "—"
+            access = ("Owned here" if live and live[0]["here"] else "Reuse candidate") if auth else "Preserve" if live else "—"
         else:
             state = "Launcher live" if live else "Unknown" if bp._port_state(port) == "busy" else "No lease"
             owner = ("This hub" if live[0]["here"] else "Other hub") if live else "—"
@@ -427,9 +427,9 @@ def actions(report):
         ("./bp down --owned shared", "Eligible" if stop == "Conditional" else stop,
          "Rechecks ownership and borrowers" if stop == "Conditional" else "Ownership or borrowers prevent shutdown"
          if stop == "Blocked" else "Inspect shared ownership" if stop == "Unknown" else "No local owned stack"),
-        ("./bp up auth", "Reuse" if auth["state"] == "Ready" and auth["access"] in ("Reuse", "Owned here", "Borrowable") else
+        ("./bp up auth", "Check at launch" if auth["state"] == "Responding" else
          "Blocked" if auth["state"] == "Conflict" else "Check at launch",
-         "Auth endpoints respond" if auth["state"] == "Ready" else "Checks Auth identity"),
+         "Endpoints respond; emulator compatibility is unverified" if auth["state"] == "Responding" else "Checks Auth identity"),
         ("./bp up mobile", mobile, mobile_why),
         ("./bp down --owned mobile", ms, ms_why),
         ("./bp fix", "Available", "Read-only diagnostics and recommendations"),
