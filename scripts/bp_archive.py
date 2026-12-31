@@ -26,9 +26,16 @@ def plan(bp, roots, component):
     if bp.validate_repo({repo: root}, repo):
         raise ValueError("Checkout repository identity is unverified")
     current = bp._identity(root, component, identity.get("mode", "normal"))
-    keys = ("root", "revision", "device", "inode")
-    if not current or any(current.get(k) is None or current.get(k) != identity.get(k) for k in keys):
-        raise ValueError("Checkout identity changed or cannot be verified")
+    # A Git commit can advance while the same checkout remains in place.
+    # Archival also verifies the recorded configuration and resource evidence below.
+    # Filesystem identity changes remain blocked, including remounted volumes.
+    keys = ("root", "device", "inode")
+    changed = [k for k in keys if not current or current.get(k) is None or
+               identity.get(k) is None or current.get(k) != identity.get(k)]
+    if changed:
+        raise ValueError("Checkout identity changed or cannot be verified: " + ", ".join(changed))
+    if not current.get("revision"):
+        raise ValueError("Checkout revision cannot be verified")
     recorded = record.get("resource_evidence")
     if not isinstance(recorded, dict):
         raise ValueError("No recorded resource evidence; legacy records require manual inspection")
@@ -69,7 +76,8 @@ def plan(bp, roots, component):
     if not resources.checkout_cwds_absent(root):
         raise ValueError("Checkout process inventory is active or unavailable")
     evidence = dict(component=component, path=str(path), record_hash=hashlib.sha256(raw).hexdigest(),
-                    checkout=str(root), ports=recorded["ports"], config_hash=recorded["config_hash"],
+                    checkout=str(root), revision=current["revision"], ports=recorded["ports"],
+                    config_hash=recorded["config_hash"],
                     limitations="Process groups, checkout working directories, listeners and simulator inventory are checked. "
                                 "Detached processes outside these observations cannot be identified; legacy records are blocked.")
     return dict(evidence, id=hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16])

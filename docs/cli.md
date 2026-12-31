@@ -41,6 +41,8 @@ establish emulator compatibility. A reuse candidate needs launch-time checks.
 
 ```bash
 ./bp fix
+./bp fix reset --plan
+./bp --owner-hub /absolute/path/to/owning/hub fix archive auth --plan
 ./bp fix inspect auth
 ./bp fix repair auth --plan
 ./bp fix repair auth --apply <plan-id>
@@ -80,16 +82,34 @@ stop only after ownership and borrowers are verified. Archive a stale record
 only when the archive plan establishes resource absence. Preserve the original
 backup and pending state throughout. Do not delete records or kill unknown PIDs.
 
+The worklist uses `--owner-hub` to select a checkout belonging to the same
+Git repository. This runs the current CLI against that checkout's records
+without switching branches or requiring its older CLI to support recovery.
+Selection supports inspection, archive, guarded shutdown and simulator stop.
+Auth restart and resume require an updated CLI in the owning checkout.
+An absent or unverified checkout blocks selection. The reset plan is read-only
+and lists dependencies in shutdown order. It cannot authorize a bulk reset.
+
 Archival moves the original record into a private Git metadata directory after
 interactive approval and checks for absent resources. Stopped containers still
-count as resources. The plan checks the recorded checkout revision and file
-identity, configuration fingerprint, actual ports, controller and child
+count as resources. The plan checks the checkout path and filesystem
+identity, current Git revision, configuration fingerprint, actual ports, controller and child
 process group, checkout working directories and simulator inventory. Shared
 records also require the recorded containers and Compose project to be absent.
 Legacy records without resource evidence are blocked. Detached processes
 outside the recorded group and checkout cannot be identified by these checks.
 Unknown or orphaned processes require inspection and are never stopped or
 archived automatically.
+
+A normal Git advance permits archival when the path, device and inode still
+match and all resource and configuration checks pass. The current revision
+is included in the plan so an advance after planning invalidates approval.
+A changed device or inode remains blocked.
+
+The CLI checkout version in status compares HEAD with the locally stored
+`origin/main` reference. Run `git fetch origin` explicitly in the hub to
+refresh that reference, then inspect status again. Fetching does not update
+the active branch. Review the branch before deciding how to integrate changes.
 
 Force shutdown supports the current hub's verified shared containers only.
 The plan requires an exact verified container set and no active or unresolved

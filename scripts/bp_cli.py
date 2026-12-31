@@ -1,5 +1,6 @@
 """Thin, repository-local BeerPassport command dispatcher."""
 import os
+import errno
 import json
 import time
 import uuid
@@ -224,15 +225,13 @@ def _identity(root, component, mode):
 
 
 def _port_state(port):
-    sock = socket.socket()
-    sock.settimeout(.2)
     try:
-        sock.connect(("127.0.0.1", port))
-        return "busy"
+        with socket.socket() as sock:
+            sock.settimeout(.2)
+            result = sock.connect_ex(("127.0.0.1", port))
+            return "busy" if result == 0 else "free" if result == errno.ECONNREFUSED else "unknown"
     except OSError:
-        return "free"
-    finally:
-        sock.close()
+        return "unknown"
 
 
 def _shared_runtime(root):
@@ -281,10 +280,21 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
     try:
         result = subprocess.run(cmd, cwd=root, capture_output=True, text=True,
                                 timeout=5, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return fail("Docker Compose container listing is unavailable")
+    except FileNotFoundError:
+        return fail("Docker CLI is missing from PATH. Check command -v docker.")
+    except subprocess.TimeoutExpired:
+        return fail("Docker Compose timed out. Check docker info and Docker Desktop.")
+    except OSError:
+        return fail("Docker CLI could not run. Check its executable and permissions.")
     if result.returncode != 0:
-        return fail(f"Docker Compose container listing failed (exit {result.returncode})")
+        detail = result.stderr.lower()
+        if "permission denied" in detail or "operation not permitted" in detail:
+            return fail("Docker access was denied. Check the current execution environment and Docker socket permissions with docker info.")
+        if "cannot connect" in detail or "connection refused" in detail or "no such file or directory" in detail:
+            return fail("Docker daemon or context is unavailable. Check docker context show and docker info.")
+        if "is not a docker command" in detail or "unknown command" in detail:
+            return fail("Docker Compose is unavailable. Check docker compose version.")
+        return fail(f"Docker Compose listing failed (exit {result.returncode}). Check docker compose version and docker info.")
     output = result.stdout.strip()
     if not output:
         return []
@@ -353,7 +363,8 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
             if legacy_bytes_match:
                 config_identity = "recognized-legacy-postgres"
             elif config_paths == [legacy_config] and service == "postgres":
-                return fail(f"container {cid}: legacy PostgreSQL Compose file does not match the tracked local definition")
+                return fail(f"container {cid}: legacy PostgreSQL Compose file does not match the tracked local definition. "
+                            "Compare docker-compose.yml with docker-compose.local.yml in the server checkout; preserve the container.")
             else:
                 return fail(f"container {cid}: Compose config-file identity is not recognized for this service")
         if service == "api" and config_identity != "current":
@@ -1388,8 +1399,57 @@ def _human_status(report):
 
 
 def main(argv=None):
+    global GIT_DIR, RUNS, LOCKS, SELECTED_HUB
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] != "--owner-hub":
+        return _main(args)
+    if len(args) < 3:
+        print("Usage: ./bp --owner-hub <checkout> <inspection or guarded recovery command>", file=sys.stderr)
+        return 2
+    hub = Path(args[1]).expanduser().resolve()
+    command = args[2:]
+    allowed = (command in (["status"], ["status", "--human"], ["status", "--owners"],
+                           ["fix"], ["fix", "reset", "--plan"], ["franksim", "stop"], ["franksim", "status"])
+               or (len(command) == 3 and command[:2] == ["down", "--owned"] and
+                   command[2] in ("shared", "auth", "mobile", "admin"))
+               or (len(command) in (3, 4) and command[:2] == ["down", "--force"] and command[2] == "shared")
+               or (len(command) >= 3 and command[0] == "fix" and
+                   ((command[1] == "inspect" and len(command) == 3) or
+                    (command[1] in ("repair", "archive") and len(command) in (4, 5)
+                     and (command[2] != "auth" or command[1] != "repair" or command[3] == "--plan")))))
+    if not allowed:
+        print("bp: owner selection supports inspection and guarded recovery only", file=sys.stderr)
+        return 2
+    try:
+        matches = [directory for directory, checkout in bp_dashboard._hub_dirs(sys.modules[__name__])
+                   if checkout.resolve() == hub]
+        if len(matches) != 1 or not (hub / ".git").exists() or validate_repo({"hub": hub}, "hub"):
+            raise ValueError("Owning hub is absent or does not belong to this repository")
+        directory = matches[0]
+        gitfile = hub / ".git"
+        actual = ((hub / gitfile.read_text().strip().removeprefix("gitdir: ")).resolve()
+                  if gitfile.is_file() else gitfile.resolve())
+        if actual != directory.resolve():
+            raise ValueError("Owning hub metadata does not match its checkout")
+    except (OSError, ValueError) as error:
+        print("bp: " + str(error), file=sys.stderr)
+        return 3
+    previous = GIT_DIR, RUNS, LOCKS, SELECTED_HUB
+    try:
+        GIT_DIR, RUNS, LOCKS, SELECTED_HUB = directory, directory / "bp-runs", directory / "bp-locks", hub
+        return _main(command)
+    finally:
+        GIT_DIR, RUNS, LOCKS, SELECTED_HUB = previous
+
+
+SELECTED_HUB = None
+
+
+def _main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     roots = roots_from_env()
+    if SELECTED_HUB is not None:
+        roots["hub"] = SELECTED_HUB
     def show_help(command=None):
         color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
         print(bp_views.color_help(bp_views.help_text(command), color))

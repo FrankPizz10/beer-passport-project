@@ -179,7 +179,7 @@ class DashboardTests(unittest.TestCase):
     def test_healthy_auth_with_exited_controller_is_reusable(self):
         report = self.evidence([[], []], [{"auth": {"manager_pid": 99999999, "valid": False}}])
         auth = next(r for r in report["resources"] if r["name"] == "Auth Emulator")
-        self.assertEqual((auth["state"], auth["owner"], auth["access"]), ("Responding", "Stale record", "Reuse candidate"))
+        self.assertEqual((auth["state"], auth["owner"], auth["access"]), ("Responding", "Stale record", "Preserve"))
 
     def test_legacy_config_never_grants_shutdown_or_live_ownership(self):
         snapshot = self.shared()
