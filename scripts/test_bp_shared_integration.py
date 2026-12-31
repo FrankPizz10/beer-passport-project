@@ -207,6 +207,7 @@ volumes:
         with patch.object(bp_cli, "RUNS", self.runs), patch.object(bp_cli, "LOCKS", self.locks), \
                 patch.object(bp_cli, "IOS_OWNERS", self.ownership / "ios-owners"), \
                 patch.object(bp_cli, "COMMON_GIT_DIR", self.ownership / "git-common"), \
+                patch.object(bp_cli.bp_provenance, "build_environment", return_value=dict(os.environ)), \
                 patch.object(bp_cli, "_shared_runtime", return_value=settings):
             if operation == "up":
                 return bp_cli._service_up("shared", self.roots)

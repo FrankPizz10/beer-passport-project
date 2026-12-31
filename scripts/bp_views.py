@@ -87,7 +87,7 @@ def frank_text(lease, devices):
 HELP = {
     "fix": ("Inspect local issues and recommended repairs.",
             "./bp fix | ./bp fix inspect auth | ./bp fix repair auth --plan",
-            "Read-only diagnostics and repair plans. No resources or records are changed."),
+            "Inspection and plans are read-only. Repair, resume and archive apply require interactive approval."),
     "status": ("Inspect the hub and local launch readiness.",
                "./bp status | ./bp status --branches | ./bp status --owners | ./bp status --json",
                "Read-only local checks. No fetch, startup or shutdown. Redirected output retains legacy JSON lines."),
@@ -131,7 +131,7 @@ HELP = {
 
 
 SYNTAX = {
-    "fix": "bp fix [inspect <component> | repair <component> --plan]",
+    "fix": "bp fix [inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | resume auth --plan|--apply <plan-id> | archive <component> --plan|--apply <plan-id>]",
     "status": "bp status [--human|--json]",
     "franksim": "bp franksim [18|18p|18pm|17e] [login] | bp franksim status [--human|--json] | bp franksim stop",
     "launch": "bp launch status [--json]",
@@ -153,7 +153,7 @@ def color_help(text, enabled=False):
         return text
     headings = {"Start here", "Simulators and services", "Checks and tools", "Project and help",
                 "Quick commands", "Choose a device", "Sign-in", "Examples:", "Effects:"}
-    return "\n".join(f"\033[34m{line}\033[0m" if line in headings else line for line in text.split("\n"))
+    return "\n".join(f"\033[96m{line}\033[0m" if line in headings else line for line in text.split("\n"))
 
 
 def help_text(command=None):

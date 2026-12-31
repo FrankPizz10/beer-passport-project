@@ -43,13 +43,53 @@ establish emulator compatibility. A reuse candidate needs launch-time checks.
 ./bp fix
 ./bp fix inspect auth
 ./bp fix repair auth --plan
+./bp fix repair auth --apply <plan-id>
+./bp fix resume auth --plan
+./bp fix resume auth --apply <plan-id>
+./bp fix archive <component> --plan
+./bp fix archive <component> --apply <plan-id>
 ./bp down --force shared --plan
 ./bp down --force shared --execute <plan-id>
 ```
 
-`fix` and repair plans are read-only. Automatic lease repair is unsupported.
-Preserve stale records until the associated resources have been independently
-accounted for.
+`fix` and plan commands are read-only. Auth repair requires an interactive
+approval of the displayed plan ID. It checks the controller, listener ancestry,
+borrowers and simulator inventory, exports live Auth into a private Git metadata
+directory, rechecks evidence and restarts the verified controller using that
+export. It stops if any check is uncertain. Recovery briefly interrupts Auth
+requests. Keep the backup until the restored data has been verified. A separate
+working export is used for subsequent launches and updated on clean emulator
+exit. The original recovery backup remains untouched. The existing bp manager owns the
+replacement. Its PID, guard and both listener ancestries must match before the
+working export is published. Startup failures retain the previous pointer and
+a private pending record with the backup. The manager emits only fixed diagnostic
+categories for Firebase output.
+
+### Recovering after a failed restart
+
+Keep the hub worktree and private Git metadata intact. Inspect
+`./bp fix resume auth --plan` from the same hub and mobile checkout. The plan
+can start the saved working export when resources are absent, finalize a
+verified replacement, or cancel a pending recovery when the original controller
+is still verified healthy. Review the action and use
+`./bp fix resume auth --apply <plan-id>` interactively only when approved.
+
+An unverified live process, occupied port, changed pointer, or unresolved lease
+blocks resume. Ask the session owner to inspect it. Use the owning hub's normal
+stop only after ownership and borrowers are verified. Archive a stale record
+only when the archive plan establishes resource absence. Preserve the original
+backup and pending state throughout. Do not delete records or kill unknown PIDs.
+
+Archival moves the original record into a private Git metadata directory after
+interactive approval and checks for absent resources. Stopped containers still
+count as resources. The plan checks the recorded checkout revision and file
+identity, configuration fingerprint, actual ports, controller and child
+process group, checkout working directories and simulator inventory. Shared
+records also require the recorded containers and Compose project to be absent.
+Legacy records without resource evidence are blocked. Detached processes
+outside the recorded group and checkout cannot be identified by these checks.
+Unknown or orphaned processes require inspection and are never stopped or
+archived automatically.
 
 Force shutdown supports the current hub's verified shared containers only.
 The plan requires an exact verified container set and no active or unresolved
@@ -252,3 +292,35 @@ as a recovery shortcut.
 ### Manual orphan reconciliation
 
 An interrupted manager can leave a durable lease while a launcher or containers remain alive. Treat the lease as an ownership reservation: do not delete it to make `up` succeed, and do not signal any PID or process group recovered from it. Inspect `./bp status`, `./bp services`, and live process/container identities using read-only operating system and Docker inspection. For shared Compose, verify project labels, full container IDs, configured ports and volume identity. For mobile/admin, identify the launcher through live process ancestry and check local service dependencies. Use only a live verified control channel or an operator-held process handle to stop work; stop admin before an Auth Emulator owner. If identity is uncertain, leave resources and lease intact until identity can be established or the machine restarts. After independently confirming the exact owned resources are absent, archive/remove only that component's stale lease as a reviewed maintenance action, then retry `bp up`. Process-group containment is best effort: descendants may create another session/group or outlive the launcher, so group signaling does not prove every descendant stopped.
+
+### Backend image provenance
+
+The local Compose build accepts VCS_REF, BP_BUILD_DIRTY and
+BP_BUILD_FINGERPRINT. `./bp up shared` supplies these values when starting a
+new stack. Existing images and containers are preserved. The dashboard reads
+the running container's image ID and the image creation time and labels. It
+reports matching, different, untracked or unexpected evidence against the
+configured server checkout. Labels are build assertions and do not establish
+cryptographic attestation. A matching dirty build includes the input fingerprint.
+
+The server PR providing `scripts/local-build-provenance.cjs` and the Compose
+labels must be merged before the hub can start a new local stack with provenance.
+A different or untracked image requires a separately coordinated rebuild when
+no sessions depend on it. Status and diagnostics never rebuild images.
+
+### Isolated Firebase persistence check
+
+The opt-in test uses a unique demo project, temporary HOME and loopback ports.
+It exercises Firebase export-on-exit and two reimports without using the
+shared Auth service. Run it with an installed Firebase CLI and the mobile
+runtime.
+
+```bash
+BP_RUN_FIREBASE_INTEGRATION=1 BP_FIREBASE_BIN=/absolute/path/to/firebase \
+  ./bp exec mobile -- python3 -B /absolute/path/to/scripts/test_bp_firebase_integration.py
+```
+
+The configured server checkout needs the provenance helper and Docker labels
+from server PR #96. The release branch and existing development checkout may
+still lack them until their owners update those checkouts. A new shared start
+fails with guidance in that case. Existing stacks are left alone.

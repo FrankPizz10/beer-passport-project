@@ -7,6 +7,8 @@ on:
       - scripts/bp_views.py
       - scripts/test_bp_views.py
       - scripts/bp_cli.py
+      - scripts/bp_*.py
+      - scripts/test_bp_*.py
       - scripts/franksim.py
       - scripts/test_bp_cli.py
       - scripts/test_franksim.py
@@ -25,6 +27,10 @@ jobs:
           persist-credentials: false
       - run: python3 -B scripts/test_startup.py
       - run: python3 -B scripts/test_bp_views.py
+      - run: python3 -B scripts/test_bp_dashboard.py
+      - run: python3 -B scripts/test_bp_guidance.py
+      - run: python3 -B scripts/test_bp_recovery.py
+      - run: python3 -B scripts/test_bp_review_recovery.py
       - run: python3 -B scripts/test_bp_cli.py
       - run: python3 -B scripts/test_franksim.py
       - run: BP_RUN_DOCKER_INTEGRATION=1 python3 -B scripts/test_bp_shared_integration.py
