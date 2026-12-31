@@ -19,7 +19,7 @@ class DashboardTests(unittest.TestCase):
         plain = dashboard.table(["State", "Owner"], rows, False)
         colored = dashboard.table(["State", "Owner"], rows, True)
         self.assertNotIn("\033", plain)
-        self.assertIn("\033[92mRunning\033[0m", colored)
+        self.assertIn("\033[32mRunning\033[0m", colored)
         import re
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
 

@@ -19,7 +19,7 @@ import sys
 if __package__:
     from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force, bp_provenance, bp_resources
+    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force, bp_provenance, bp_resources, bp_presentation
 else:  # direct execution of scripts/test_bp_cli.py
     import startup
     from startup import PROJECTS, is_expected_origin, probe
@@ -30,6 +30,7 @@ else:  # direct execution of scripts/test_bp_cli.py
     import bp_force
     import bp_provenance
     import bp_resources
+    import bp_presentation
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -1440,10 +1441,13 @@ def main(argv=None):
         return 2
     hub = Path(args[1]).expanduser().resolve()
     command = args[2:]
-    allowed = (command in (["status"], ["status", "--human"], ["status", "--owners"],
-                           ["fix"], ["fix", "reset", "--plan"], ["franksim", "stop"], ["franksim", "status"])
+    allowed = (command in (["status"], ["status", "--human"], ["status", "--json"], ["status", "--jsonl"], ["status", "--owners"],
+                           ["fix"], ["fix", "--json"], ["fix", "reset", "--plan"], ["fix", "reset", "--plan", "--json"],
+                           ["franksim", "stop"], ["franksim", "status"], ["franksim", "status", "--json"])
                or (len(command) == 3 and command[:2] == ["down", "--owned"] and
                    command[2] in ("shared", "auth", "mobile", "admin"))
+               or (len(command) == 4 and command[:2] == ["fix", "inspect"] and command[3] == "--json"
+                   and command[2] in bp_fix.COMPONENTS)
                or (len(command) in (3, 4) and command[:2] == ["down", "--force"] and command[2] == "shared")
                or (len(command) >= 3 and command[0] == "fix" and
                    ((command[1] == "inspect" and len(command) == 3) or
@@ -1483,7 +1487,7 @@ def _main(argv=None):
     if SELECTED_HUB is not None:
         roots["hub"] = SELECTED_HUB
     def show_help(command=None):
-        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+        color = bp_presentation.color_enabled()
         print(bp_views.color_help(bp_views.help_text(command), color))
     if args in (["--help"], ["-h"], ["help"]):
         show_help()
@@ -1522,16 +1526,14 @@ def _main(argv=None):
         report = _status_report(roots)
         print(json.dumps(report))
         return 0 if report["checkout"]["checkout"] == "ok" else 2
-    if (args in (["status", "--human"], ["status", "--branches"], ["status", "--owners"])
-            or (args == ["status"] and sys.stdout.isatty())):
+    if args in (["status"], ["status", "--human"], ["status", "--branches"], ["status", "--owners"]):
         report = bp_dashboard.collect(sys.modules[__name__], roots)
         section = args[1][2:] if len(args) == 2 and args[1] in ("--branches", "--owners") else None
-        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+        color = bp_presentation.color_enabled()
         print(bp_dashboard.render(report, color, section))
         hub = next(b for b in report["branches"] if b["name"] == "hub")
         return 0 if hub["checkout"] == "ok" else 2
-    if args in (["franksim", "status", "--json"], ["franksim", "status", "--human"]) or (
-            args == ["franksim", "status"] and sys.stdout.isatty()):
+    if args in (["franksim", "status"], ["franksim", "status", "--json"], ["franksim", "status", "--human"]):
         lease = _read_lease("franksim")
         devices = [row for row in _paired_ios_status()
                    if row.get("owner") == "frank" or row.get("state") == "unknown"]
@@ -1542,9 +1544,11 @@ def _main(argv=None):
                                   session_health="unknown")))
         else:
             report = bp_dashboard.collect(sys.modules[__name__], roots)
-            color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+            color = bp_presentation.color_enabled()
             print(bp_dashboard.frank_render(report, color))
         return 0
+    if args == ["franksim", "status", "--jsonl"]:
+        return franksim.main(sys.modules[__name__], ["status"], roots)
     if args and args[0] == "franksim":
         try:
             return franksim.main(sys.modules[__name__], args[1:], roots)
@@ -1552,7 +1556,7 @@ def _main(argv=None):
             print(f"bp: franksim: {error}", file=sys.stderr)
             return 3
     if len(args) >= 2 and args[0] in ("runtime", "exec") and args[1] in ("mobile", "server", "admin"):
-        if (args[0] == "runtime" and len(args) != 2) or (args[0] == "exec" and (len(args) < 4 or args[2] != "--")):
+        if (args[0] == "runtime" and not (len(args) == 2 or args[2:] == ["--json"])) or (args[0] == "exec" and (len(args) < 4 or args[2] != "--")):
             usage()
             return 2
         repo = args[1]
@@ -1565,7 +1569,9 @@ def _main(argv=None):
             print(f"bp: {repo} runtime: {error}", file=sys.stderr)
             return 2
         if args[0] == "runtime":
-            print(json.dumps({"repository": repo, "node": version, "npm": npm, "bin": str(directory)}))
+            report = {"repository": repo, "node": version, "npm": npm, "bin": str(directory)}
+            print(json.dumps(report) if "--json" in args else
+                  f"{repo}: Node {version} · npm {npm or 'unknown'}\n  {directory}")
             return 0
         env = dict(os.environ, PATH=str(directory) + os.pathsep + os.environ.get("PATH", ""))
         # Pin command lookup for bare node/npm invocations as well as child shims.
@@ -1579,7 +1585,7 @@ def _main(argv=None):
         except OSError as error:
             print(f"bp: cannot run {args[3]}: {error}", file=sys.stderr)
             return 126
-    if args == ["status"]:
+    if args == ["status", "--jsonl"]:
         result = run_repo(roots, "hub", [sys.executable, str(HUB / "scripts/startup.py"), "hub", "--root", str(roots["hub"]), "--local"])
         for component in ("shared", "auth", "mobile", "admin", "franksim"):
             lease = _read_lease(component)
@@ -1598,22 +1604,47 @@ def _main(argv=None):
         sys.stdout.flush()
         _status_explanation(roots)
         return result
-    if args == ["doctor"]:
+    if args in (["doctor"], ["doctor", "--json"]):
         status = 0
         for repo in ("hub", "mobile", "server", "admin"):
-            code = run_repo(roots, repo, [sys.executable, str(HUB / "scripts/startup.py"), repo,
-                                          "--root", str(roots[repo]), "--local"])
+            if "--json" in args:
+                code = run_repo(roots, repo, [sys.executable, str(HUB / "scripts/startup.py"), repo,
+                                              "--root", str(roots[repo]), "--local"])
+            else:
+                report = startup.inspect(repo, roots[repo], True, None)
+                bp_presentation.print_report(bp_presentation.doctor_text(report))
+                code = 0 if report["checkout"] == "ok" else 2
             if code and not status:
                 status = code
         return status
-    if args == ["services"]:
+    if args in (["services"], ["services", "--json"], ["services", "--jsonl"]):
         checks = {"shared-postgres": _port_state(54329), "auth-emulator": _port_state(9099),
                   "api": _port_state(3000), "admin-web": _port_state(3001)}
+        if "--json" in args:
+            print(json.dumps(dict(schema_version=1, checks=[dict(check=n, result=s, bounded=True)
+                                                          for n, s in checks.items()])))
+            return 0
         for name, state in checks.items():
-            print(json.dumps({"check": name, "result": state, "bounded": True}))
+            if "--jsonl" in args:
+                print(json.dumps({"check": name, "result": state, "bounded": True}))
+            else:
+                print(f"{name}: port {state} (listener check only)")
         return 0
-    if args == ["doctor", "mobile"]:
-        return run_repo(roots, "mobile", ["npm", "run", "--silent", "ios:doctor", "--", "--json"])
+    if args in (["doctor", "mobile"], ["doctor", "mobile", "--json"]):
+        command = ["npm", "run", "--silent", "ios:doctor", "--", "--json"]
+        if "--json" in args:
+            return run_repo(roots, "mobile", command)
+        result = validate_repo(roots, "mobile")
+        if result:
+            return result
+        try:
+            child = subprocess.run(command, cwd=roots["mobile"], stdout=subprocess.PIPE, text=True, check=False)
+            report = json.loads(child.stdout)
+            bp_presentation.print_report(bp_presentation.doctor_text(report))
+            return child.returncode
+        except (OSError, ValueError) as error:
+            print(f"bp: mobile doctor report unavailable: {error}", file=sys.stderr)
+            return 2
     if len(args) in (2, 3) and args[0] == "up" and args[1] in ("shared", "mobile", "admin", "auth"):
         if len(args) == 3 and not (args[1] == "mobile" and args[2] == "--synthetic-auth"):
             usage()

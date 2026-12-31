@@ -3,21 +3,32 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
-COLORS = {"good": "92", "info": "96", "borrow": "95", "warn": "93",
-          "bad": "91", "muted": "97"}
+COLORS = {"good": "32", "info": "1", "borrow": "35", "warn": "33",
+          "bad": "31"}
 COMPONENTS = ("shared", "auth", "mobile", "admin", "franksim")
 
 
 def paint(value, tone, color):
-    return f"\033[{COLORS[tone]}m{value}\033[0m" if color else value
+    # Muted text uses the terminal foreground, which adapts to its theme.
+    return f"\033[{COLORS[tone]}m{value}\033[0m" if color and tone in COLORS else value
 
 
 def table(headers, rows, color):
     # Cells are (text, tone) pairs. Measure before adding terminal escapes.
     widths = [max([len(header)] + [len(str(row[i][0])) for row in rows])
               for i, header in enumerate(headers)]
+    if rows and sum(widths) + 2 * (len(widths) - 1) > shutil.get_terminal_size((100, 24)).columns:
+        lines = []
+        for row in rows:
+            if lines:
+                lines.append("")
+            for i, (value, tone) in enumerate(row):
+                label = "" if i == 0 else headers[i] + ": "
+                lines.append(("  " if i else "") + label + paint(str(value), tone, color))
+        return "\n".join(lines)
     lines = ["  ".join(header.ljust(widths[i]) for i, header in enumerate(headers))]
     lines.append("  ".join("─" * width for width in widths))
     for row in rows:

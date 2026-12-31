@@ -153,7 +153,7 @@ def color_help(text, enabled=False):
         return text
     headings = {"Start here", "Simulators and services", "Checks and tools", "Project and help",
                 "Quick commands", "Choose a device", "Sign-in", "Examples:", "Effects:"}
-    return "\n".join(f"\033[96m{line}\033[0m" if line in headings else line for line in text.split("\n"))
+    return "\n".join(f"\033[1m{line}\033[0m" if line in headings else line for line in text.split("\n"))
 
 
 def help_text(command=None):
@@ -195,7 +195,7 @@ def help_text(command=None):
             "  ./bp status                Services, owners, branches and commands",
             "  ./bp status --branches     Full checkout paths and branch details",
             "  ./bp status --owners       Lease records and controller evidence",
-            "  ./bp status --human        Readable output when redirected",
+            "  ./bp status --human        Readable output (default)",
             "  ./bp status --json         Versioned machine-readable output",
             "",
             "Examples:",
@@ -203,7 +203,7 @@ def help_text(command=None):
             "",
             "Effects:",
             "  Local read-only checks. No fetch, startup or shutdown.",
-            "  Redirected output without flags retains legacy JSON lines.",
+            "  Use --json for a JSON object or --jsonl for legacy JSON lines.",
         ])
     if command:
         title, example, effects = HELP[command]

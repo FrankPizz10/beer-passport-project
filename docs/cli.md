@@ -16,19 +16,24 @@ Run `./bp` from the project hub. It uses Python's standard library and calls exi
 ```
 
 Commands never require the guide. It displays help and never executes a selection.
-Use `./bp status --human` or `./bp franksim status --human` to request readable
-output when redirecting. On a terminal these commands display readable output
-by default. Redirected invocations without a format flag retain the original
-JSON-lines output for existing scripts. Legacy `status` also writes readiness
-guidance to stderr.
+Status, diagnostics and recovery plans are readable by default, including in
+pipes. `--human` remains accepted for status commands. Scripts should request
+`./bp status --json` or `./bp franksim status --json` explicitly. For the
+previous JSON-lines streams, use `--jsonl` with either status command.
+`./bp services --json`, `./bp doctor --json`, `./bp doctor mobile --json` and
+`./bp runtime mobile --json` select machine output for those commands. Read-only
+recovery reports also accept `./bp fix --json`, `./bp fix reset --plan --json`
+and `./bp fix inspect auth --json`. They return a versioned object containing
+the report text, resource states and issues. Approval and execution remain interactive.
 
 ### Reading the dashboard
 
 The terminal dashboard shows services, simulator leases, checkout branches,
-command availability and issues. Green indicates verified state, blue identifies
-owners and headings, magenta marks borrowing or reservations, yellow indicates
+command availability and issues. Green indicates verified state, bold identifies
+headings, magenta marks borrowing or reservations, yellow indicates
 uncertainty or attention, and red indicates a block. Text remains meaningful
-with `NO_COLOR` set. Use `--human` for the same plain output in a pipe.
+with `NO_COLOR` set. Headings use the terminal's foreground for light and dark
+themes. Piped output is plain text without terminal escape sequences.
 
 Command results describe observed resources and include a reason. An already
 running simulator can be used even when a dependency's controller record is
@@ -176,8 +181,8 @@ on stdout. Status includes `checkout`, `leases`, `devices`, `readiness` and
 `next_action`. Frank status includes `lease`, `devices` and `session_health`.
 Launch status includes `counts`, `tasks`, `next_action`, `source` and
 `evidence`. Errors and diagnostics may go to stderr. Check the exit status
-before consuming output. The legacy JSON-lines format remains available by
-redirecting the commands without flags.
+before consuming output. The legacy JSON-lines format remains available with
+`--jsonl` on workspace and Frank status.
 
 Status checks are local and read-only. A recorded lease is a reservation and
 does not establish a live owner. A verified device process identity does not
@@ -206,7 +211,7 @@ Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Ba
 |---|---|
 | `./bp runtime {mobile|server|admin}` | Report a matching local Node installation and npm pin, if declared. |
 | `./bp exec {mobile|server|admin} -- <command> [args...]` | Run the exact argument vector in the validated checkout with that runtime in the child PATH; propagate exit status. |
-| `./bp status [--human|--json]` | Local checkout, ownership records and read-only readiness evidence. See output formats above. No remote probes. |
+| `./bp status [--human|--json|--jsonl]` | Local checkout, ownership records and read-only readiness evidence. See output formats above. No remote probes. |
 | `./bp launch status [--json]` | Summarize recorded backlog states and the next action in the launch status page. |
 | `./bp doctor` | Existing `scripts/startup.py --local` diagnostics for hub, mobile, server and admin checkouts, in order. |
 | `./bp services` | Bounded TCP availability checks for local ports 54329 (PostgreSQL), 9099 (Auth Emulator), 3000 (API) and 3001 (admin). `busy` means only that a listener answered; it does not prove identity or health. |

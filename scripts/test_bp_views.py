@@ -97,7 +97,7 @@ class ViewsTests(unittest.TestCase):
             docker.chmod(0o700)
             env = dict(os.environ, BP_HUB_ROOT=str(root), BP_SERVER_ROOT=directory,
                        PATH=directory + os.pathsep + os.environ.get("PATH", ""))
-            result = subprocess.run([str(root / "bp"), "status"], cwd=root, env=env,
+            result = subprocess.run([str(root / "bp"), "status", "--jsonl"], cwd=root, env=env,
                                     capture_output=True, text=True, timeout=45)
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = [json.loads(line) for line in result.stdout.splitlines()]
@@ -114,7 +114,7 @@ class ViewsTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), report)
 
     def test_explicit_json_and_legacy_frank_stream(self):
-        for args in (["franksim", "status", "--json"], ["franksim", "status"]):
+        for args in (["franksim", "status", "--json"], ["franksim", "status", "--jsonl"]):
             output = io.StringIO()
             with patch.object(bp, "_read_lease", return_value={"state": "running"}), \
                  patch.object(bp, "_paired_ios_status", return_value=[]), \
