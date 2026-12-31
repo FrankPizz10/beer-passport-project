@@ -9,5 +9,6 @@
 .env.*
 !.env.example
 
-# Python CLI bytecode
-scripts/__pycache__/
+# Generated Python bytecode
+__pycache__/
+*.py[cod]
