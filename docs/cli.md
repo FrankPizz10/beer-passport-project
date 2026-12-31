@@ -120,6 +120,13 @@ identify every detached process, and archival only moves the record. Legacy
 shared records without resource evidence remain protected. Missing or changed
 evidence blocks approval. A changed inode remains blocked.
 
+Checkout working directories can also be inherited by development tools.
+The legacy check recognizes specific MCP server launch forms under the Codex
+MCP host, including Safe Git, Docker and the AWS proxy. An arbitrary process
+with the same working directory remains a blocker. The error identifies the
+process ID or unavailable inventory so its owner can investigate. No process
+is signalled by this check.
+
 A normal Git advance permits archival when the other checks pass. The current
 revision, device and inode participate in the plan ID, so changed evidence
 invalidates approval.
