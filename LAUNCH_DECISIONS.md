@@ -1,6 +1,6 @@
 # BeerPassport Launch Decisions
 
-Last updated: 2026-12-23
+Last updated: 2026-12-31
 
 These owner-approved decisions establish relaunch scope and engineering objectives. They do not authorize deployments, production changes, migrations, PR merges, paid services or other separately gated operations. Preserve historical technical decision records; use this page for accepted launch decisions and their dated amendments.
 
@@ -38,7 +38,7 @@ Initial approval (2026-12-23) specified four tabs Home, Discover, Activity, Pass
 
 **Status:** CTO-approved 2026-12-23.
 
-Managed artwork development is required before public BeerPassport 2.0 relaunch and before general A4/A5 adoption. Preserve and repair server #82 and admin #71; do not rebuild their architecture. Preserve merged admin #70 scanner/manifest capability. Apply the owned-artwork resolution, visa, avatar, compatibility, storage and admin requirements in the authoritative plan and linked mapping contract. Development approval does not authorize production activation, infrastructure/permission changes or additional spend.
+Managed artwork development is required before public BeerPassport 2.0 relaunch and before general A4/A5 adoption. Preserve and repair server #82 and admin #71; do not rebuild their architecture. Preserve merged admin #70 scanner/manifest capability. Apply the owned-artwork resolution, visa, avatar, compatibility, storage and admin requirements in the authoritative plan and linked mapping contract. Development approval does not authorize production activation, infrastructure/permission changes or additional spend. Frank approved the [P0–P10 completion direction](product/redesign/Heritage_Artwork_Completion_Roadmap.md): continue on staging, retain owner-only mutations and granted-admin read/preview, bundle fixed UI, and use managed catalog/hero/stamp/avatar roles. Plan a controlled freeze of new legacy photo approvals with explicit in-flight disposition; timing and exceptions require review. Preserve legacy API/data and server-confirmed earned state, privacy and progress. Release promotion and production storage activation remain separately approved.
 
 ## DEC-009 — Heritage flat duotone artwork and approved avatar catalog
 
