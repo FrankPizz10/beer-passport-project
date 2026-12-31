@@ -6,6 +6,8 @@ Run `./bp` from the project hub. It uses Python's standard library and calls exi
 
 ```bash
 ./bp status                 # local workspace and readiness
+./bp status --branches      # checkout paths, branches and associated sessions
+./bp status --owners        # lease records and controller evidence
 ./bp franksim status        # inspect Frank's session and ownership
 ./bp launch status          # recorded launch progress and next action
 ./bp --help
@@ -19,6 +21,29 @@ output when redirecting. On a terminal these commands display readable output
 by default. Redirected invocations without a format flag retain the original
 JSON-lines output for existing scripts. Legacy `status` also writes readiness
 guidance to stderr.
+
+### Reading the dashboard
+
+The terminal dashboard shows services, simulator leases, checkout branches,
+command availability and issues. Green indicates verified state, blue identifies
+owners and headings, magenta marks borrowing or reservations, yellow indicates
+uncertainty or attention, and red indicates a block. Text remains meaningful
+with `NO_COLOR` set. Use `--human` for the same plain output in a pipe.
+
+`Owned here` refers to the current hub worktree. Another hub can own a resource
+even when its checkout points at the same repository. `Borrowable` indicates
+compatible shared resources that this hub can use without gaining shutdown
+rights. The reservation column reports observed shared-service reservations.
+An iOS live lease verifies the recorded launcher process identity and does not
+verify app health or sign-in. Unknown or stale records should be preserved for
+inspection. `--owners` shows the hub paths and evidence behind the labels.
+
+Git branches have no inherent owner. The Session column associates a checkout
+with a verified local controller where possible. `--branches` shows full paths
+and identifies detached mobile commits matching the local release reference.
+Remote freshness and pull requests are unchecked. Command availability describes
+the current hub checkout for both Frank and Codex. Conditional commands perform
+their own checks when invoked. No status command starts or stops resources.
 
 ### Machine-readable output
 

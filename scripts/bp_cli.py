@@ -18,12 +18,13 @@ import sys
 if __package__:
     from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim, bp_views
+    from scripts import franksim, bp_views, bp_dashboard
 else:  # direct execution of scripts/test_bp_cli.py
     import startup
     from startup import PROJECTS, is_expected_origin, probe
     import franksim
     import bp_views
+    import bp_dashboard
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -1260,15 +1261,18 @@ def _human_status(report):
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     roots = roots_from_env()
+    def show_help(command=None):
+        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+        print(bp_views.color_help(bp_views.help_text(command), color))
     if args in (["--help"], ["-h"], ["help"]):
-        print(bp_views.help_text())
+        show_help()
         return 0
     if len(args) == 2 and args[0] == "help" and args[1] in bp_views.HELP:
-        print(bp_views.help_text(args[1]))
+        show_help(args[1])
         return 0
     if (len(args) >= 2 and args[0] in bp_views.HELP and args[-1] in ("--help", "-h")
             and (args[0] != "exec" or len(args) == 2)):
-        print(bp_views.help_text(args[0]))
+        show_help(args[0])
         return 0
     if args == ["guide"]:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -1286,10 +1290,18 @@ def main(argv=None):
             return 2
         print(json.dumps(report) if "--json" in args else bp_views.launch_text(report))
         return 0
-    if args in (["status", "--json"], ["status", "--human"]) or (args == ["status"] and sys.stdout.isatty()):
+    if args == ["status", "--json"]:
         report = _status_report(roots)
-        print(json.dumps(report) if "--json" in args else _human_status(report))
+        print(json.dumps(report))
         return 0 if report["checkout"]["checkout"] == "ok" else 2
+    if (args in (["status", "--human"], ["status", "--branches"], ["status", "--owners"])
+            or (args == ["status"] and sys.stdout.isatty())):
+        report = bp_dashboard.collect(sys.modules[__name__], roots)
+        section = args[1][2:] if len(args) == 2 and args[1] in ("--branches", "--owners") else None
+        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+        print(bp_dashboard.render(report, color, section))
+        hub = next(b for b in report["branches"] if b["name"] == "hub")
+        return 0 if hub["checkout"] == "ok" else 2
     if args in (["franksim", "status", "--json"], ["franksim", "status", "--human"]) or (
             args == ["franksim", "status"] and sys.stdout.isatty()):
         lease = _read_lease("franksim")
@@ -1301,7 +1313,9 @@ def main(argv=None):
             print(json.dumps(dict(schema_version=1, lease=public_lease, devices=devices,
                                   session_health="unknown")))
         else:
-            print(bp_views.frank_text(lease, devices))
+            report = bp_dashboard.collect(sys.modules[__name__], roots)
+            color = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+            print(bp_dashboard.frank_render(report, color))
         return 0
     if args and args[0] == "franksim":
         try:
