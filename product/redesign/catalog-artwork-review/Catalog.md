@@ -46,4 +46,3 @@ Use server-side filters and a frozen explicit selection. Frank can exclude rows,
 
 ## C4 · Rehearse then scale
 Proposed first pilot of up to 25 independently checked batch 2 rows, existing breweries only. Use approved disposable snapshot, preview all, Frank selects and approves, operator dry-runs then executes only if separately authorized. Verify inserted IDs, search, counts, no photo writes, no unrelated changes and A1 coverage delta. Repeat identical inputs to prove no duplicates. Stop on any drift. Rehearse rollback by abort before commit, then by audited correction/archive after commit preserving references. Revoke pending approvals via void where applicable. No destructive reverse import. Measure review time, holds, duplicate escapes and lock duration before growing cohorts. Keep unresolved records staged.
-

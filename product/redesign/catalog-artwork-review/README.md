@@ -29,4 +29,3 @@ Give each agent this page and one numbered task from the linked file. Read appli
 Recheck heads, open PRs and worktrees before dispatch. Hub main, Mobile release/2.0. Artwork roadmap targets Server and Admin staging/2.0, unlike normal Server release/2.0 and Admin master instructions. Confirm coordinated base for catalog work touching the same code before branching. Avoid parallel implementations on divergent lines. Use Hub ./bp status, doctor, services, runtime and check for each affected repo. Disposable PostgreSQL integration tests supplement local checks. Frank alone merges. Do not edit existing checkouts with unrelated work.
 
 [Evidence and AWS release gates](Evidence.md) · [Catalog tasks](Catalog.md) · [Muse and artwork tasks](Artwork.md) · [Drive metadata](drive-inventory.csv)
-
