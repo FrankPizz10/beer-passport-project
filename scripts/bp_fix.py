@@ -334,7 +334,7 @@ def execute_reset(bp, roots, dashboard, auth):
     report = dashboard.collect(bp, roots)
     enrich_shared(bp, roots, report)
     evidence = auth.evidence(bp, roots)
-    print(reset_plan(report, evidence, bp, roots))
+    module("bp_presentation").print_report(reset_plan(report, evidence, bp, roots))
     order = {"franksim": 0, "mobile": 0, "admin": 1, "auth": 2, "shared": 3}
     for lease in sorted(report["leases"], key=lambda l: order[l["component"]]):
         if lease["component"] == "shared" or lease["verified"]:
@@ -372,6 +372,23 @@ def main(bp, roots, args):
     dashboard = import_module(".bp_dashboard", __package__) if __package__ else import_module("bp_dashboard")
     auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
     archive = import_module(".bp_archive", __package__) if __package__ else import_module("bp_archive")
+    machine = bool(args and args[-1] == "--json")
+    if machine:
+        args = args[:-1]
+        if not (not args or args == ["reset", "--plan"] or
+                len(args) == 2 and args[0] == "inspect" and args[1] in COMPONENTS or
+                len(args) == 3 and args[0] == "repair" and args[1] in COMPONENTS and args[2] == "--plan"):
+            print("bp: --json supports read-only fix reports and plans only", file=sys.stderr)
+            return 2
+
+    def emit(text, report):
+        if machine:
+            print(json.dumps(dict(schema_version=1, command=["fix", *args], text=text,
+                resources=[{k: r.get(k) for k in ("name", "state", "owner", "access")}
+                           for r in report.get("resources", [])],
+                issues=report.get("issues", []))))
+        else:
+            module("bp_presentation").print_report(text)
     try:
         if args == ["reset"]:
             return execute_reset(bp, roots, dashboard, auth)
@@ -383,8 +400,8 @@ def main(bp, roots, args):
             except (OSError, ValueError, RuntimeError):
                 evidence = dict(saved_export=auth.saved_export(roots["mobile"]),
                                 blockers=["Auth evidence is unavailable"])
-                print("Auth evidence could not be verified. Preserve all records and exports.")
-            print(reset_plan(report, evidence, bp, roots))
+                print("Auth evidence could not be verified. Preserve all records and exports.", file=sys.stderr)
+            emit(reset_plan(report, evidence, bp, roots), report)
             return 0
         if args == ["resume", "auth", "--plan"]:
             return auth.resume(bp, roots)
@@ -397,7 +414,7 @@ def main(bp, roots, args):
                 p = archive.plan(bp, roots, args[1])
                 prefix = ("./bp --owner-hub " + shlex.quote(str(bp.SELECTED_HUB))
                           if getattr(bp, "SELECTED_HUB", None) else "./bp")
-                print("Archive plan: " + p["id"] + "\nRecord: " + p["path"] +
+                module("bp_presentation").print_report("Archive plan: " + p["id"] + "\nRecord: " + p["path"] +
                       "\nCheckout: " + p["checkout"] + " · Ports: " + str(p["ports"]) +
                       "\n" + p["limitations"] + "\nApply: " + prefix + " fix archive " + args[1] + " --apply " + p["id"])
                 return 0
@@ -414,10 +431,9 @@ def main(bp, roots, args):
             report["auth_evidence"] = auth.evidence(bp, roots)
             if getattr(bp, "SELECTED_HUB", None) is not None:
                 report["auth_evidence"]["owner_selected"] = True
-        print(summary(report) if not args else inspect(report, args[1], bp, roots) if args[0] == "inspect"
-              else repair_plan(report, args[1]))
+        emit(summary(report) if not args else inspect(report, args[1], bp, roots) if args[0] == "inspect"
+             else repair_plan(report, args[1]), report)
         return 0
     except (ValueError, OSError, RuntimeError, EOFError) as error:
-        import sys
         print("bp: recovery: " + str(error), file=sys.stderr)
         return 3

@@ -280,16 +280,18 @@ class BpCliTests(unittest.TestCase):
             self.assertTrue(run.call_args.kwargs["env"]["PATH"].startswith("/node/bin" + os.pathsep))
 
     def test_doctor_mobile_reuses_existing_doctor_json(self):
-        result, calls = self.invoke(["doctor", "mobile"])
+        result, calls = self.invoke(["doctor", "mobile", "--json"])
         self.assertEqual(result, 0)
         self.assertEqual(calls[0][0], ["npm", "run", "--silent", "ios:doctor", "--", "--json"])
 
     def test_doctor_preserves_all_repository_diagnostics(self):
         calls = []
         with patch.object(bp_cli, "roots_from_env", return_value=self.roots), \
-                patch.object(bp_cli, "run_repo", side_effect=lambda _roots, repo, command: calls.append((repo, command)) or 0):
+                patch.object(bp_cli.startup, "inspect", side_effect=lambda repo, *args:
+                             calls.append(repo) or {"project": repo, "checkout": "ok"}), \
+                contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bp_cli.main(["doctor"]), 0)
-        self.assertEqual([repo for repo, _ in calls], ["hub", "mobile", "server", "admin"])
+        self.assertEqual(calls, ["hub", "mobile", "server", "admin"])
 
     def test_services_is_separate_additive_port_diagnostic(self):
         with patch.object(bp_cli, "_port_state", return_value="free") as port, \
