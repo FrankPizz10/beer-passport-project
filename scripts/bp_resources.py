@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shlex
 
 
 def checkout_continuity(root, source, recorded, current):
@@ -38,35 +39,86 @@ def checkout_continuity(root, source, recorded, current):
         return False
 
 
-def legacy_processes_absent(root):
-    """Allow known editor working directories, but preserve unexplained processes."""
+def _mcp_tool_process(pid, cache):
+    """Recognize specific MCP servers launched by the Codex MCP host."""
+    def details(number):
+        if number not in cache:
+            try:
+                fields = []
+                for field in ("ppid", "comm", "args"):
+                    result = subprocess.run(["ps", "-ww", "-p", str(number), "-o", field + "="],
+                                            capture_output=True, text=True, timeout=3)
+                    if result.returncode or not result.stdout.strip():
+                        cache[number] = None
+                        return None
+                    fields.append(result.stdout.strip())
+                cache[number] = (int(fields[0]), Path(fields[1]).name, shlex.split(fields[2]))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                cache[number] = None
+        return cache[number]
+
+    item = details(pid)
+    if not item:
+        return False
+    parent, executable, args = item
+    host = details(parent)
+    is_host = bool(host and host[1] == "codex" and any(
+        a in ("--mcp-launch-cwd", "--plugin-mcp-launch-cwd") for a in host[2]))
+    names = {Path(a).name.split("@")[0].split("==")[0] for a in args}
+    if is_host:
+        return (executable == "codex-safe-git-mcp" or
+                (executable == "docker" and args[-3:] == ["mcp", "gateway", "run"]) or
+                (executable in ("uv", "uvx") and "uvx" in args[:3] and
+                 "mcp-proxy-for-aws" in names) or
+                (executable == "java" and args[-2:] == ["mcp", "--no-viewer"]))
+    # Only these specific helper forms inherit the exemption from a verified server.
+    if executable == "docker-mcp" and args[-3:] == ["mcp", "gateway", "run"]:
+        return bool(host and host[1] == "docker" and _mcp_tool_process(parent, cache))
+    if executable.startswith("python") and "mcp-proxy-for-aws" in names:
+        return bool(host and host[1] in ("uv", "uvx") and _mcp_tool_process(parent, cache))
+    return False
+
+
+def legacy_processes_absent(root, issues=None):
+    """Allow verified tooling working directories, but preserve unexplained processes."""
+    def blocked(message):
+        if issues is not None:
+            issues.append(message)
+        return False
     try:
         result = subprocess.run(["lsof", "-nP", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpcn"],
                                 capture_output=True, text=True, timeout=8)
         if result.returncode or result.stderr or not result.stdout.startswith("p"):
-            return False
+            return blocked("Working-directory inventory is unavailable")
         command = ""
+        pid = None
+        cache = {}
         for line in result.stdout.splitlines():
             if line.startswith("p"):
+                pid = int(line[1:]) if line[1:].isdigit() else None
                 command = ""
             elif line.startswith("c"):
                 command = line[1:]
             elif line.startswith("n") and line[1:].startswith("/"):
                 cwd = Path(line[1:])
-                if (cwd == root.resolve() or root.resolve() in cwd.parents) and command not in (
-                        "Code Helper (Plugin)", "DTServiceHub"):
-                    return False
+                if ((cwd == root.resolve() or root.resolve() in cwd.parents) and command not in
+                        ("Code Helper (Plugin)", "DTServiceHub") and
+                        not (pid and _mcp_tool_process(pid, cache))):
+                    return blocked("Process " + str(pid or "unknown") +
+                                   " uses the checkout and could not be identified as tooling")
         # Check detached launchers whose cwd may have changed. Never print arguments.
         result = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True,
                                 text=True, timeout=5)
         if result.returncode or not result.stdout.strip():
-            return False
+            return blocked("Detached launcher inventory is unavailable")
         markers = ("ios-simulator.sh", "firebase emulators", "firebase-tools", "expo start",
                    "react-native start", "metro start")
-        return not any(str(root.resolve()) in row and any(m in row for m in markers)
-                       for row in result.stdout.splitlines())
+        if any(str(root.resolve()) in row and any(m in row for m in markers)
+               for row in result.stdout.splitlines()):
+            return blocked("A possible mobile or Auth launcher still references the checkout")
+        return True
     except (OSError, subprocess.SubprocessError):
-        return False
+        return blocked("Process inventory is unavailable")
 
 
 def simulator_states():

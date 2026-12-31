@@ -169,6 +169,39 @@ class GuidedRecoveryTests(unittest.TestCase):
         with patch.object(shared_inspect, "_run", return_value=None):
             self.assertIsNone(shared_inspect.observe(root, root / "compose", "fixture"))
 
+    def test_mcp_tooling_requires_host_and_specific_launch_form(self):
+        processes = {
+            1: (0, "codex", ["codex", "--mcp-launch-cwd", "/checkout"]),
+            2: (1, "codex-safe-git-mcp", ["codex-safe-git-mcp"]),
+            3: (1, "docker", ["docker", "mcp", "gateway", "run"]),
+            4: (3, "docker-mcp", ["docker-mcp", "mcp", "gateway", "run"]),
+            5: (1, "uv", ["uv", "tool", "uvx", "mcp-proxy-for-aws@latest"]),
+            6: (5, "python", ["python", "/bin/mcp-proxy-for-aws"]),
+            7: (1, "node", ["node", "expo", "start"]),
+            8: (7, "codex-safe-git-mcp", ["codex-safe-git-mcp"]),
+            9: (1, "java", ["java", "-classpath", "fixture", "mcp", "--no-viewer"]),
+        }
+        def ps(args, **kwargs):
+            pid = int(args[args.index("-p") + 1])
+            field = args[-1]
+            parent, executable, words = processes[pid]
+            value = {"ppid=": str(parent), "comm=": executable, "args=": " ".join(words)}[field]
+            return subprocess.CompletedProcess(args, 0, value, "")
+        with patch.object(resources.subprocess, "run", side_effect=ps):
+            for pid in (2, 3, 4, 5, 6, 9):
+                self.assertTrue(resources._mcp_tool_process(pid, {}), pid)
+            for pid in (7, 8):
+                self.assertFalse(resources._mcp_tool_process(pid, {}), pid)
+
+    def test_unknown_checkout_process_reports_pid(self):
+        def run(args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, f"p42\ncnode\nn{self.root}\n", "")
+        issues = []
+        with patch.object(resources.subprocess, "run", side_effect=run), \
+             patch.object(resources, "_mcp_tool_process", return_value=False):
+            self.assertFalse(resources.legacy_processes_absent(self.root, issues))
+        self.assertIn("Process 42", issues[0])
+
 
 if __name__ == "__main__":
     unittest.main()

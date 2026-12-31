@@ -37,8 +37,11 @@ def legacy_evidence(bp, roots, component, record, root, current, resources, forc
         if not all(force._listener_absent(p) and resources.ipv6_listener_absent(p)
                    for p in (3001, 4100, 8081, 8082)):
             raise ValueError("A possible Auth borrower listener remains or cannot be inspected")
-    if not resources.legacy_processes_absent(root):
-        raise ValueError("Checkout has an unexplained process or its process inventory is unavailable")
+    issues = []
+    if not resources.legacy_processes_absent(root, issues):
+        detail = "; ".join(issues) or "Process inventory unavailable"
+        raise ValueError("Checkout has an unexplained process or its process inventory is unavailable. " +
+                         detail + ". Preserve the process and ask its owner to finish or identify it")
     return dict(ports=ports, config_hash=config_hash)
 
 
