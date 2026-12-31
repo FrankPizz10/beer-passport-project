@@ -138,3 +138,7 @@ P0.8 architecture and repository-wide quality checks are under review in
 [mobile PR #54](https://github.com/FrankPizz10/beer-passport/pull/54).
 See [proposed decision TD-12](TECHNICAL_DECISIONS.md#td-12-feature-oriented-app-architecture-with-repo-wide-quality-gates)
 for module ownership and the P0.10 theme handoff.
+
+## Catalog and artwork expansion proposal
+
+[Issue 018](issues/018-catalog-artwork-expansion.md) and the [consolidated handoff](product/redesign/catalog-artwork-review/README.md) cover catalog quality, reusable artwork and rollout gates. Heritage sequencing remains governed by its authoritative implementation plan.
