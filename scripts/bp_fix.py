@@ -111,13 +111,18 @@ def main(bp, roots, args):
     auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
     archive = import_module(".bp_archive", __package__) if __package__ else import_module("bp_archive")
     try:
+        if args == ["resume", "auth", "--plan"]:
+            return auth.resume(bp, roots)
+        if len(args) == 4 and args[:3] == ["resume", "auth", "--apply"]:
+            return auth.resume(bp, roots, args[3])
         if len(args) == 4 and args[:3] == ["repair", "auth", "--apply"]:
             return auth.apply(bp, roots, args[3])
         if len(args) in (3, 4) and args[0] == "archive" and args[1] in COMPONENTS:
             if args[2:] == ["--plan"]:
                 p = archive.plan(bp, roots, args[1])
                 print("Archive plan: " + p["id"] + "\nRecord: " + p["path"] +
-                      "\nApply: ./bp fix archive " + args[1] + " --apply " + p["id"])
+                      "\nCheckout: " + p["checkout"] + " · Ports: " + str(p["ports"]) +
+                      "\n" + p["limitations"] + "\nApply: ./bp fix archive " + args[1] + " --apply " + p["id"])
                 return 0
             if len(args) == 4 and args[2] == "--apply":
                 return archive.apply(bp, roots, args[1], args[3])

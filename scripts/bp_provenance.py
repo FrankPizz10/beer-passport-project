@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from pathlib import Path
 import subprocess
 
 
@@ -23,6 +24,8 @@ def inputs(root):
 
 
 def build_environment(root):
+    if not (Path(root) / "scripts/local-build-provenance.cjs").is_file():
+        raise ValueError("Configured server checkout lacks the provenance helper; update it after the server PR merges")
     data = inputs(root)
     if not data:
         raise ValueError("Build inputs could not be fingerprinted; inspect the server checkout")

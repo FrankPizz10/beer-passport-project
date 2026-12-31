@@ -30,6 +30,7 @@ jobs:
       - run: python3 -B scripts/test_bp_dashboard.py
       - run: python3 -B scripts/test_bp_guidance.py
       - run: python3 -B scripts/test_bp_recovery.py
+      - run: python3 -B scripts/test_bp_review_recovery.py
       - run: python3 -B scripts/test_bp_cli.py
       - run: python3 -B scripts/test_franksim.py
       - run: BP_RUN_DOCKER_INTEGRATION=1 python3 -B scripts/test_bp_shared_integration.py

@@ -87,7 +87,7 @@ def frank_text(lease, devices):
 HELP = {
     "fix": ("Inspect local issues and recommended repairs.",
             "./bp fix | ./bp fix inspect auth | ./bp fix repair auth --plan",
-            "Inspection and plans are read-only. Auth repair and archive apply require interactive approval."),
+            "Inspection and plans are read-only. Repair, resume and archive apply require interactive approval."),
     "status": ("Inspect the hub and local launch readiness.",
                "./bp status | ./bp status --branches | ./bp status --owners | ./bp status --json",
                "Read-only local checks. No fetch, startup or shutdown. Redirected output retains legacy JSON lines."),
@@ -131,7 +131,7 @@ HELP = {
 
 
 SYNTAX = {
-    "fix": "bp fix [inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | archive <component> --plan|--apply <plan-id>]",
+    "fix": "bp fix [inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | resume auth --plan|--apply <plan-id> | archive <component> --plan|--apply <plan-id>]",
     "status": "bp status [--human|--json]",
     "franksim": "bp franksim [18|18p|18pm|17e] [login] | bp franksim status [--human|--json] | bp franksim stop",
     "launch": "bp launch status [--json]",

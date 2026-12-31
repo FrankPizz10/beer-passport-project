@@ -33,11 +33,11 @@ class ImageTests(unittest.TestCase):
             self.assertEqual(image.inspect(Path("."), "container", expected)["state"], "unexpected")
 
     def test_build_requires_complete_input_evidence(self):
-        with patch.object(image, "inputs", return_value=None):
+        with patch.object(Path, "is_file", return_value=True), patch.object(image, "inputs", return_value=None):
             with self.assertRaises(ValueError):
                 image.build_environment(Path("."))
         data = dict(sha="a" * 40, dirty=True, fingerprint="b" * 64)
-        with patch.object(image, "inputs", return_value=data):
+        with patch.object(Path, "is_file", return_value=True), patch.object(image, "inputs", return_value=data):
             env = image.build_environment(Path("."))
             self.assertEqual(env["VCS_REF"], data["sha"])
             self.assertEqual(env["BP_BUILD_DIRTY"], "true")
@@ -90,25 +90,16 @@ class RecoveryTests(unittest.TestCase):
                     auth.backup(bp, {"mobile": root})
             self.assertEqual((root / "bp-auth-backups").stat().st_mode & 0o077, 0)
 
-    def test_orphan_cannot_be_archived_and_stale_record_requires_absence(self):
+    def test_legacy_record_without_resource_evidence_cannot_be_archived(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             path = root / "mobile.json"
             path.write_text(json.dumps(dict(manager_pid=123, identity={})))
-            with patch.object(bp, "_lease_path", return_value=path), patch.object(os, "kill"):
-                with self.assertRaisesRegex(ValueError, "orphaned"):
-                    archive.plan(bp, {}, "mobile")
             with patch.object(bp, "_lease_path", return_value=path), \
-                 patch.object(os, "kill", side_effect=ProcessLookupError), \
-                 patch("bp_force._listener_absent", return_value=False):
-                with self.assertRaisesRegex(ValueError, "listeners"):
-                    archive.plan(bp, {}, "mobile")
-            with patch.object(bp, "_lease_path", return_value=path), \
-                 patch.object(os, "kill", side_effect=ProcessLookupError), \
-                 patch("bp_force._listener_absent", return_value=True), \
-                 patch("bp_force._simulators_absent", return_value=True), \
-                 patch.object(bp, "_paired_ios_status", return_value=[]):
-                self.assertTrue(archive.plan(bp, {}, "mobile")["id"])
+                 patch.object(bp, "validate_repo", return_value=0), \
+                 patch.object(bp, "_identity", return_value=dict(root=str(root))):
+                with self.assertRaises(ValueError):
+                    archive.plan(bp, dict(mobile=root), "mobile")
             self.assertTrue(path.exists())
 
     def test_active_borrower_blocks_auth_recovery(self):
