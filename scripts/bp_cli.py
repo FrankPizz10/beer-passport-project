@@ -68,9 +68,21 @@ def _paired_ios_status():
                 continue
             try:
                 record = json.loads((entry / "owner.json").read_text())
+                if (not isinstance(record, dict) or type(record.get("pid")) is not int or record["pid"] <= 0 or
+                        not isinstance(record.get("identity"), str) or not record["identity"]):
+                    raise ValueError("invalid process identity")
                 ps = subprocess.run(["ps", "-p", str(record["pid"]), "-o", "lstart="],
                                     capture_output=True, text=True, timeout=2)
-                state = "live" if ps.stdout.strip() == record["identity"] else "stale"
+                if ps.returncode == 0 and ps.stdout.strip():
+                    state = "live" if ps.stdout.strip() == record["identity"] else "stale"
+                else:
+                    try:
+                        os.kill(record["pid"], 0)
+                        state = "unknown"
+                    except ProcessLookupError:
+                        state = "stale"
+                    except OSError:
+                        state = "unknown"
                 rows.append({"component": "ios-device", "device": entry.name,
                              "owner": record["owner"], "checkout": record["root"], "state": state})
             except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
@@ -354,17 +366,27 @@ def _compose_snapshot(root, compose, project, allow_legacy_postgres=False, diagn
         legacy_config = str((Path(root) / "docker-compose.yml").resolve())
         config_identity = "current"
         if config_paths != [expected_config]:
-            legacy_bytes_match = False
+            legacy_hash_matches = False
             if (allow_legacy_postgres and service == "postgres" and config_paths == [legacy_config]):
                 try:
-                    legacy_bytes_match = Path(legacy_config).read_bytes() == Path(compose).read_bytes()
-                except OSError:
-                    legacy_bytes_match = False
-            if legacy_bytes_match:
+                    # Compose hashes the resolved service, including its environment.
+                    # Compare in memory and never print configuration values.
+                    hashed = subprocess.run(
+                        ["docker", "compose", "-p", project, "-f", str(compose),
+                         "config", "--hash", "postgres"], cwd=root, capture_output=True,
+                        text=True, timeout=5, check=False)
+                    fields = hashed.stdout.strip().split()
+                    legacy_hash_matches = (hashed.returncode == 0 and len(fields) == 2 and
+                        fields[0] == "postgres" and len(fields[1]) == 64 and
+                        labels.get("com.docker.compose.config-hash") == fields[1])
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            if legacy_hash_matches:
                 config_identity = "recognized-legacy-postgres"
             elif config_paths == [legacy_config] and service == "postgres":
-                return fail(f"container {cid}: legacy PostgreSQL Compose file does not match the tracked local definition. "
-                            "Compare docker-compose.yml with docker-compose.local.yml in the server checkout; preserve the container.")
+                return fail(f"container {cid}: legacy PostgreSQL Compose file differs in identity and its effective "
+                            "configuration hash could not be matched to the local definition. Preserve it and "
+                            "coordinate a restart with its owner if the configurations differ.")
             else:
                 return fail(f"container {cid}: Compose config-file identity is not recognized for this service")
         if service == "api" and config_identity != "current":
@@ -701,7 +723,7 @@ def _component_lock(component):
         os.close(fd)
 
 
-def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None, auth_import=None, auth_detached=False, auth_status=None):
+def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None, auth_import=None, auth_detached=False, auth_status=None, reuse_only=False):
     if component == "shared":
         root = roots["server"]
         runtime = _shared_runtime(root)
@@ -781,6 +803,15 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                     print("bp: shared service shutdown is in progress; preserving state", file=sys.stderr)
                     return 3
             if component == "shared":
+                if reuse_only:
+                    snapshot = _compose_snapshot(root, compose, project, allow_legacy_postgres=True,
+                                                 postgres_port=port, api_port=api_port)
+                    if (lease or not _compose_healthy(snapshot) or not _api_healthy(api_port)
+                            or any(_port_state(p) != "busy" for p in (port, api_port))):
+                        print("bp: shared stack changed or is not reusable; no build or restart performed", file=sys.stderr)
+                        return 3
+                    print("bp: verified healthy shared services are borrowed; no shutdown ownership claimed")
+                    return 0
                 if not lease and all(_port_state(p) == "busy" for p in (port, api_port)):
                     try:
                         peer = _peer_shared_snapshot(root)
@@ -840,7 +871,8 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                         print("bp: shared lease and live container IDs disagree; preserving both", file=sys.stderr)
                         return 3
                 if _port_state(port) == "busy":
-                    if _compose_healthy(snapshot) and all(_port_state(p) == "busy" for p in (port, api_port)):
+                    if (_compose_healthy(snapshot) and _api_healthy(api_port) and
+                            all(_port_state(p) == "busy" for p in (port, api_port))):
                         print("bp: verified healthy Compose project is borrowed; reusing without shutdown ownership")
                         return 0
                     reason = (snapshot_diagnostics[0] if snapshot_diagnostics

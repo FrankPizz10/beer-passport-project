@@ -42,6 +42,7 @@ establish emulator compatibility. A reuse candidate needs launch-time checks.
 ```bash
 ./bp fix
 ./bp fix reset --plan
+./bp fix reset             # interactive approval and guarded launch
 ./bp --owner-hub /absolute/path/to/owning/hub fix archive auth --plan
 ./bp fix inspect auth
 ./bp fix repair auth --plan
@@ -87,8 +88,21 @@ Git repository. This runs the current CLI against that checkout's records
 without switching branches or requiring its older CLI to support recovery.
 Selection supports inspection, archive, guarded shutdown and simulator stop.
 Auth restart and resume require an updated CLI in the owning checkout.
-An absent or unverified checkout blocks selection. The reset plan is read-only
-and lists dependencies in shutdown order. It cannot authorize a bulk reset.
+An absent or unverified checkout blocks selection. The reset plan is read-only.
+It evaluates archive prerequisites in dependency order, shows the saved export,
+shared service evidence and blockers, and identifies the next available action.
+Run `./bp fix reset` in a terminal to approve each eligible stale record archive.
+It rechecks evidence after each approval and can launch Frank using the existing
+healthy shared stack and saved Auth export. The launch can fetch the dedicated
+mobile release, install dependencies, build the native client and boot a free
+device. It never rebuilds the shared stack or stops active sessions. If the saved
+export lacks Riley, the proposed launch uses normal login. A missing database
+profile can still prevent Riley sign-in. No seeding is performed.
+
+If a step fails, rerun the plan. Completed archives remain in private Git
+metadata. Active or uncertain controllers are preserved. Resolve them through
+their verified owner before retrying. A pending Auth recovery must be resolved
+with the resume workflow first.
 
 Archival moves the original record into a private Git metadata directory after
 interactive approval and checks for absent resources. Stopped containers still
@@ -96,15 +110,19 @@ count as resources. The plan checks the checkout path and filesystem
 identity, current Git revision, configuration fingerprint, actual ports, controller and child
 process group, checkout working directories and simulator inventory. Shared
 records also require the recorded containers and Compose project to be absent.
-Legacy records without resource evidence are blocked. Detached processes
-outside the recorded group and checkout cannot be identified by these checks.
-Unknown or orphaned processes require inspection and are never stopped or
-archived automatically.
+Legacy Auth and Frank records can be considered for archival when Git
+registration, recorded revision ancestry, canonical path and inode establish
+checkout continuity. A changed device ID alone is insufficient. The plan also
+requires an exited controller, absent control socket, no unexplained checkout
+processes and free relevant ports. Frank's recorded simulator must be shut down.
+Auth waits for recorded borrowers to be reconciled first. These checks do not
+identify every detached process, and archival only moves the record. Legacy
+shared records without resource evidence remain protected. Missing or changed
+evidence blocks approval. A changed inode remains blocked.
 
-A normal Git advance permits archival when the path, device and inode still
-match and all resource and configuration checks pass. The current revision
-is included in the plan so an advance after planning invalidates approval.
-A changed device or inode remains blocked.
+A normal Git advance permits archival when the other checks pass. The current
+revision, device and inode participate in the plan ID, so changed evidence
+invalidates approval.
 
 The CLI checkout version in status compares HEAD with the locally stored
 `origin/main` reference. Run `git fetch origin` explicitly in the hub to
@@ -127,8 +145,8 @@ Other hubs, simulators and Auth are never stopped by this command.
 even when its checkout points at the same repository. `Borrowable` indicates
 compatible shared resources that this hub can use without gaining shutdown
 rights. The reservation column reports observed shared-service reservations.
-An iOS live lease verifies the recorded launcher process identity and does not
-verify app health or sign-in. Unknown or stale records should be preserved for
+An iOS live lease requires a matching controller, process identity, booted device
+and Metro listener. It does not verify app health or sign-in. Unknown or stale records should be preserved for
 inspection. `--owners` shows the hub paths and evidence behind the labels.
 
 Git branches have no inherent owner. The Session column associates a checkout
@@ -191,7 +209,7 @@ Defaults are the current hub and sibling checkouts `Frontend/beer-passport`, `Ba
 | `./bp check server` | Sequentially runs `npm run lint`, `npm test`, then `npm run build`. Stops at the first failure. It does not run the CI-only disposable PostgreSQL integration/release checks. |
 | `./bp check admin` | Sequentially runs `npm run lint`, `npm run format:check`, `npm test -- --watchAll=false`, then `npm run build`. Stops at the first failure. |
 | `./bp context A4` | Prints the local path to the approved A4 API contracts brief, `issues/015-api-contracts.md`. |
-| `./bp up shared` | Uses the established `beerpassport-local` Compose project, preserving its named-volume identity. It checks container IDs, project/service labels, Compose working directory, expected loopback port mapping, persistent PostgreSQL volume and health. The API must use `docker-compose.local.yml`. A legacy PostgreSQL container using `docker-compose.yml` is accepted as borrowed only when that file exists in the configured server checkout and is byte-for-byte identical to the tracked `docker-compose.local.yml`; arbitrary legacy definitions are rejected. This legacy exception never grants shutdown ownership. Foreign, incompatible or unverifiable services are preserved, with the failed verification condition reported. |
+| `./bp up shared` | Uses the established `beerpassport-local` Compose project, preserving its named-volume identity. It checks container IDs, project/service labels, Compose working directory, expected loopback port mapping, persistent PostgreSQL volume and health. The API must use `docker-compose.local.yml`. A legacy PostgreSQL container using `docker-compose.yml` can be borrowed when its Docker Compose configuration hash matches the resolved local PostgreSQL definition, and the project, working directory, loopback mapping, volume and health checks pass. The API health endpoint must also respond. A different or unavailable hash requires owner coordination. This legacy exception never grants shutdown ownership. Foreign, incompatible or unverifiable services are preserved, with the failed verification condition reported. |
 | `./bp up mobile` | Calls the existing `npm run --silent ios:simulator` launcher in normal authentication mode. An active session is reused only when its recorded checkout, revision and authentication mode match the request. That launcher may start its documented local emulator/API dependencies and may build/boot the iOS simulator. |
 | `./bp up mobile --synthetic-auth` | Calls the existing `ios:simulator:test` synthetic cohort mode explicitly. Normal mode never silently switches to test accounts. |
 | `./bp up admin` | Requires existing PostgreSQL and Auth Emulator listeners, then calls `bash scripts/dev-local.sh`. The existing launcher verifies Firebase project configuration and local service ports before starting. |

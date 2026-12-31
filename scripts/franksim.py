@@ -209,14 +209,14 @@ def stopped_unleased_project(root, runtime, bp):
         return False
 
 
-def ensure_services(bp, roots, synthetic):
+def ensure_services(bp, roots, synthetic, reuse_only=False):
     isolated = None
-    if not bp._read_lease("shared"):
+    if not reuse_only and not bp._read_lease("shared"):
         runtime = bp._shared_runtime(roots["server"])
         if stopped_unleased_project(roots["server"], runtime, bp):
             isolated = f"beerpassport-frank-{os.getuid()}"
             print("bp: preserving stopped unleased Compose containers; using a separate local project and volume")
-    if bp._service_up("shared", roots, shared_project=isolated):
+    if bp._service_up("shared", roots, shared_project=isolated, reuse_only=reuse_only):
         raise ValueError("Local API and PostgreSQL could not be verified or started")
     if not auth_ready():
         if bp._port_state(9099) != "free":
@@ -246,13 +246,33 @@ def ensure_services(bp, roots, synthetic):
     print("bp: local API and Auth Emulator ready; shared services remain independently managed")
 
 
-def main(bp, args, roots):
+def main(bp, args, roots, reuse_only=False):
     model, mode = parse(args)
     if model == "status":
         lease = bp._read_lease("franksim")
-        print(json.dumps({"component": "franksim", "lease": {
-            k: v for k, v in (lease or {}).items() if k in ("state", "run_id", "identity", "_invalid")
-        }}))
+        from importlib import import_module
+        dashboard = import_module(".bp_dashboard", __package__) if __package__ else import_module("bp_dashboard")
+        directory = bp.GIT_DIR
+        peer_hub = None
+        if not lease:
+            peers = [(d, h, dashboard._read_record(d / "bp-runs/franksim.json"))
+                     for d, h in dashboard._hub_dirs(bp) if d != bp.GIT_DIR
+                     and (d / "bp-runs/franksim.json").exists()]
+            if len(peers) == 1:
+                directory, peer_hub, lease = peers[0]
+        public = {k: v for k, v in (lease or {}).items() if k in ("state", "run_id", "identity", "_invalid")}
+        if lease and public.get("state") == "running":
+            controller = ("exited" if dashboard._pid_exited(lease) else
+                          "verified" if dashboard._manager_matches(directory, "franksim", lease, bp)
+                          else "unverified")
+            public["recorded_state"] = public["state"]
+            public["state"] = controller
+        report = {"component": "franksim", "lease": {
+            k: v for k, v in public.items()
+        }}
+        if peer_hub:
+            report["recorded_hub"] = str(peer_hub)
+        print(json.dumps(report))
         for row in bp._paired_ios_status():
             if row.get("owner") == "frank" or row.get("state") == "unknown":
                 print(json.dumps(row))
@@ -293,12 +313,16 @@ def main(bp, args, roots):
             if lock is not None:
                 os.close(lock)
                 raise ValueError("Frank lease is stale; preserve it for inspection")
+            states = bp.bp_resources.simulator_states()
             if (owner and owner.get("run_id") == lease.get("run_id")
                     and owner.get("manager_pid") == lease.get("manager_pid")
                     and identity.get("root") == str(root) and identity.get("revision") == head
                     and identity.get("model") == model and identity.get("mode") == mode
                     and git(root, "rev-parse", "HEAD") == head
                     and not git(root, "status", "--porcelain", "--untracked-files=normal")
+                    and states is not None
+                    and states.get(str(identity.get("simulator_udid", "")).upper()) == "Booted"
+                    and bp._port_state(8081) == "busy"
                     and any(r.get("owner") == "frank" and r.get("state") == "live"
                             and r.get("checkout") == str(root)
                             and r.get("device") == identity.get("simulator_udid")
@@ -325,7 +349,7 @@ def main(bp, args, roots):
         udid = select(inventory(), model, bp._paired_ios_status(), sys.stdin.isatty() and sys.stdout.isatty())
         env.update(IOS_SIMULATOR_UDID=udid, IOS_SIMULATOR_NAME=MODELS[model])
         with bp._shared_borrow_reservation():
-            ensure_services(bp, roots, mode == "test")
+            ensure_services(bp, roots, mode == "test", reuse_only=reuse_only)
             command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
             launch = {"root": root, "command": command, "env": env,
                       "identity": {"model": model, "simulator_udid": udid, "mode": mode,

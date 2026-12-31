@@ -196,14 +196,17 @@ def describe(p):
              "Possible borrowers:"]
     lines += ["  " + str(b.get("component", "unknown")) + " · " +
               str(b.get("hub") or b.get("owner") or b.get("record") or "unverified") +
-              " · " + str(b.get("state", "unverified")) +
+              " · " + ("recorded " if b.get("state") else "") + str(b.get("state", "unverified")) +
               (" · " + b["pid_state"] if b.get("pid_state") else "") for b in p["borrowers"]]
     if not p["borrowers"]:
         lines.append("  None recorded; unobserved clients may still exist.")
-    lines += [
-             "If approved and verified, back up live Auth to a private hub Git metadata directory before stopping.",
-             "Restart only the verified controller using the new export. Verify endpoint and controller.",
-             "Impact: Auth requests briefly fail during restart. Existing data remains in the backup."]
+    if p["blockers"]:
+        lines.append("Preserve the export and any live controllers. Resolve the blockers before restarting Auth.")
+    else:
+        lines += [
+                 "If approved and verified, back up live Auth to a private hub Git metadata directory before stopping.",
+                 "Restart only the verified controller using the new export. Verify endpoint and controller.",
+                 "Impact: Auth requests briefly fail during restart. Existing data remains in the backup."]
     lines.append("Keep an immutable backup and a separate working export for future launches.")
     lines += ["Blocked: " + b for b in p["blockers"]]
     if not p["blockers"]:

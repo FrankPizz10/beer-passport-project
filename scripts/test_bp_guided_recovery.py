@@ -1,0 +1,174 @@
+"""Regression coverage for guarded legacy recovery and guided launch."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import bp_archive as archive
+import bp_cli as bp
+import bp_fix as fix
+import bp_resources as resources
+import bp_force as force
+import bp_shared_inspect as shared_inspect
+
+
+class GuidedRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="bp-guided-test-")
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name).resolve()
+        self.root = self.base / "mobile"
+        self.root.mkdir()
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=self.root, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+        git("init", "-b", "main")
+        git("remote", "add", "origin", "https://github.com/FrankPizz10/beer-passport.git")
+        git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "--allow-empty", "-m", "initial")
+        self.revision = git("rev-parse", "HEAD")
+        (self.root / "package.json").write_text("{}")
+        (self.root / "firebase.json").write_text('{"emulators":{"auth":{"port":9099}}}')
+        self.identity = dict(root=str(self.root), revision=self.revision, mode="test",
+                             device=self.root.stat().st_dev, inode=self.root.stat().st_ino,
+                             metro_port="8081", simulator_udid="device")
+        self.record = self.base / "franksim.json"
+        self.record.write_text(json.dumps(dict(identity=self.identity, created=True, run_id="run",
+                                                manager_pid=12345, socket=str(self.base / "missing"))))
+        self.roots = dict(mobile=self.root)
+
+    def test_remount_requires_registered_git_history_and_same_inode(self):
+        current = dict(self.identity, device=self.identity["device"] + 1)
+        self.assertTrue(resources.checkout_continuity(self.root, self.root, self.identity, current))
+        self.assertFalse(resources.checkout_continuity(self.root, self.root, dict(self.identity, inode=0), current))
+        self.assertFalse(resources.checkout_continuity(self.root, self.root, dict(self.identity, revision="0"*40), current))
+        other = self.base / "other"
+        other.mkdir()
+        self.assertFalse(resources.checkout_continuity(self.root, other, self.identity, current))
+
+    def test_legacy_archive_checks_target_device_and_does_not_touch_resources(self):
+        current = dict(self.identity, device=self.identity["device"] + 1)
+        with patch.object(bp, "_lease_path", return_value=self.record), \
+             patch.object(bp, "frank_checkout", return_value=self.root), \
+             patch.object(bp, "_identity", return_value=current), \
+             patch.object(resources, "device_shutdown", return_value=True) as device, \
+             patch.object(resources, "legacy_processes_absent", return_value=True), \
+             patch.object(resources, "ipv6_listener_absent", return_value=True), \
+             patch.object(force, "_listener_absent", return_value=True), \
+             patch.object(bp, "_paired_ios_status", return_value=[]), \
+             patch.object(archive.os, "kill", side_effect=ProcessLookupError):
+            proposed = archive.plan(bp, self.roots, "franksim")
+            self.assertTrue(proposed["legacy"])
+            self.assertTrue(proposed["remount"])
+            device.assert_called_with("device")
+            device.return_value = False
+            with self.assertRaisesRegex(ValueError, "simulator"):
+                archive.plan(bp, self.roots, "franksim")
+        self.assertTrue(self.record.is_file())
+
+    def test_auth_waits_for_borrowers_and_missing_process_evidence(self):
+        directory = self.base / "git"
+        (directory / "bp-runs").mkdir(parents=True)
+        borrower = directory / "bp-runs/franksim.json"
+        borrower.write_text("{}")
+        current = dict(self.identity)
+        record = dict(identity=self.identity, created=True, run_id="run")
+        with patch.object(force, "_metadata_dirs", return_value=[directory]), \
+             patch.object(force, "_listener_absent", return_value=True), \
+             patch.object(resources, "ipv6_listener_absent", return_value=True), \
+             patch.object(resources, "legacy_processes_absent", return_value=False):
+            with self.assertRaisesRegex(ValueError, "borrower"):
+                archive.legacy_evidence(bp, self.roots, "auth", record, self.root, current, resources, force)
+            borrower.unlink()
+            with self.assertRaisesRegex(ValueError, "unexplained process"):
+                archive.legacy_evidence(bp, self.roots, "auth", record, self.root, current, resources, force)
+
+    def test_approved_archive_preserves_export_and_rejects_second_apply(self):
+        git = self.base / "hub-git"
+        git.mkdir()
+        runs = git / "bp-runs"
+        runs.mkdir()
+        path = runs / "franksim.json"
+        path.write_bytes(self.record.read_bytes())
+        export = self.root / "auth-export"
+        export.write_text("preserve fixture")
+        current = dict(self.identity, device=self.identity["device"] + 1)
+        with patch.object(bp, "GIT_DIR", git), patch.object(bp, "RUNS", runs), \
+             patch.object(bp, "LOCKS", git / "locks"), patch.object(bp, "IOS_OWNERS", self.base / "ios"), \
+             patch.object(bp, "frank_checkout", return_value=self.root), \
+             patch.object(bp, "_identity", return_value=current), \
+             patch.object(resources, "device_shutdown", return_value=True), \
+             patch.object(resources, "legacy_processes_absent", return_value=True), \
+             patch.object(resources, "ipv6_listener_absent", return_value=True), \
+             patch.object(force, "_listener_absent", return_value=True), \
+             patch.object(bp, "_paired_ios_status", return_value=[]), \
+             patch.object(archive.os, "kill", side_effect=ProcessLookupError), \
+             patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch("builtins.print"):
+            plan = archive.plan(bp, self.roots, "franksim")
+            with patch("builtins.input", return_value="ARCHIVE " + plan["id"]):
+                self.assertEqual(archive.apply(bp, self.roots, "franksim", plan["id"]), 0)
+                with self.assertRaisesRegex(ValueError, "No safe local record"):
+                    archive.apply(bp, self.roots, "franksim", plan["id"])
+        self.assertFalse(path.exists())
+        self.assertEqual(len(list((git / "bp-archives").glob("franksim-*/record.json"))), 1)
+        self.assertEqual(export.read_text(), "preserve fixture")
+
+    def test_changed_launch_approval_never_launches(self):
+        report = dict(leases=[], resources=[], shared_evidence=[])
+        auth = dict(saved_export=dict(state="present", path="/fixture"), borrowers=[])
+        with patch.object(fix, "reset_plan", return_value="plan"), \
+             patch.object(fix, "launch_evidence", side_effect=[({"blockers":[]}, "old"),
+                                                                ({"blockers":[]}, "new")]), \
+             patch.object(bp.franksim, "main") as launch, \
+             patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch("builtins.input", return_value="LAUNCH old"), patch("builtins.print"):
+            from types import SimpleNamespace
+            dashboard = SimpleNamespace(collect=lambda *a: report)
+            auth_module = SimpleNamespace(evidence=lambda *a: auth)
+            with self.assertRaisesRegex(ValueError, "evidence changed"):
+                fix.execute_reset(bp, self.roots, dashboard, auth_module)
+            launch.assert_not_called()
+
+    def test_reuse_only_never_builds_when_stack_is_missing(self):
+        root = self.base / "server"
+        root.mkdir()
+        (root / "docker-compose.local.yml").touch()
+        runtime = dict(compose=root / "docker-compose.local.yml", project="test",
+                       postgres_port=54329, api_port=3000)
+        with patch.object(bp, "_shared_runtime", return_value=runtime), \
+             patch.object(bp, "_read_lease", return_value=None), \
+             patch.object(bp, "probe", return_value=("ok", "origin")), \
+             patch.object(bp, "is_expected_origin", return_value=True), \
+             patch.object(bp, "_identity", return_value=self.identity), \
+             patch.object(bp, "_compose_snapshot", return_value=[]), \
+             patch.object(bp, "execute") as execute, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bp._service_up("shared", dict(server=root), reuse_only=True), 3)
+            execute.assert_not_called()
+
+    def test_rejected_compose_still_explains_health_and_configuration(self):
+        root = self.base
+        labels = {"com.docker.compose.project": "fixture", "com.docker.compose.service": "postgres",
+                  "com.docker.compose.project.config_files": str(root / "docker-compose.yml"),
+                  "com.docker.compose.config-hash": "old"}
+        metadata = [labels, dict(Running=True, Health=dict(Status="healthy")),
+                    {"5432/tcp": [dict(HostIp="127.0.0.1", HostPort="54329")]},
+                    [dict(Type="volume", Name="fixture_beerpassport-postgres-data",
+                          Destination="/var/lib/postgresql/data")]]
+        with patch.object(shared_inspect, "_run", side_effect=["a"*64, "\n".join(map(json.dumps, metadata)),
+                                                               "postgres new"]):
+            rows = shared_inspect.observe(root, root / "docker-compose.local.yml", "fixture")
+        self.assertFalse(rows[0]["config_matches"])
+        self.assertTrue(rows[0]["expected_volume"])
+        self.assertEqual(rows[0]["loopback_ports"], ["54329"])
+        with patch.object(shared_inspect, "_run", return_value=None):
+            self.assertIsNone(shared_inspect.observe(root, root / "compose", "fixture"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,6 +7,41 @@ import sys
 import tempfile
 
 
+def legacy_evidence(bp, roots, component, record, root, current, resources, force):
+    """Reconstruct absence checks for the two historical launcher record formats."""
+    identity = record["identity"]
+    if component not in ("auth", "franksim"):
+        raise ValueError("Legacy record lacks container or launcher resource evidence")
+    if not resources.checkout_continuity(root, roots["mobile"], identity, current):
+        raise ValueError("Git registration, recorded revision ancestry and checkout inode do not establish continuity")
+    if not record.get("created") or not record.get("run_id"):
+        raise ValueError("Legacy record lacks a creation or run identity")
+    if component == "franksim":
+        if identity.get("metro_port") != "8081" or not identity.get("simulator_udid"):
+            raise ValueError("Legacy Frank record lacks a known Metro port or device")
+        if not resources.device_shutdown(identity["simulator_udid"]):
+            raise ValueError("The recorded simulator is booted, missing or unverified")
+        ports = [8081]
+        config_hash = None
+    else:
+        try:
+            config = resources.configuration(root, component, identity)
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ValueError("Current Auth configuration cannot establish the ports to inspect") from None
+        ports, config_hash = config["ports"], config["config_hash"]
+        # A recorded borrower must be reconciled first, even if its PID exited.
+        for directory in force._metadata_dirs(bp):
+            for name in ("mobile", "admin", "franksim"):
+                if (directory / "bp-runs" / (name + ".json")).exists():
+                    raise ValueError("A recorded " + name + " borrower must be reconciled first")
+        if not all(force._listener_absent(p) and resources.ipv6_listener_absent(p)
+                   for p in (3001, 4100, 8081, 8082)):
+            raise ValueError("A possible Auth borrower listener remains or cannot be inspected")
+    if not resources.legacy_processes_absent(root):
+        raise ValueError("Checkout has an unexplained process or its process inventory is unavailable")
+    return dict(ports=ports, config_hash=config_hash)
+
+
 def plan(bp, roots, component):
     path = bp._lease_path(component)
     if path.is_symlink() or not path.is_file():
@@ -28,25 +63,30 @@ def plan(bp, roots, component):
     current = bp._identity(root, component, identity.get("mode", "normal"))
     # A Git commit can advance while the same checkout remains in place.
     # Archival also verifies the recorded configuration and resource evidence below.
-    # Filesystem identity changes remain blocked, including remounted volumes.
-    keys = ("root", "device", "inode")
+    recorded = record.get("resource_evidence")
+    # A changed device needs independent Git registration and history evidence.
+    remount = (identity.get("device") != (current or {}).get("device") and
+               resources.checkout_continuity(root, roots["mobile"] if component != "shared" else roots["server"],
+                                             identity, current))
+    keys = ("root", "inode") if remount else ("root", "device", "inode")
     changed = [k for k in keys if not current or current.get(k) is None or
                identity.get(k) is None or current.get(k) != identity.get(k)]
     if changed:
         raise ValueError("Checkout identity changed or cannot be verified: " + ", ".join(changed))
     if not current.get("revision"):
         raise ValueError("Checkout revision cannot be verified")
-    recorded = record.get("resource_evidence")
-    if not isinstance(recorded, dict):
-        raise ValueError("No recorded resource evidence; legacy records require manual inspection")
-    paths = recorded.get("config_paths") or []
-    command = ["bash", paths[-1]] if component == "franksim" and paths else None
-    try:
-        configuration = resources.configuration(root, component, identity, command)
-    except (ValueError, OSError, KeyError, TypeError):
-        raise ValueError("Service configuration is unavailable") from None
-    if any(recorded.get(k) != v for k, v in configuration.items()):
-        raise ValueError("Recorded ports or service configuration changed")
+    legacy = not isinstance(recorded, dict)
+    if legacy:
+        recorded = legacy_evidence(bp, roots, component, record, root, current, resources, force)
+    else:
+        paths = recorded.get("config_paths") or []
+        command = ["bash", paths[-1]] if component == "franksim" and paths else None
+        try:
+            configuration = resources.configuration(root, component, identity, command)
+        except (ValueError, OSError, KeyError, TypeError):
+            raise ValueError("Service configuration is unavailable") from None
+        if any(recorded.get(k) != v for k, v in configuration.items()):
+            raise ValueError("Recorded ports or service configuration changed")
     pid = record.get("manager_pid")
     if component != "shared":
         if type(pid) is not int or pid <= 0:
@@ -62,24 +102,28 @@ def plan(bp, roots, component):
         socket_path = record.get("socket")
         if not socket_path or Path(socket_path).exists() or Path(socket_path).is_symlink():
             raise ValueError("Controller socket remains or is unknown")
-        if not resources.group_absent(recorded.get("child")):
+        if not legacy and not resources.group_absent(recorded.get("child")):
             raise ValueError("Child process group is present or cannot be verified")
     if any(not force._listener_absent(port) or not resources.ipv6_listener_absent(port)
            for port in recorded["ports"]):
         raise ValueError("Associated listeners remain or could not be inspected")
-    if component in ("mobile", "franksim", "auth") and not force._simulators_absent():
+    if not legacy and component in ("mobile", "franksim", "auth") and not force._simulators_absent():
         raise ValueError("Simulator inventory is active or unavailable")
     if bp._paired_ios_status():
         raise ValueError("Simulator ownership records remain")
     if component == "shared" and not resources.container_resources_absent(identity):
         raise ValueError("Associated containers remain or Docker inspection failed")
-    if not resources.checkout_cwds_absent(root):
+    if not legacy and not resources.checkout_cwds_absent(root):
         raise ValueError("Checkout process inventory is active or unavailable")
     evidence = dict(component=component, path=str(path), record_hash=hashlib.sha256(raw).hexdigest(),
                     checkout=str(root), revision=current["revision"], ports=recorded["ports"],
-                    config_hash=recorded["config_hash"],
-                    limitations="Process groups, checkout working directories, listeners and simulator inventory are checked. "
-                                "Detached processes outside these observations cannot be identified; legacy records are blocked.")
+                    device=current.get("device"), inode=current.get("inode"),
+                    config_hash=recorded["config_hash"], legacy=legacy, remount=bool(remount),
+                    limitations=("Legacy resource evidence was not recorded. Git registration, revision ancestry, "
+                                 "controller exit, socket, checkout processes and relevant listeners are checked. "
+                                 "Detached processes outside these observations cannot be identified."
+                                 if legacy else "Process groups, checkout working directories, listeners and simulator "
+                                 "inventory are checked. Detached processes outside these observations cannot be identified."))
     return dict(evidence, id=hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16])
 
 

@@ -456,6 +456,7 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
                 patch.object(bp_cli, "_compose_snapshot", return_value=[{"id": "p1", "service": "postgres", "running": True, "health": "healthy"},
                                                                                {"id": "a1", "service": "api", "running": True, "health": "none"}]), \
+                patch.object(bp_cli, "_api_healthy", return_value=True), \
                     patch.object(bp_cli, "execute") as execute, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
             execute.assert_not_called()
@@ -541,7 +542,7 @@ class BpCliTests(unittest.TestCase):
     def _mixed_compose_snapshot(self, *, wrong_workdir=None, wrong_volume=False,
                                 wrong_port=False, unknown_config=False, allow_legacy=True,
                                 api_health=None, postgres_health="healthy",
-                                wrong_project=False):
+                                wrong_project=False, matching_hash=True):
         root = self.roots["server"]
         compose = root / "docker-compose.local.yml"
         compose.write_text("services:\n  postgres:\n    image: postgres:16\n")
@@ -562,6 +563,7 @@ class BpCliTests(unittest.TestCase):
             host = {container_port: [{"HostIp": "127.0.0.1", "HostPort": port}]}
             labels = {"com.docker.compose.project": "foreign-project" if wrong_project else "beerpassport-local",
                       "com.docker.compose.service": service,
+                      "com.docker.compose.config-hash": "a" * 64,
                       "com.docker.compose.project.working_dir": workdir,
                       "com.docker.compose.project.config_files": source}
             # Shape follows docker inspect's .State object. The API fixture
@@ -577,6 +579,8 @@ class BpCliTests(unittest.TestCase):
             fields = [cid, json.dumps(labels), json.dumps(host), json.dumps(mounts),
                       json.dumps(host), json.dumps(state)]
             replies.append(Mock(returncode=0, stdout="\n".join(fields)))
+            if service == "postgres":
+                replies.append(Mock(returncode=0, stdout="postgres " + ("a" if matching_hash else "b") * 64))
         with patch.object(bp_cli.subprocess, "run", side_effect=replies):
             diagnostics = []
             result = bp_cli._compose_snapshot(root, compose, "beerpassport-local",
@@ -611,6 +615,7 @@ class BpCliTests(unittest.TestCase):
                 patch.object(bp_cli, "is_expected_origin", return_value=True), \
                 patch.object(bp_cli, "_identity", return_value={"root": str(self.roots["server"])}), \
                 patch.object(bp_cli, "_compose_snapshot", return_value=snapshot), \
+                patch.object(bp_cli, "_api_healthy", return_value=True), \
                 patch.object(bp_cli, "execute") as execute, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bp_cli._service_up("shared", self.roots), 0)
             execute.assert_not_called()
@@ -620,6 +625,11 @@ class BpCliTests(unittest.TestCase):
         snapshot, diagnostics = self._mixed_compose_snapshot(allow_legacy=False)
         self.assertIsNone(snapshot)
         self.assertIn("legacy PostgreSQL Compose file", diagnostics[0])
+
+    def test_legacy_postgres_rejects_different_effective_configuration(self):
+        snapshot, diagnostics = self._mixed_compose_snapshot(matching_hash=False)
+        self.assertIsNone(snapshot)
+        self.assertIn("configuration hash", diagnostics[0])
 
     def test_legacy_service_requires_matching_checkout(self):
         snapshot, diagnostics = self._mixed_compose_snapshot(wrong_workdir="/other/checkout")

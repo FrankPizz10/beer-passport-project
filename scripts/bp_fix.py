@@ -1,8 +1,83 @@
 """Read-only diagnostics and repair plans for local ownership records."""
 from pathlib import Path
 import shlex
+import contextlib
+import hashlib
+import json
+import sys
 
 COMPONENTS = ("auth", "mobile", "admin", "franksim", "shared")
+
+
+def module(name):
+    from importlib import import_module
+    return import_module("." + name, __package__) if __package__ else import_module(name)
+
+
+@contextlib.contextmanager
+def owner_context(bp, lease):
+    """Select only a registered checkout of the same hub for guarded operations."""
+    hub = Path(lease["hub"]).resolve()
+    matches = [d for d, h in module("bp_dashboard")._hub_dirs(bp) if h.resolve() == hub]
+    if len(matches) != 1 or bp.validate_repo({"hub": hub}, "hub"):
+        raise ValueError("Owning hub is unavailable or unverified")
+    directory = matches[0]
+    gitfile = hub / ".git"
+    actual = ((hub / gitfile.read_text().strip().removeprefix("gitdir: ")).resolve()
+              if gitfile.is_file() else gitfile.resolve())
+    if actual != directory.resolve():
+        raise ValueError("Owning hub metadata changed")
+    previous = bp.GIT_DIR, bp.RUNS, bp.LOCKS, bp.SELECTED_HUB
+    try:
+        bp.GIT_DIR, bp.RUNS, bp.LOCKS, bp.SELECTED_HUB = (
+            directory, directory / "bp-runs", directory / "bp-locks", hub)
+        yield
+    finally:
+        bp.GIT_DIR, bp.RUNS, bp.LOCKS, bp.SELECTED_HUB = previous
+
+
+def shared_description(report):
+    lines = ["Shared service evidence"]
+    for item in report.get("shared_evidence", []):
+        lines.append("  Project: " + item["project"])
+        lines.append("  Ports: " + ", ".join(p + " " + s for p, s in item["ports"].items()))
+        if item["containers"] is None:
+            lines.append("  Docker inspection incomplete. Preserve containers and check the issue below.")
+            for row in item.get("observations") or []:
+                match = {True: "matches local", False: "differs from local", None: "unverified"}[row["config_matches"]]
+                lines.append(f"  {row['service']} {row['id']} · "
+                             f"{'running' if row['running'] else 'stopped'} · health {row['health']} · "
+                             f"{row['source']} Compose · configuration {match} · "
+                             f"loopback ports {row['loopback_ports']}")
+                if row["expected_volume"] is not None:
+                    lines.append("    Expected database volume: " +
+                                 ("verified" if row["expected_volume"] else "not verified"))
+                if row["config_matches"] is False:
+                    lines.append("    Reuse is blocked. The owner must coordinate a restart after borrowers stop.")
+        for row in item["containers"] or []:
+            config = (" · legacy Compose file, effective hash matches local configuration"
+                      if row["config_identity"] == "recognized-legacy-postgres" else "")
+            lines.append(f"  {row['service']} {row['id'][:12]} · "
+                         f"{'running' if row['running'] else 'stopped'} · health {row['health']}{config}")
+            if row["service"] == "postgres":
+                lines.append("    Expected loopback mapping and persistent volume verified.")
+        if item["reusable"]:
+            lines.append("  Healthy stack and API endpoint verified. ./bp up shared can borrow it without rebuilding.")
+    if not any(s["reusable"] for s in report.get("shared_evidence", [])):
+        lines.append("  No reusable stack verified. A configuration mismatch requires the owner to coordinate "
+                     "a restart after borrowers stop. Preserve volumes and inspect the issues below.")
+    lines += ["  Container IDs do not grant shutdown ownership. Stopped containers and volumes are preserved."]
+    return "\n".join(lines)
+
+
+def enrich_shared(bp, roots, report):
+    if not report.get("shared_evidence"):
+        return
+    runtime = bp._shared_runtime(roots["server"])
+    for item in report["shared_evidence"]:
+        if item["containers"] is None:
+            item["observations"] = module("bp_shared_inspect").observe(
+                roots["server"].resolve(), runtime["compose"].resolve(), item["project"])
 
 
 def owner_command(lease, command):
@@ -15,7 +90,7 @@ def owner_command(lease, command):
     return "./bp --owner-hub " + shlex.quote(str(hub)) + " " + command.removeprefix("./bp ")
 
 
-def inspect(report, component):
+def inspect(report, component, bp=None, roots=None):
     resources = {r["name"]: r for r in report["resources"]}
     names = {"auth": ("Auth Emulator",), "mobile": ("Codex iOS",),
              "admin": ("Admin",), "franksim": ("Frank iOS",),
@@ -35,10 +110,19 @@ def inspect(report, component):
         from importlib import import_module
         auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
         lines.append(auth.describe(report["auth_evidence"]))
+    if component == "shared":
+        lines.append(shared_description(report))
+        lines += ["  " + message for _, message in report["issues"] if
+                  "Docker" in message or "PostgreSQL" in message or "API" in message]
+        return "\n".join(lines)
     if component == "auth" and resources["Auth Emulator"]["state"] == "Responding":
         lines.append("  Auth endpoints respond. Emulator compatibility and shutdown ownership are unverified.")
     for lease in leases:
-        lines.append("  Inspect record: " + owner_command(lease, f"./bp fix archive {component} --plan"))
+        if bp and component != "shared" and not lease["verified"]:
+            proposal, error = archive_preview(bp, roots, lease)
+            lines.append("  Archive ready for approval." if proposal else "  Archive held: " + error)
+        elif component != "shared":
+            lines.append("  Preserve the verified controller until its owner finishes the session.")
     if not leases:
         lines.append("  No record to archive. Preserve any unverified listeners.")
     return "\n".join(lines)
@@ -102,15 +186,13 @@ def summary(report):
         if lease.get("invalid"):
             items.append("  1. Conflict: unreadable record. Preserve it and inspect the hub.")
         elif lease["component"] == "shared" and lease.get("container_match"):
-            items.append("  Shared stack recorded at " + lease["hub"] + ". If shutdown is needed, check " +
-                         owner_command(lease, "./bp down --force shared --plan"))
+            items.append("  Shared stack recorded at " + lease["hub"] + ". Preserve its containers and volumes.")
         elif lease.get("verified") or lease.get("container_match"):
             if lease.get("container_state") == "stopped" or lease.get("state") == "stopped":
                 items.append("  2. Stopped session: resources may remain. Inspect before archival.")
         elif _record_exited(lease.get("record", {})):
-            items.append(f"  3. Stale record (controller exited): {lease['component']} at {lease['hub']}. "
-                         "Verify resource absence with " +
-                         owner_command(lease, "./bp fix archive " + lease["component"] + " --plan"))
+            items.append(f"  Stale record (controller exited): {lease['component']} at {lease['hub']}. "
+                         "The recovery plan checks resource absence before offering archival.")
         else:
             items.append(f"  1. Orphan or conflict: {lease['component']} at {lease['hub']}. "
                          "Preserve processes. Inspect with " +
@@ -129,7 +211,8 @@ def summary(report):
         lines += ["", "Inspect next"] + ["  " + c for c in dict.fromkeys(commands)]
     else:
         lines += ["  No ownership issues detected by local checks."]
-    lines += ["", "No changes made."]
+    lines += ["", "For ordered recovery, run ./bp fix reset --plan.",
+              "Use ./bp fix reset in a terminal to approve eligible actions.", "No changes made."]
     return "\n".join(lines)
 
 
@@ -147,57 +230,141 @@ def _record_exited(record):
     return False
 
 
-def reset_plan(report, auth):
-    """A read-only sequence of existing guarded operations, never a bulk shutdown."""
-    lines = ["Guided local reset · plan only", "Resources and recorded owners"]
-    for resource in report["resources"]:
-        lines.append(f"  {resource['name']}: {resource['state']} · {resource['owner']} · {resource['access']}")
-    lines += ["Records"]
-    for lease in report["leases"]:
-        lines.append(f"  {lease['component']}: {lease['hub']} · " +
-                     ("controller verified" if lease["verified"] else "recorded / unverified"))
-    if not report["leases"]:
-        lines.append("  None recorded")
-    lines.append("Possible borrowers")
-    for borrower in auth.get("borrowers", []):
-        lines.append("  " + str(borrower.get("component", "unknown")) + " · " +
-                     str(borrower.get("hub") or borrower.get("owner") or borrower.get("record") or "unknown") +
-                     " · " + str(borrower.get("pid_state") or borrower.get("state", "unverified")))
-    if not auth.get("borrowers"):
-        lines.append("  None verified")
-    lines += ["Data preservation",
-              f"  Auth export: {auth['saved_export']['state']} · {auth['saved_export']['path']}",
-              "  Preserve Auth backups, database volumes and all unverified processes.",
-              "Steps"]
-    order = {"mobile": 0, "franksim": 0, "admin": 0, "auth": 1, "shared": 2}
+def archive_preview(bp, roots, lease):
+    try:
+        with owner_context(bp, lease):
+            return module("bp_archive").plan(bp, roots, lease["component"]), None
+    except (ValueError, OSError, RuntimeError) as error:
+        return None, str(error)
+
+
+def launch_evidence(bp, roots, report, auth):
+    """A guided launch may borrow a healthy stack only. Never build a shared stack."""
+    blockers = []
+    if any(l["component"] != "shared" for l in report["leases"]):
+        blockers.append("Reconcile session records first")
+    if any(l["component"] == "shared" and l["here"] for l in report["leases"]):
+        blockers.append("This hub has a shared ownership record; preserve it and use its owner workflow")
+    if bp._paired_ios_status():
+        blockers.append("A simulator ownership record remains")
+    if not any(s["reusable"] and s["project"] == bp._shared_runtime(roots["server"])["project"]
+               for s in report.get("shared_evidence", [])):
+        blockers.append("No healthy default shared stack is verified for reuse")
+    force = module("bp_force")
+    if not auth.get("responding") and any(not force._listener_absent(p) or
+            not module("bp_resources").ipv6_listener_absent(p) for p in (9099, 4400, 4000)):
+        blockers.append("Auth ports are occupied or cannot be inspected")
+    if auth["saved_export"]["state"] != "present":
+        blockers.append("A readable saved Auth export is required")
+    if module("bp_auth_recovery").pending(bp):
+        blockers.append("A pending Auth recovery must be resolved first")
+    if auth.get("responding"):
+        blockers.append("Existing Auth needs controller and fixture verification before guided launch")
+    identity = bp._identity(roots["mobile"], "auth", "normal")
+    if not identity:
+        blockers.append("Mobile checkout identity is unavailable")
+    effective_export = (auth.get("recovery_export") or {}).get("path") or auth["saved_export"]["path"]
+    mode = "login"
+    try:
+        accounts = Path(effective_export) / "auth_export/accounts.json"
+        if not accounts.is_symlink() and accounts.is_file():
+            users = json.loads(accounts.read_text()).get("users", [])
+            if any(u.get("localId") == "local-riley" and not u.get("disabled", False) for u in users):
+                mode = "test"
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    data = dict(blockers=blockers, mode=mode, checkout=identity, export=auth["saved_export"],
+                recovery_export=auth.get("recovery_export"),
+                shared=report.get("shared_evidence", []),
+                records=[dict(hub=l["hub"], component=l["component"],
+                              record_hash=hashlib.sha256(json.dumps(l["record"], sort_keys=True).encode()).hexdigest())
+                         for l in report["leases"]])
+    return data, hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def reset_plan(report, auth, bp=None, roots=None):
+    lines = ["Guided local recovery", "1. Preserve data and identify dependencies",
+             "  Auth export: " + auth["saved_export"]["state"] + " · " + auth["saved_export"]["path"],
+             "  Database volumes, unknown processes and active sessions stay intact."]
+    lines += [f"  {r['name']}: {r['state']} · controller {r['owner']}" for r in report["resources"]]
+    for b in auth.get("borrowers", []):
+        lines.append("  Possible borrower: " + str(b.get("component", "unknown")) + " · " +
+                     str(b.get("pid_state") or b.get("state", "unverified")))
+    lines.append("2. Reconcile records in dependency order")
+    order = {"franksim": 0, "mobile": 0, "admin": 1, "auth": 2, "shared": 3}
     for lease in sorted(report["leases"], key=lambda l: order[l["component"]]):
         component = lease["component"]
-        lines.append("  Inspect " + owner_command(lease, "./bp fix inspect " + component))
-        if lease["verified"] and component == "franksim":
-            lines.append("  If no longer needed, recheck and stop: " +
-                         owner_command(lease, "./bp franksim stop"))
-        elif lease["verified"] and component == "auth":
-            lines.append("  Preserve and verify a live Auth export before any approved shutdown.")
-            lines.append("  Inspect recovery prerequisites: " +
-                         owner_command(lease, "./bp fix repair auth --plan"))
-        elif lease["verified"] and component in ("mobile", "admin"):
-            lines.append("  If no longer needed, recheck and stop: " +
-                         owner_command(lease, "./bp down --owned " + component))
+        if component == "shared":
+            lines.append("  Preserve shared record at " + lease["hub"] +
+                         ". Existing containers and volumes are never archived by this flow.")
+            continue
+        if lease["verified"]:
+            lines.append("  Active " + component + " at " + lease["hub"] +
+                         ". Preserve it; its owner must finish the session before recovery.")
+            continue
+        proposal, error = archive_preview(bp, roots, lease) if bp else (None, "Evidence not checked")
+        if proposal:
+            lines.append("  Ready for approval · archive " + component + " at " + lease["hub"] +
+                         " · " + ("legacy Git and absence evidence verified" if proposal["legacy"]
+                                    else "resource absence verified"))
         else:
-            lines.append("  Check whether archival is safe: " +
-                         owner_command(lease, "./bp fix archive " + component + " --plan"))
-    if any(l["component"] == "shared" for l in report["leases"]):
-        for lease in report["leases"]:
-            if lease["component"] == "shared":
-                lines.append("  After resolving borrowers, check shared shutdown: " +
-                             owner_command(lease, "./bp down --force shared --plan"))
-    if any(not l["verified"] for l in report["leases"]) or auth["blockers"]:
-        lines.append("Reset blocked until unverified records, listeners and borrowers are resolved.")
-    lines += ["  Blocker: " + b for b in auth["blockers"]]
-    lines += ["  Check: " + message for _, message in report["issues"]]
-    lines += ["  Review each generated plan and approve only verified actions interactively.",
-              "  Re-run ./bp fix and ./bp status after each change. No changes made."]
+            lines.append("  Hold " + component + " at " + lease["hub"] + " · " + error)
+            if component == "auth" and "borrower" in error:
+                lines.append("    Reconcile the simulator or admin record first, then recheck Auth.")
+    if not report["leases"]:
+        lines.append("  No recorded sessions to reconcile.")
+    lines.append("3. Reuse shared services")
+    lines.append(shared_description(report))
+    lines.append("4. Launch")
+    if bp:
+        data, _ = launch_evidence(bp, roots, report, auth)
+        if not data["blockers"]:
+            lines.append("  Ready for an approved Frank launch using the saved Auth export and existing stack · " +
+                         ("Riley test mode" if data["mode"] == "test" else "normal login"))
+        else:
+            lines += ["  Hold: " + b for b in data["blockers"]]
+    lines += ["  Run ./bp fix reset in a terminal to approve eligible archives and recheck launch readiness.",
+              "  After a partial failure, rerun the plan. Archived records remain in private Git metadata."]
     return "\n".join(lines)
+
+
+def execute_reset(bp, roots, dashboard, auth):
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("Guided recovery requires an interactive terminal")
+    report = dashboard.collect(bp, roots)
+    enrich_shared(bp, roots, report)
+    evidence = auth.evidence(bp, roots)
+    print(reset_plan(report, evidence, bp, roots))
+    order = {"franksim": 0, "mobile": 0, "admin": 1, "auth": 2, "shared": 3}
+    for lease in sorted(report["leases"], key=lambda l: order[l["component"]]):
+        if lease["component"] == "shared" or lease["verified"]:
+            continue
+        proposal, error = archive_preview(bp, roots, lease)
+        if not proposal:
+            print("Paused " + lease["component"] + " · " + error)
+            continue
+        print("Archive only the stale " + lease["component"] + " record at " + lease["hub"] +
+              ". No processes, exports or volumes will be changed.")
+        with owner_context(bp, lease):
+            module("bp_archive").apply(bp, roots, lease["component"], proposal["id"])
+    report = dashboard.collect(bp, roots)
+    evidence = auth.evidence(bp, roots)
+    data, plan_id = launch_evidence(bp, roots, report, evidence)
+    if data["blockers"]:
+        print("Launch paused: " + "; ".join(data["blockers"]))
+        print("No launch performed. Run ./bp fix reset --plan for current evidence.")
+        return 3
+    print("Launch mode: " + ("Riley test" if data.get("mode") == "test" else "normal login") +
+          ". Launch uses the existing shared stack and imports the saved Auth export. "
+          "It may fetch the mobile release, install dependencies, build the native client and boot a free simulator.")
+    if input("Type LAUNCH " + plan_id + " to approve: ").strip() != "LAUNCH " + plan_id:
+        raise ValueError("Launch declined")
+    checked = dashboard.collect(bp, roots)
+    fresh, fresh_id = launch_evidence(bp, roots, checked, auth.evidence(bp, roots))
+    if plan_id != fresh_id or fresh["blockers"]:
+        raise ValueError("Launch evidence changed; rerun ./bp fix reset --plan")
+    args = [] if data.get("mode") == "test" else ["18pm", "login"]
+    return bp.franksim.main(bp, args, roots, reuse_only=True)
 
 
 def main(bp, roots, args):
@@ -206,15 +373,18 @@ def main(bp, roots, args):
     auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
     archive = import_module(".bp_archive", __package__) if __package__ else import_module("bp_archive")
     try:
+        if args == ["reset"]:
+            return execute_reset(bp, roots, dashboard, auth)
         if args == ["reset", "--plan"]:
             report = dashboard.collect(bp, roots)
+            enrich_shared(bp, roots, report)
             try:
                 evidence = auth.evidence(bp, roots)
             except (OSError, ValueError, RuntimeError):
                 evidence = dict(saved_export=auth.saved_export(roots["mobile"]),
                                 blockers=["Auth evidence is unavailable"])
                 print("Auth evidence could not be verified. Preserve all records and exports.")
-            print(reset_plan(report, evidence))
+            print(reset_plan(report, evidence, bp, roots))
             return 0
         if args == ["resume", "auth", "--plan"]:
             return auth.resume(bp, roots)
@@ -225,9 +395,11 @@ def main(bp, roots, args):
         if len(args) in (3, 4) and args[0] == "archive" and args[1] in COMPONENTS:
             if args[2:] == ["--plan"]:
                 p = archive.plan(bp, roots, args[1])
+                prefix = ("./bp --owner-hub " + shlex.quote(str(bp.SELECTED_HUB))
+                          if getattr(bp, "SELECTED_HUB", None) else "./bp")
                 print("Archive plan: " + p["id"] + "\nRecord: " + p["path"] +
                       "\nCheckout: " + p["checkout"] + " · Ports: " + str(p["ports"]) +
-                      "\n" + p["limitations"] + "\nApply: ./bp fix archive " + args[1] + " --apply " + p["id"])
+                      "\n" + p["limitations"] + "\nApply: " + prefix + " fix archive " + args[1] + " --apply " + p["id"])
                 return 0
             if len(args) == 4 and args[2] == "--apply":
                 return archive.apply(bp, roots, args[1], args[3])
@@ -236,11 +408,13 @@ def main(bp, roots, args):
             print("Usage: ./bp fix [reset --plan | inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | archive <component> --plan|--apply <plan-id>]")
             return 2
         report = dashboard.collect(bp, roots)
+        if args == ["inspect", "shared"]:
+            enrich_shared(bp, roots, report)
         if args and args[1] == "auth":
             report["auth_evidence"] = auth.evidence(bp, roots)
             if getattr(bp, "SELECTED_HUB", None) is not None:
                 report["auth_evidence"]["owner_selected"] = True
-        print(summary(report) if not args else inspect(report, args[1]) if args[0] == "inspect"
+        print(summary(report) if not args else inspect(report, args[1], bp, roots) if args[0] == "inspect"
               else repair_plan(report, args[1]))
         return 0
     except (ValueError, OSError, RuntimeError, EOFError) as error:

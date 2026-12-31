@@ -60,7 +60,7 @@ class RecoveryUsabilityTests(unittest.TestCase):
                        "fix", "archive", "auth", "--plan"]
             result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
             self.assertEqual(result.returncode, 3, result.stderr)
-            self.assertIn("No recorded resource evidence", result.stderr)
+            self.assertIn("creation or run identity", result.stderr)
             self.assertTrue((runs / "auth.json").exists())
             command[4] = str(base / "missing")
             result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
