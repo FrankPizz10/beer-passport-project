@@ -1,6 +1,6 @@
 # BeerPassport Launch Status
 
-R0 integration handoff updated 2026-12-29. Other launch evidence is dated in its linked records.
+Artwork P0 reconciliation updated 2026-12-31. Other launch evidence is dated in its linked records.
 Release target: BeerPassport 2.0
 Overall status: PRE-RELEASE — NO-GO
 
@@ -37,8 +37,8 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 - Mobile #100 (D2a) and #101 (D2b) merged; native acceptance gaps remain. [#102](https://github.com/FrankPizz10/beer-passport/pull/102) merged D3a Home and Frank accepts the visual result. [#103](https://github.com/FrankPizz10/beer-passport/pull/103) merged Passport stamps, with no empty next-stamp slot.
 - Mobile [#104](https://github.com/FrankPizz10/beer-passport/pull/104) merged Discover. Updates [#105](https://github.com/FrankPizz10/beer-passport/pull/105), Login [#106](https://github.com/FrankPizz10/beer-passport/pull/106), Beer Detail [#107](https://github.com/FrankPizz10/beer-passport/pull/107) and Collections [#109](https://github.com/FrankPizz10/beer-passport/pull/109) are merged to release/2.0. Collections passed focused tests, full bp check and CI. Guarded iPhone 18 Pro Max Day/Night acceptance remains pending because the active session was incompatible. No native rebuild or screenshots were captured. Dedicated 17e and Android acceptance remain deferred.
-- Muse confirmed Social Profiles and Account designs remain approved. D3h is next, then D3i, D3j and D3k. The [Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md) records navigation changes, package provenance and dispatch order.
-- Avatar fitted-derivative disposition remains approved under ART-07. Ingestion, admin publication and avatar integration still await D4–D7.
+- Muse confirmed Social Profiles and Account designs remain approved. D3h–k code merged in Mobile #110–113; native acceptance remains open. The [Heritage plan](product/redesign/Heritage_2.0_Implementation_Plan.md) records navigation changes, package provenance and dispatch order.
+- Avatar fitted-derivative disposition remains approved under ART-07. Ingestion and admin publication code are merged; actual asset acceptance and mobile avatar integration remain open.
 
 ## Release blockers
 
@@ -51,16 +51,16 @@ Complete the Heritage redesign and prepare a controlled production relaunch. Thi
 
 ## Integration reconciliation
 
-[R0 evidence and acceptance table](product/redesign/Heritage_2.0_Integration_Baseline.md) records historical branch heads and CI. Mobile #105, #106, #107 and #109 have since merged. Server #82/#86 and admin #71/#75 merged into staging, not their release branches. Server #87 was open for local storage in R0; verify current state before proceeding. Staging integration does not establish production readiness.
+The [approved artwork roadmap](product/redesign/Heritage_Artwork_Completion_Roadmap.md) records exact remote heads and merge commits. Server staging/2.0 is at #93; release/2.0 has #94 and diverges. Admin staging/2.0 is at #87; master is behind. Mobile release/2.0 is at #113. Hub main is at #63. These are code merges, not deployed or operational acceptance.
+
+Server #82/#86/#87/#88/#89/#91/#92/#93 and Admin #70/#71/#75/#79–87 are merged on their recorded bases. Mobile #110–113 complete D3h–k code; native QA remains open. D5a storage, D5 ingestion/lifecycle and D6 resolver/composition code exists. Actual assets, integrated service persistence, browser review, native rendering and production activation remain separate gates.
 
 | Open PR | Disposition |
 |---|---|
-| [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38), [#44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | Historical prototype and code-first evidence; no checks reported. Preserve unchanged. |
-| [Mobile #105](https://github.com/FrankPizz10/beer-passport/pull/105) | Merged for Updates; historical native gaps remain in the integration baseline. |
-| [Server #87](https://github.com/FrankPizz10/beer-passport-server/pull/87) | Frank reviews D5a storage; CI passed. Ingestion follows storage and schema integration. |
-| [Admin #46](https://github.com/FrankPizz10/beer-passport-admin/pull/46) | BP-006 remains open. Reconcile 15-minute RPO text with DEC-005 (24h RPO, 4h RTO); isolated restore evidence remains required. |
+| [Hub #38](https://github.com/FrankPizz10/beer-passport-project/pull/38), [#44](https://github.com/FrankPizz10/beer-passport-project/pull/44) | Historical prototype and code-first evidence; preserve unchanged. |
+| [Admin #46](https://github.com/FrankPizz10/beer-passport-admin/pull/46) | Backup work; reconcile 15-minute RPO text with DEC-005 (24h RPO, 4h RTO); isolated restore evidence remains required. |
 
-No PR was modified or merged during R0. CI is scoped to the cited heads; no deployment is claimed.
+No overlapping artwork PR was found open in the P0 search. Recheck before dispatch. No PR was modified or merged by P0.
 
 ## Recently completed
 
@@ -75,7 +75,7 @@ No PR was modified or merged during R0. CI is scoped to the cited heads; no depl
 
 ## Next recommended action
 
-**D3h — Friends and Profiles** from the verified latest mobile release/2.0. Use the approved Social Profiles handoff and the updated navigation/privacy scope in the Heritage plan. D3i Account/onboarding follows, then D3j and D3k. Server and admin work can proceed independently under the documented dependencies.
+**P1 — Local integrated artwork storage and services** from Server staging/2.0, with isolated synthetic accounts and storage. P2 inventory, P5 server contract gaps and P6 mobile renderer may start independently under the [dispatch gates](product/redesign/Heritage_Artwork_Completion_Roadmap.md#dispatch-gates-and-evidence). P3 requires reviewed mappings and separate local import authorization.
 
 ## Agent handoff rules
 
