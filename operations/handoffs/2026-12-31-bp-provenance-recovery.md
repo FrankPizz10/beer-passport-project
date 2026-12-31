@@ -52,3 +52,7 @@ the CLI files, so the feature branch preserves them without a rebase. Server
 release/2.0 is unchanged. The configured server checkout and release branch
 lack the helper until server PR #96 is merged and that checkout is updated.
 The approved backend PR is unchanged.
+
+Hub main subsequently advanced through PR #70. The feature branch incorporates
+both updates and retains the shared Python bytecode rules from main. The only
+conflict was in `.gitignore`. The merge preserves the feature branch history.
