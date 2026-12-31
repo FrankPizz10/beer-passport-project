@@ -17,6 +17,7 @@ Give each agent this page and one numbered task from the linked file. Read appli
 | Now, independent | [C0 evidence](Catalog.md), [M1 Muse](Artwork.md), P6 synthetic client work | Located bundles or precise gaps, catalog fingerprint and quality report, source shortlist and native fixture evidence |
 | Now, isolated | Existing P3 owner continues [#97](https://github.com/FrankPizz10/beer-passport-server/pull/97). P4 synthetic previews and P5 can proceed per roadmap | Obtain lifecycle handoff before real acceptance. No other agent uses P3 storage, ports, worktree, scripts or credentials |
 | Next | C1 matching and C2 entity-only manifest on synthetic data. M2 mapping checks and A1 coverage | Negative tests fail closed. No candidate needs a photograph. No local ID assumed portable |
+| Placement contract | A2 Server scene-owned foreground placement, with Admin and mobile compatibility | [Artwork A2](Artwork.md#a2--scene-owned-foreground-placement) and paired visual checks |
 | Pilot | C3 exception review → C4 small import rehearsal. M3 separate local art pilot → P4/P7 real previews | Both require their own owner authorizations. Join only on verified catalog IDs and measure coverage before and after import |
 | Scale | Serial catalog cohorts, reusable defaults, then exceptions. P9 photo freeze after P4. Preserve P5/P8 and P10 | Reconciled counts, approved cutover, old-client and restore evidence. BP-010 and production remain separate gates |
 

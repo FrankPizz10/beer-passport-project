@@ -34,3 +34,34 @@ Preview both globals, one style vessel, one category scene, mixed inheritance an
 Mobile components/BeerArtwork.tsx still defaults to bundled av10. P6 should decode canonical scene and foreground through the typed client, preserve geometry, cache by theme/revision/version and refresh expiring URLs once (Server signs for 300 seconds). Handle absent responses, offline and account changes. P7 test detail, cards, search, collections, profile/social and brewery consumers, avoid per-card requests. Compare Admin and native at 320/390 in both themes under Hub native policy. Preserve P5 collection and avatar gates, P8 and D8/P10 earned-state, accessibility and privacy checks.
 
 P9 after P4 and Frank’s in-flight decision. Inventory GuidedImagePanel, DiscoveryImageReviewPanel, image-only intents, fetch/approval endpoints, direct upload paths and operator scripts. Retire new photo actions in UI and enforce the freeze at write boundaries. Keep BeverageImagesPage as historical provenance, old URLs and installed-client reads working. Existing catalog/image-queue already redirects to discovery review. Do not redirect the entire review queue away from entity work. Test legacy manifests, read-only access, denied writes and reversible freeze. Never delete historical objects or convert photos to artwork.
+
+## A2 · Scene-owned foreground placement
+
+Proposed Server contract improvement following the Lighthouse and Forest Lake
+visual pilots. The provisional detail composition uses a left-aligned glass at
+60% of hero height. Frank reviews actual assets before publication. Preserve
+independent scene and glassware identity, versions and assignments.
+
+1. Server owns placement resolution in `src/Artwork/composition.ts`. Extend the
+   scene placement schema and Admin validation to express a preferred
+   foreground anchor (bottom-left, bottom-center or bottom-right) and bounded
+   scale. Resolve the published scene preference for eligible surfaces.
+   Existing explicit glassware placement overrides take precedence for
+   compatibility. Preserve existing surface defaults when no scene preference
+   exists. Keep card/text-safe layouts and narrow-screen rules authoritative.
+2. Add bottom-right geometry to shared placement functions and wire the
+   canonical composition response and Admin previews. Keep focal point and
+   scene crop independent of vessel placement. Start pilot detail previews at
+   60% height with bottom inset. Record placement on scene assignments with
+   versioned validation and audit through existing lifecycle APIs.
+3. Test scene changes with multiple vessels, missing scenes, legacy glassware
+   overrides, size bounds, clipping, Day/Night parity and compact widths.
+   Preserve old response compatibility and bundled fallbacks. Compare Admin
+   and native output at 320 and 390 points.
+4. Mobile consumes the updated composition in P6/P7 with compatibility for
+   older responses. A1 coverage and AG1c explanations include effective
+   placement and its source where supported. Verify browser and native
+   previews before approving wider scene assignments.
+
+Dispatch a focused Server PR and coordinate the Admin preview and mobile
+changes. No automatic publication or bulk rewriting of existing assignments.
