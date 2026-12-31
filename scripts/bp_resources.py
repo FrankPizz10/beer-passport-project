@@ -8,6 +8,90 @@ from pathlib import Path
 import subprocess
 
 
+def checkout_continuity(root, source, recorded, current):
+    """Verify a remounted checkout against Git registration and its recorded history."""
+    if (not current or recorded.get("root") != str(root.resolve()) or
+            recorded.get("inode") is None or recorded["inode"] != current.get("inode") or
+            recorded.get("device") is None or current.get("device") is None):
+        return False
+    def git(path, *args):
+        result = subprocess.run(["git", "--no-optional-locks", *args], cwd=path,
+                                capture_output=True, text=True, timeout=4)
+        if result.returncode:
+            raise ValueError("Git evidence unavailable")
+        return result.stdout.strip()
+    try:
+        if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
+            return False
+        common = lambda p: (p / git(p, "rev-parse", "--git-common-dir")).resolve()
+        if common(root) != common(source):
+            return False
+        registered = git(root, "worktree", "list", "--porcelain", "-z").split("\0")
+        if "worktree " + str(root.resolve()) not in registered:
+            return False
+        revision = recorded.get("revision")
+        if not isinstance(revision, str) or len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+            return False
+        git(root, "merge-base", "--is-ancestor", revision, "HEAD")
+        return True
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def legacy_processes_absent(root):
+    """Allow known editor working directories, but preserve unexplained processes."""
+    try:
+        result = subprocess.run(["lsof", "-nP", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpcn"],
+                                capture_output=True, text=True, timeout=8)
+        if result.returncode or result.stderr or not result.stdout.startswith("p"):
+            return False
+        command = ""
+        for line in result.stdout.splitlines():
+            if line.startswith("p"):
+                command = ""
+            elif line.startswith("c"):
+                command = line[1:]
+            elif line.startswith("n") and line[1:].startswith("/"):
+                cwd = Path(line[1:])
+                if (cwd == root.resolve() or root.resolve() in cwd.parents) and command not in (
+                        "Code Helper (Plugin)", "DTServiceHub"):
+                    return False
+        # Check detached launchers whose cwd may have changed. Never print arguments.
+        result = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True,
+                                text=True, timeout=5)
+        if result.returncode or not result.stdout.strip():
+            return False
+        markers = ("ios-simulator.sh", "firebase emulators", "firebase-tools", "expo start",
+                   "react-native start", "metro start")
+        return not any(str(root.resolve()) in row and any(m in row for m in markers)
+                       for row in result.stdout.splitlines())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def simulator_states():
+    try:
+        result = subprocess.run(["xcrun", "simctl", "list", "devices", "--json"],
+                                capture_output=True, text=True, timeout=6)
+        if result.returncode:
+            return None
+        devices = [d for group in json.loads(result.stdout)["devices"].values() for d in group]
+        states = {}
+        for device in devices:
+            udid = device.get("udid", "").upper()
+            if not udid or udid in states:
+                return None
+            states[udid] = device.get("state")
+        return states
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        return None
+
+
+def device_shutdown(udid):
+    states = simulator_states()
+    return bool(states is not None and states.get(str(udid).upper()) == "Shutdown")
+
+
 def configuration(root, component, identity, command=None):
     files = {"auth": ["firebase.json", "package.json"],
              "mobile": ["package.json", "scripts/ios-simulator.sh"],

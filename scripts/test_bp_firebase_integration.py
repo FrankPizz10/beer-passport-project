@@ -11,11 +11,15 @@ import tempfile
 import time
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 import uuid
 
 import bp_cli as bp
+import bp_archive as archive
+import bp_force as force
+import bp_resources as resources
 
 
 def free_ports(count):
@@ -39,7 +43,7 @@ class FirebasePersistenceTest(unittest.TestCase):
         if not firebase or not Path(firebase).is_file():
             self.fail("Set BP_FIREBASE_BIN to the installed Firebase CLI")
         with tempfile.TemporaryDirectory(prefix="bp-firebase-it-") as tmp, contextlib.ExitStack() as stack:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             auth_port, hub_port, logging_port = free_ports(3)
             project = "demo-bp-" + uuid.uuid4().hex[:12]
             config = dict(emulators=dict(auth=dict(host="127.0.0.1", port=auth_port),
@@ -109,6 +113,37 @@ class FirebasePersistenceTest(unittest.TestCase):
                 self.assertEqual(result.get("email"), email)
 
             stop(first)
+            # Reconcile a synthetic exited legacy controller before importing
+            # the real isolated export. Host process/borrower probes are
+            # simulated so this fixture never inspects or changes shared sessions.
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+            git("init", "-b", "main")
+            git("remote", "add", "origin", "https://github.com/FrankPizz10/beer-passport.git")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "--allow-empty", "-m", "fixture")
+            st = root.stat()
+            identity = dict(root=str(root), revision=git("rev-parse", "HEAD"), device=st.st_dev, inode=st.st_ino)
+            metadata = root / "hub-metadata"
+            runs = metadata / "runs"
+            runs.mkdir(parents=True)
+            (runs / "auth.json").write_text(json.dumps(dict(identity=identity, created=True,
+                run_id="fixture", manager_pid=first.pid, socket=str(root / "exited-socket"))))
+            real_absent = force._listener_absent
+            fixture_ports = [auth_port, hub_port, logging_port]
+            with patch.object(bp, "GIT_DIR", metadata), patch.object(bp, "COMMON_GIT_DIR", metadata), \
+                 patch.object(bp, "RUNS", runs), patch.object(bp, "LOCKS", metadata / "locks"), \
+                 patch.object(bp, "IOS_OWNERS", root / "ios-owners"), \
+                 patch.object(bp, "_paired_ios_status", return_value=[]), \
+                 patch.object(resources, "legacy_processes_absent", return_value=True), \
+                 patch.object(resources, "configuration", return_value=dict(ports=fixture_ports, config_hash="fixture")), \
+                 patch.object(force, "_listener_absent", side_effect=lambda p: real_absent(p) if p in fixture_ports else True), \
+                 patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                plan = archive.plan(bp, dict(mobile=root), "auth")
+                with patch("builtins.input", return_value="ARCHIVE " + plan["id"]):
+                    self.assertEqual(archive.apply(bp, dict(mobile=root), "auth", plan["id"]), 0)
+            self.assertTrue((export / "firebase-export-metadata.json").is_file())
             second = start(True)
             verify_sign_in()
             stop(second)

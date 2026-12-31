@@ -227,6 +227,12 @@ def collect(bp, roots):
         if owner in ("Unmanaged", "Conflict"):
             issues.append(("warn", f"{label} has {owner.lower()} ownership. Preserve it."))
 
+    shared_evidence = []
+    if server_ok:
+        for project, snapshot in zip(projects, snapshots):
+            shared_evidence.append(dict(project=project, default=project == runtime["project"], containers=snapshot,
+                reusable=bool(bp._compose_healthy(snapshot) and bp._api_healthy(runtime["api_port"])),
+                ports={str(p): bp._port_state(p) for p in (runtime["postgres_port"], runtime["api_port"])}))
     provenance = None
     api_rows = [row for snapshot in snapshots if snapshot is not None
                 for row in snapshot if row["service"] == "api" and row["running"]]
@@ -263,9 +269,16 @@ def collect(bp, roots):
             access = ("Owned here" if live[0]["here"] else "Other hub") if live else "—"
         resources.append(dict(name=name, state=state, owner=owner, access=access, port=str(port)))
 
+    simulator_states = None
+    if any(d.get("state") == "live" for d in devices):
+        from importlib import import_module
+        resources_module = import_module(".bp_resources", __package__) if __package__ else import_module("bp_resources")
+        simulator_states = resources_module.simulator_states()
     for actor, label, port in (("frank", "Frank iOS", "8081"), ("codex", "Codex iOS", "8082")):
         rows = [d for d in devices if d.get("owner") == actor]
-        live = [d for d in rows if d.get("state") == "live"]
+        live = [d for d in rows if d.get("state") == "live" and simulator_states is not None
+                and simulator_states.get(str(d.get("device", "")).upper()) == "Booted"
+                and bp._port_state(int(port)) == "busy"]
         component = "franksim" if actor == "frank" else "mobile"
         candidates = [l for l in leases if l["component"] == component and
                       (actor == "frank" or l["identity"].get("simulator_owner") == "codex")]
@@ -281,7 +294,10 @@ def collect(bp, roots):
         elsewhere = any(not l["here"] and l["verified"] and l["state"] not in ("stopping", "stopped") and any(
             d.get("device") == l["identity"].get("simulator_udid") and
             d.get("checkout") == l["identity"].get("root") for d in live) for l in candidates)
-        state = "Live lease" if live else "Stale lease" if rows else "Unknown" if any(d.get("state") == "unknown" for d in devices) else "No lease"
+        stale = bool(candidates) and all(_pid_exited(l["record"]) for l in candidates)
+        state = ("Live lease" if live and (here or elsewhere) else "Stale record" if stale else
+                 "Unknown" if rows or candidates or any(d.get("state") == "unknown" for d in devices)
+                 else "No lease")
         access = "Owned here" if here else "Other hub" if elsewhere else "Preserve" if rows or candidates else "—"
         resources.append(dict(name=label, state=state, owner=actor.title() if rows else "—", access=access, port=port))
         if (rows or candidates) and not (here or elsewhere):
@@ -316,6 +332,7 @@ def collect(bp, roots):
         issues.append(("warn", "Shared-service reservations could not be inspected."))
 
     for resource in resources:
+        resource["port_state"] = bp._port_state(int(resource["port"]))
         resource["reserved_by"] = (", ".join(sorted(set(borrowers))) or "—") if resource["name"] in (
             "PostgreSQL", "Backend API") else "—"
     branches = []
@@ -351,7 +368,7 @@ def collect(bp, roots):
                              dirty=info.get("dirty"), sessions=", ".join(sessions) or "—", source=source))
     if any(b["name"] == "hub" and b["dirty"] for b in branches):
         issues.append(("warn", "Hub checkout has uncommitted changes."))
-    return dict(resources=resources, leases=leases, branches=branches, issues=issues,
+    return dict(resources=resources, leases=leases, branches=branches, issues=issues, shared_evidence=shared_evidence,
                 cli_version=checkout_version(bp),
                 borrowers=sorted(set(borrowers)), provenance=provenance)
 
@@ -379,8 +396,11 @@ def _tone_state(state):
 def _shared_commands(report):
     """Describe prerequisites only. Shutdown still performs its own checks."""
     shared = [r for r in report["resources"] if r["name"] in ("PostgreSQL", "Backend API")]
+    reusable = any(s.get("reusable") and s.get("default") for s in report.get("shared_evidence", []))
     if any(r["state"] in ("Conflict", "Unhealthy") for r in shared):
         launch = "Blocked"
+    elif reusable and not any(l["here"] and l["component"] == "shared" for l in report["leases"]):
+        launch = "Conditional"
     elif any(r["state"] == "Unknown" or r["access"] == "Preserve" for r in shared):
         launch = "Unknown"
     else:
@@ -447,6 +467,9 @@ def actions(report):
     ms, ms_why = shutdown("Codex iOS")
     reuse = all(r[n]["state"] == "Running" and r[n]["access"] in ("Owned here", "Borrowable")
                 for n in ("PostgreSQL", "Backend API"))
+    if any(s.get("reusable") and s.get("default") for s in report.get("shared_evidence", [])) and not any(
+            l["here"] and l["component"] == "shared" for l in report["leases"]):
+        reuse = True
     if any(l["here"] and l["component"] == "shared" and not l["shutdown_candidate"]
            for l in report["leases"]):
         reuse = False
@@ -468,6 +491,23 @@ def actions(report):
         ("./bp fix", "Available", "Read-only diagnostics and recommendations"),
     ]
 
+def issue_action(message):
+    """Explain the consequence and the next safe action for a workspace warning."""
+    if "Docker" in message or "configuration hash" in message:
+        return "Shared service identity is uncertain. Run ./bp fix inspect shared; preserve containers."
+    if "controller has exited" in message or "unverified controller record" in message:
+        return "A record alone cannot prove a live session. Run ./bp fix reset --plan."
+    if "iOS" in message or "simulator" in message:
+        return "Device ownership is uncertain. Preserve sessions and run ./bp fix inspect franksim."
+    if "provenance" in message or "revision" in message:
+        return "Running code may differ from the checkout. Coordinate any rebuild with the owner."
+    if "unmanaged ownership" in message:
+        return "Shutdown ownership is unavailable. Run ./bp fix inspect shared before changing services."
+    if "uncommitted changes" in message:
+        return "Local edits are present. Preserve them before switching or updating the checkout."
+    return "Ownership may be uncertain. Run ./bp fix for the next safe action."
+
+
 def render(report, color=False, section=None):
     def heading(s):
         return paint(s, "info", color)
@@ -482,8 +522,9 @@ def render(report, color=False, section=None):
         lines.append("Remote freshness unchecked. Fetch origin explicitly to refresh the comparison.")
     if report["issues"]:
         lines += [heading("Issues")]
-        lines += [paint(("! " if t == "warn" else "× ") + message, t, color)
-                  for t, message in sorted(report["issues"], key=lambda item: item[0] != "bad")]
+        for t, message in sorted(report["issues"], key=lambda item: item[0] != "bad"):
+            lines.append(paint(("! " if t == "warn" else "× ") + message, t, color))
+            lines.append("  " + issue_action(message))
         lines.append("")
     if section != "branches" and section != "owners":
         rows = []
@@ -492,9 +533,16 @@ def render(report, color=False, section=None):
             rows.append([(r["name"], "info"), (r["state"], _tone_state(r["state"])),
                          (r["owner"], "info"), (access, "borrow" if access == "Borrowable" else
                           "good" if access == "Owned here" else "warn" if access == "Preserve" else "muted"),
-                         (r.get("reserved_by", "—"), "borrow"), (r["port"], "muted")])
-        lines += ["", heading("Services & simulators"), table(["Resource", "Service health", "Current controller", "Can stop from this hub", "In use by", "Port"], rows, color),
+                         (r.get("reserved_by", "—"), "borrow"),
+                         (r["port"] + " " + r.get("port_state", "unknown"), "muted")])
+        lines += ["", heading("Services & simulators"), table(["Resource", "Service health", "Current controller", "Can stop from this hub", "In use by", "Port availability"], rows, color),
                   "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
+        for shared in report.get("shared_evidence", []):
+            for container in shared.get("containers") or []:
+                if container.get("config_identity") == "recognized-legacy-postgres":
+                    lines.append("  PostgreSQL uses a legacy Compose file. Its effective configuration hash, "
+                                 "port and volume match the local definition. Use ./bp fix inspect shared.")
+        lines.append("Port numbers identify endpoints. A responding port alone does not verify service ownership.")
         lines += [heading("Session details")]
         for lease in report["leases"]:
             identity = lease.get("identity") or {}
@@ -560,10 +608,13 @@ def frank_render(report, color=False):
     launch, launch_why = action_map["./bp franksim"]
     stop, stop_why = action_map["./bp franksim stop"]
     identity = session["identity"] if session else {}
-    controller = ("This hub" if session["here"] else "Other hub") if session and session["verified"] else "Unverified"
+    controller = (("This hub" if session["here"] else "Other hub") if session and session["verified"] else
+                  "Exited" if session and _pid_exited(session["record"]) else "Unverified")
     lines = [heading("Frank simulator"), "", heading("Session & dependencies"),
              table(["Resource", "State", "Owner", "This hub"], rows, color),
              f"Controller: {controller}",
+             f"Recorded state: {session['state'] if session else 'none'}",
+             "A recorded running state does not establish a live simulator session.",
              f"Device: {identity.get('model', 'unknown')} · Metro: {identity.get('metro_port', 'unknown')}",
              f"Mode: {identity.get('mode', 'unknown')}" +
              (f" · Account: {identity['account']}" if identity.get("account") else ""), "",
