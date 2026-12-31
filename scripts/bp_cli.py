@@ -18,13 +18,15 @@ import sys
 if __package__:
     from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim, bp_views, bp_dashboard
+    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force
 else:  # direct execution of scripts/test_bp_cli.py
     import startup
     from startup import PROJECTS, is_expected_origin, probe
     import franksim
     import bp_views
     import bp_dashboard
+    import bp_fix
+    import bp_force
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -1279,6 +1281,13 @@ def main(argv=None):
             print("bp: guide requires a terminal; use ./bp --help", file=sys.stderr)
             return 2
         return bp_views.guide(sys.stdin, sys.stdout)
+    if args and args[0] == "fix":
+        return bp_fix.main(sys.modules[__name__], roots, args[1:])
+    if args[:2] == ["down", "--force"]:
+        if len(args) < 3 or args[2] != "shared":
+            print("bp: force shutdown supports only shared", file=sys.stderr)
+            return 2
+        return bp_force.main(sys.modules[__name__], roots, args[3:])
     if args in (["launch", "status"], ["launch", "status", "--json"]):
         result = validate_repo(roots, "hub")
         if result:

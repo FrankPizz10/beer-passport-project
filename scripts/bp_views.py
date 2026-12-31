@@ -85,6 +85,9 @@ def frank_text(lease, devices):
 
 
 HELP = {
+    "fix": ("Inspect local issues and recommended repairs.",
+            "./bp fix | ./bp fix inspect auth | ./bp fix repair auth --plan",
+            "Read-only diagnostics and repair plans. No resources or records are changed."),
     "status": ("Inspect the hub and local launch readiness.",
                "./bp status | ./bp status --branches | ./bp status --owners | ./bp status --json",
                "Read-only local checks. No fetch, startup or shutdown. Redirected output retains legacy JSON lines."),
@@ -110,7 +113,7 @@ HELP = {
            "./bp up shared | ./bp up mobile --synthetic-auth | ./bp up admin",
            "May start containers, migrate/seed local data or build/boot a simulator. Compatible services may be borrowed."),
     "down": ("Stop services owned by this hub worktree.",
-             "./bp down --owned admin | ./bp down --owned shared",
+             "./bp down --owned admin | ./bp down --force shared --plan",
              "Rechecks ownership and active borrowers. Preserves borrowed or uncertain resources and volumes."),
     "check": ("Run repository quality checks.",
               "./bp check mobile | ./bp check server | ./bp check admin",
@@ -128,6 +131,7 @@ HELP = {
 
 
 SYNTAX = {
+    "fix": "bp fix [inspect <component> | repair <component> --plan]",
     "status": "bp status [--human|--json]",
     "franksim": "bp franksim [18|18p|18pm|17e] [login] | bp franksim status [--human|--json] | bp franksim stop",
     "launch": "bp launch status [--json]",
@@ -136,7 +140,7 @@ SYNTAX = {
     "runtime": "bp runtime {mobile|server|admin}",
     "exec": "bp exec {mobile|server|admin} -- <command> [args...]",
     "up": "bp up {shared|auth|mobile|admin} (mobile also accepts --synthetic-auth)",
-    "down": "bp down --owned [shared|auth|mobile|admin|all]",
+    "down": "bp down --owned [shared|auth|mobile|admin|all] | bp down --force shared --plan | bp down --force shared --execute <plan-id>",
     "check": "bp check {mobile|server|admin}",
     "verify": "bp verify mobile [--resume]",
     "context": "bp context A4",
@@ -211,6 +215,7 @@ def help_text(command=None):
         "  franksim     Frank's simulator lifecycle",
         "  launch       Recorded launch progress",
         "  doctor       Checkout or mobile diagnostics",
+        "  fix          Inspect issues and recommended repairs",
         "  services     Local port probes",
         "  up / down    Start or stop owned local services",
         "  check        Repository quality checks",

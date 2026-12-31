@@ -85,6 +85,19 @@ def _manager_matches(directory, component, lease, bp):
     return False
 
 
+def _pid_exited(record):
+    pid = record.get("manager_pid")
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
 def collect(bp, roots):
     devices = bp._paired_ios_status()
     leases = []
@@ -215,11 +228,17 @@ def collect(bp, roots):
     for component, name, port in (("auth", "Auth Emulator", 9099), ("admin", "Admin", 3001)):
         records = [l for l in leases if l["component"] == component]
         live = [l for l in records if l["verified"]]
+        stale = bool(records) and not live and all(_pid_exited(l["record"]) for l in records)
         if len(live) > 1:
             state, owner, access = "Conflict", "Conflict", "Preserve"
             issues.append(("bad", f"Multiple verified {name} controllers exist. Preserve them."))
+        elif component == "auth" and auth and not live:
+            state, owner, access = "Ready", "Stale record" if stale else "Unverified" if records else "Unmanaged", "Reuse"
+            if records:
+                issues.append(("warn", "Auth responds correctly. Its controller record is " +
+                               ("stale." if stale else "unverified.") + " Reuse is available."))
         elif len(records) != len(live) or any(l["state"] == "stopping" for l in live):
-            state, owner, access = "Unknown", "Unknown", "Preserve"
+            state, owner, access = ("Stale record", "Exited", "Preserve") if stale else ("Unknown", "Unknown", "Preserve")
         elif component == "auth":
             state = "Ready" if auth else "Unknown" if live or bp._port_state(port) == "busy" else "Stopped"
             owner = ("This hub" if live[0]["here"] else "Other hub") if live else "Unknown" if auth else "—"
@@ -255,7 +274,10 @@ def collect(bp, roots):
             issues.append(("warn", f"{label}: device or controller ownership is unverified."))
     for lease in leases:
         if lease["invalid"] or (lease["component"] != "shared" and not lease["verified"]):
-            issues.append(("warn", f"{lease['component']} has an unreadable or unverified controller lease."))
+            if _pid_exited(lease["record"]):
+                issues.append(("warn", f"{lease['component']} controller has exited. Inspect its record with ./bp fix inspect {lease['component']}."))
+            else:
+                issues.append(("warn", f"{lease['component']} has an unverified controller record. Inspect ./bp fix inspect {lease['component']}."))
     if any(d.get("state") == "unknown" for d in devices):
         issues.append(("warn", "An iOS ownership record could not be verified."))
     if any(d.get("owner") not in ("frank", "codex", None) for d in devices):
@@ -360,6 +382,59 @@ def _session_launch(report):
     return "Conditional"
 
 
+
+def actions(report):
+    """Explain observed state separately from the launcher's final checks."""
+    r = {item["name"]: item for item in report["resources"]}
+    shared, stop = _shared_commands(report)
+    auth = r["Auth Emulator"]
+    def session(name):
+        item = r[name]
+        if item["state"] == "Live lease" and item["access"] in ("Owned here", "Other hub"):
+            return "Already running", "Verified session; launcher rechecks release on invocation"
+        if item["access"] == "Preserve" or item["state"] in ("Conflict", "Stale lease"):
+            return "Check at launch", "Inspect the device/controller record first"
+        readiness = _session_launch(report)
+        if readiness == "Blocked":
+            return "Blocked", "Shared services or Auth have a conflict"
+        return "Check at launch", ("Local prerequisites ready; device and release checked at launch"
+                                   if readiness == "Conditional" else "Dependency evidence needs inspection")
+    def shutdown(name):
+        item = r[name]
+        if item["access"] == "Owned here":
+            return "Eligible", "Verified controller here; shutdown rechecks ownership"
+        if item["access"] == "Other hub":
+            return "Blocked", "Run from the owning hub"
+        if item["state"] == "No lease" and item["access"] == "—":
+            return "No session", "No device lease found"
+        return "Blocked", "Controller ownership needs inspection"
+    frank, frank_why = session("Frank iOS")
+    mobile, mobile_why = session("Codex iOS")
+    fs, fs_why = shutdown("Frank iOS")
+    ms, ms_why = shutdown("Codex iOS")
+    reuse = all(r[n]["state"] == "Running" and r[n]["access"] in ("Owned here", "Borrowable")
+                for n in ("PostgreSQL", "Backend API"))
+    if any(l["here"] and l["component"] == "shared" and not l["shutdown_candidate"]
+           for l in report["leases"]):
+        reuse = False
+    return [
+        ("./bp status", "Available", "Read-only workspace view"),
+        ("./bp franksim status", "Available", "Read-only Frank view"),
+        ("./bp franksim", frank, frank_why),
+        ("./bp franksim stop", fs, fs_why),
+        ("./bp up shared", "Reuse" if reuse else "Blocked" if shared == "Blocked" else "Check at launch",
+         "Compatible stack observed" if reuse else "Checks Compose identity and ports"),
+        ("./bp down --owned shared", "Eligible" if stop == "Conditional" else stop,
+         "Rechecks ownership and borrowers" if stop == "Conditional" else "Ownership or borrowers prevent shutdown"
+         if stop == "Blocked" else "Inspect shared ownership" if stop == "Unknown" else "No local owned stack"),
+        ("./bp up auth", "Reuse" if auth["state"] == "Ready" and auth["access"] in ("Reuse", "Owned here", "Borrowable") else
+         "Blocked" if auth["state"] == "Conflict" else "Check at launch",
+         "Auth endpoints respond" if auth["state"] == "Ready" else "Checks Auth identity"),
+        ("./bp up mobile", mobile, mobile_why),
+        ("./bp down --owned mobile", ms, ms_why),
+        ("./bp fix", "Available", "Read-only diagnostics and recommendations"),
+    ]
+
 def render(report, color=False, section=None):
     def heading(s):
         return paint(s, "info", color)
@@ -397,34 +472,11 @@ def render(report, color=False, section=None):
                   "Run ./bp status to see live service evidence.",
                   "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
     if section is None:
-        by_name = {r["name"]: r for r in report["resources"]}
-        frank = by_name["Frank iOS"]
-        mobile = by_name["Codex iOS"]
-        def stop(r):
-            return "Conditional" if r["access"] == "Owned here" else "Blocked" if r["access"] in ("Other hub", "Preserve") else "No session" if r["state"] == "No lease" else "Unknown"
-        def launch(r):
-            return ("Unknown" if r["access"] == "Preserve" else "In use" if r["state"] == "Live lease"
-                    else "Conditional" if r["state"] == "No lease" else "Blocked")
-        def tone(s):
-            return "good" if s == "Available" else "bad" if s == "Blocked" else "muted" if s in ("No session", "In use") else "warn"
-        shared_launch, shared_stop = _shared_commands(report)
-        session_launch = _session_launch(report)
-        auth = by_name["Auth Emulator"]
-        auth_up = "Blocked" if auth["state"] == "Conflict" else "Unknown" if auth["access"] == "Preserve" else "Conditional"
-        commands = [("./bp status", "Available", "Available"),
-                    ("./bp franksim status", "Available", "Available"),
-                    ("./bp franksim", session_launch if session_launch != "Conditional" else launch(frank),
-                     session_launch if session_launch != "Conditional" else launch(frank)),
-                    ("./bp franksim stop", stop(frank), stop(frank)),
-                    ("./bp up shared", shared_launch, shared_launch),
-                    ("./bp down --owned shared", shared_stop, shared_stop),
-                    ("./bp up auth", auth_up, auth_up),
-                    ("./bp up mobile", session_launch if session_launch != "Conditional" else launch(mobile),
-                     session_launch if session_launch != "Conditional" else launch(mobile)),
-                    ("./bp down --owned mobile", stop(mobile), stop(mobile))]
-        rows = [[(cmd, "info"), (f, tone(f)), (c, tone(c))] for cmd, f, c in commands]
-        lines += ["", heading("Commands from this hub"), table(["Command", "Frank", "Codex"], rows, color),
-                  "Both callers have the same checkout rights. Conditional commands recheck at execution."]
+        rows = [[(cmd, "info"), (result, "good" if result in ("Available", "Already running") else
+                 "borrow" if result == "Reuse" else "bad" if result == "Blocked" else "warn"),
+                 (why, "muted")] for cmd, result, why in actions(report)]
+        lines += ["", heading("Commands from this hub"), table(["Command", "Result", "Why"], rows, color),
+                  "Commands recheck ownership and prerequisites when run."]
     if report["issues"]:
         if any(t == "bad" for t, _ in report["issues"]):
             lines.append("Next: inspect conflicting controllers or projects with ./bp status --owners. Preserve resources.")
@@ -446,10 +498,9 @@ def frank_render(report, color=False):
     sessions = [l for l in report["leases"] if l["component"] == "franksim"]
     session = sessions[0] if len(sessions) == 1 else None
     device = next(r for r in report["resources"] if r["name"] == "Frank iOS")
-    launch = _session_launch(report)
-    if launch == "Conditional":
-        launch = ("Unknown" if device["access"] == "Preserve" else "In use" if device["state"] == "Live lease" else
-                  "Conditional" if device["state"] == "No lease" else "Blocked")
+    action_map = {cmd: (result, why) for cmd, result, why in actions(report)}
+    launch, launch_why = action_map["./bp franksim"]
+    stop, stop_why = action_map["./bp franksim stop"]
     identity = session["identity"] if session else {}
     controller = ("This hub" if session["here"] else "Other hub") if session and session["verified"] else "Unverified"
     lines = [heading("Frank simulator"), "", heading("Session & dependencies"),
@@ -462,11 +513,9 @@ def frank_render(report, color=False):
              f"Git: {branch['branch']} @ {branch['head'] or 'unknown'} · {branch['checkout']}",
              "App health and sign-in: not verified", "",
              "Commands", "  ./bp franksim status   Available",
-             "  ./bp franksim          " + launch,
-             "  ./bp franksim stop     " + ("Conditional" if device["access"] == "Owned here" else
-                                              "No session" if device["state"] == "No lease" else "Blocked"),
-             "  Stop rechecks ownership and preserves borrowed services.",
-             "  ./bp status --owners   Inspect controller leases"]
+             f"  ./bp franksim          {launch} · {launch_why}",
+             f"  ./bp franksim stop     {stop} · {stop_why}",
+             "  ./bp fix inspect auth  Inspect Auth evidence"]
     if session:
         lines.insert(2, f"Controller checkout: {session['hub']}")
     if report["issues"]:

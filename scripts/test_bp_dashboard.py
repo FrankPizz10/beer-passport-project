@@ -160,7 +160,7 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(report["resources"][0]["access"], "Preserve")
                 self.assertFalse(any(l["verified"] or l["shutdown_candidate"] for l in report["leases"]))
                 self.assertEqual(dashboard._shared_commands(report), ("Unknown", "Unknown"))
-                self.assertIn("./bp franksim          Unknown", dashboard.frank_render(report))
+                self.assertIn("./bp franksim          Check at launch", dashboard.frank_render(report))
 
     def test_verified_local_and_compatible_peer_ownership(self):
         local = self.evidence([self.shared(), []], [{"shared": {"created": True}}])
@@ -175,6 +175,11 @@ class DashboardTests(unittest.TestCase):
         auth = next(r for r in report["resources"] if r["name"] == "Auth Emulator")
         self.assertEqual((auth["state"], auth["access"]), ("Unknown", "Preserve"))
         self.assertEqual(dashboard._session_launch(report), "Unknown")
+
+    def test_healthy_auth_with_exited_controller_is_reusable(self):
+        report = self.evidence([[], []], [{"auth": {"manager_pid": 99999999, "valid": False}}])
+        auth = next(r for r in report["resources"] if r["name"] == "Auth Emulator")
+        self.assertEqual((auth["state"], auth["owner"], auth["access"]), ("Ready", "Stale record", "Reuse"))
 
     def test_legacy_config_never_grants_shutdown_or_live_ownership(self):
         snapshot = self.shared()
