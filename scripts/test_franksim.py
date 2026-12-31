@@ -73,6 +73,38 @@ class FrankTests(unittest.TestCase):
                 frank.ensure_services(bp, {"server": Path("/")}, True)
             run.assert_not_called()
 
+    def test_riley_activity_requires_verified_identity_and_api(self):
+        roots = {"server": Path("/")}
+        runtime = {"project": "local", "compose": "compose.yml", "postgres_port": 54329, "api_port": 3000}
+        snapshot = [{"service": "api", "id": "verified-api"}]
+        with patch.object(frank, "account_ready", return_value=False), \
+             patch.object(frank.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "identity"):
+                frank.ensure_riley_activity(bp, roots)
+            run.assert_not_called()
+        with patch.object(frank, "account_ready", return_value=True), \
+             patch.object(bp, "_shared_runtime", return_value=runtime), \
+             patch.object(bp, "_read_lease", return_value={"identity": {"compose_project": "local"}}), \
+             patch.object(bp, "_compose_snapshot", return_value=snapshot), \
+             patch.object(bp, "_compose_healthy", return_value=True), \
+             patch.object(frank.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
+            run.return_value.returncode = 0
+            frank.ensure_riley_activity(bp, roots)
+            self.assertEqual(run.call_args.args[0], ["docker", "exec", "verified-api", "node",
+                             "scripts/riley-local-activity.cjs", "--apply"])
+            run.return_value.returncode = 1
+            with self.assertRaisesRegex(ValueError, "could not be restored"):
+                frank.ensure_riley_activity(bp, roots)
+        with patch.object(frank, "account_ready", return_value=True), \
+             patch.object(bp, "_shared_runtime", return_value=runtime), \
+             patch.object(bp, "_read_lease", return_value={"created": True}), \
+             patch.object(bp, "_compose_snapshot", return_value=None), \
+             patch.object(bp, "_compose_healthy", return_value=False), \
+             patch.object(frank.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "API identity changed"):
+                frank.ensure_riley_activity(bp, roots)
+            run.assert_not_called()
+
     def test_checkout_refuses_dirty_and_divergent_worktrees(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
