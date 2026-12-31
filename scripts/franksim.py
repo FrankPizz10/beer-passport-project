@@ -188,6 +188,28 @@ Promise.all([
         return False
 
 
+def ensure_riley_activity(bp, roots):
+    """Add missing local Riley activity after verifying the account and API."""
+    if not account_ready(bp, roots):
+        raise ValueError("Riley fixture identity could not be verified; activity was preserved")
+    runtime = bp._shared_runtime(roots["server"])
+    lease = bp._read_lease("shared") or {}
+    project = lease.get("identity", {}).get("compose_project", runtime["project"])
+    snapshot = bp._compose_snapshot(roots["server"], runtime["compose"], project,
+        allow_legacy_postgres=True, postgres_port=runtime["postgres_port"], api_port=runtime["api_port"])
+    if not bp._compose_healthy(snapshot) and not lease:
+        peer = bp._peer_shared_snapshot(roots["server"])
+        snapshot = peer[1] if peer else None
+    if not bp._compose_healthy(snapshot):
+        raise ValueError("Local API identity changed before Riley activity could be checked")
+    api = next(row["id"] for row in snapshot if row["service"] == "api")
+    result = subprocess.run(["docker", "exec", api, "node", "scripts/riley-local-activity.cjs", "--apply"],
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode:
+        raise ValueError("Riley activity could not be restored. Check the local API fixture script.")
+    print("bp: Riley's local activity is present; existing records were preserved")
+
+
 def stopped_unleased_project(root, runtime, bp):
     """Read-only detection for choosing a different project, never adoption."""
     if any(bp._port_state(p) != "free" for p in (runtime["postgres_port"], runtime["api_port"])):
@@ -238,10 +260,8 @@ def ensure_services(bp, roots, synthetic, reuse_only=False):
             time.sleep(.25)
         if not ready:
             raise ValueError(f"Auth Emulator did not become ready; inspect {log_path}")
-    if synthetic and not account_ready(bp, roots):
-        # The broad seeder also changes activity and admin access. Never run it
-        # implicitly as part of a simulator launch.
-        raise ValueError("Riley fixture is missing or unverified; inspect the local Auth export and profile before provisioning")
+    if synthetic:
+        ensure_riley_activity(bp, roots)
     # Shared resources remain under their own leases and are never stopped by Frank.
     print("bp: local API and Auth Emulator ready; shared services remain independently managed")
 

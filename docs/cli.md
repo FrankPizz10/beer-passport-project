@@ -263,7 +263,16 @@ state cannot be verified, the command reports the uncertainty and preserves it.
 On first launch iOS may ask to open the development app, followed by Expo's
 developer-menu introduction. Confirm Open and close the developer menu.
 
-Riley is the existing local synthetic fixture reserved for Frank. Codex uses
+Riley is the existing local synthetic fixture reserved for Frank. On each
+synthetic launch, `bp` verifies the local Auth identity and database profile,
+then runs the API's scoped Riley activity fixture against the verified local
+API. It adds missing beer activity and one completed collection badge in a
+transaction. Existing activity is preserved. This restores a baseline if the
+database was replaced, provided the Riley identity and catalog fixtures still
+exist. It cannot recover personal changes lost with a deleted volume. Preserve
+database volumes and Auth exports for that purpose. A failed identity or catalog
+check stops the launch with the existing data untouched. Login mode does not
+run this fixture. Codex uses
 Jamie. Login mode disables synthetic sign-in and clears the previous local
 app session once on startup after the mobile PR is merged. Normal provider
 and registration flows remain available. An older release without the
