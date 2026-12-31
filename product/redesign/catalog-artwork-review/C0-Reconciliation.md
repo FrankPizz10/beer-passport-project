@@ -1,6 +1,6 @@
 # C0 catalog reconciliation
 
-31 December 2026. Read-only investigation. No harvest, database changes, imports or P3 operations. This is a partial reconciliation: the historical arithmetic closes, but the intended deployed Admin inventory and original bundles remain unverified.
+31 December 2026. Read-only investigation. No harvest, database changes, imports or P3 operations. This is a partial reconciliation: historical arithmetic and the deployed batch inventory are verified, while original bundle files and detailed candidate-level overlap remain unverified.
 
 ## Counts and availability
 
@@ -13,7 +13,11 @@
 
 The harvest arithmetic is 15,825 + 6,394 − 87 cross-source merges = 22,132. The 694 pair relationships are separate from records. These are historical figures from issue 001 and the selection strategy, not current database counts. Batch 2 historically had 15 missing breweries, leaving 687 for further review. Its 185 verified images included 15 held with those records, leaving 170 historically importable images. Those image decisions do not authorize new public use.
 
-The documented staging location is Admin discovery_batches, discovery_candidates and discovery_candidate_pairs, with decisions, review intents and manifests in separate tables. The existing local beerpassport_dev database has zero batches, candidates, pairs, decisions, intents, manifests and catalog change requests. No imported candidate IDs or deployed decisions can be established from that empty local staging area. The intended deployed Admin environment was not queried. Obtain an authorized viewer export from its owner before concluding whether the historical batches were ingested or imported. No credentials were copied.
+The documented staging location is Admin discovery_batches, discovery_candidates and discovery_candidate_pairs, with decisions, review intents and manifests in separate tables. The existing local beerpassport_dev database has zero batches, candidates, pairs, decisions, intents, manifests and catalog change requests. No imported candidate IDs or deployed decisions can be established from that empty local staging area. The Lightsail production database was subsequently queried in a read-only transaction at 20:14 UTC on 31 December. It contains one staged batch, `candidates-us-full`, source `reassessment`, with 6,817 records and bundle SHA-256 `d9de3940d08b05f1afeb219ef2f54e8dd7c6ddf1c6a95549b193648cf3a39ed0`. This is a bundle hash and differs from the historical input-file hash. The count agrees with reassessment-us. Batch 2 and reassessment-review are absent from this database's batch table, leaving 16,017 historical records not staged here.
+
+Production contains 8 discovery decisions and 8 review intents, zero candidate pairs, zero import manifests and zero catalog change requests. No manifest-based import is evidenced. Individual decision outcomes, image-only intents, actual catalog overlap and provenance require a scoped candidate-level read. No credentials were copied.
+
+The production catalog contains 5,894 beers, 1,339 breweries, 147 styles and 14 categories. The local development snapshot below remains a separate environment.
 
 The selection strategy names the original operator workstream `~/workspace/workstreams/catalog-expansion-2/reassessment/` and the batch-2 `catalog-expansion-poc` workstream. The recorded hashes are:
 
@@ -35,7 +39,7 @@ The earlier Evidence.md reports 2,718 brewery source rows for Server. The curren
 
 At 08:46 UTC the local catalog had 141 styles, 12 categories, zero beverage images, zero archived beers, zero missing brewery/style/category joins, and zero references to archived parents. All 5,777 search vectors were null. 5,771 UPCs were blank, null or zero, and four were 2147483647. The non-placeholder UPC check found one repeated group; validate GTIN check digits before using any remaining values. ASCII-normalized brewery names and brewery-ID plus beer names had zero duplicate groups, which does not exclude aliases, Unicode or cross-source matches. The local beer digest was 8338490c9bb5989c268f88b799fd6fc7 (MD5 of ordered id, name, brewery_id, last_mod, cat_id, style_id joined with pipes and newlines). This is a diagnostic digest, distinct from the import fingerprint.
 
-The ingest checks barcode then normalized beer and brewery names. It flags collisions, retains pair references and rejects a reused slug with a different hash. Normalization is ASCII-only and loses accents and punctuation. A no-match does not establish uniqueness. Candidate keys are source-scoped within a batch. The review and manifest workflow binds selections, intent and image decisions to revisions. No local records exist to establish actual decisions, approved unexecuted manifests, imported IDs or image-only work in the deployed environment. Legacy image requirements can block a proposed entity-only manifest. No automatic category overwrite is justified.
+The ingest checks barcode then normalized beer and brewery names. It flags collisions, retains pair references and rejects a reused slug with a different hash. Normalization is ASCII-only and loses accents and punctuation. A no-match does not establish uniqueness. Candidate keys are source-scoped within a batch. The review and manifest workflow binds selections, intent and image decisions to revisions. The deployed count check found no import manifests. Detailed decisions, image-only work and imported mappings have not yet been inspected. Legacy image requirements can block a proposed entity-only manifest. No automatic category overwrite is justified.
 
 ## Pilot recommendation
 
@@ -43,7 +47,7 @@ After obtaining the live read-only snapshot and original bundles, propose up to 
 
 ## C1/C2 gates
 
-C1 needs a scoped catalog and staged snapshot, batch hashes, source keys and payload versions, pair endpoints including external references, decisions and actual imported mappings. Verify origin evidence and producer aliases, include archived records and peer comparisons, and label a stratified sample before claiming matching clearance. The missing bundles and deployed inventory prevent measuring current overlap, false links or a concrete pilot.
+C1 needs a scoped catalog and staged snapshot, batch hashes, source keys and payload versions, pair endpoints including external references, decisions and actual imported mappings. Verify origin evidence and producer aliases, include archived records and peer comparisons, and label a stratified sample before claiming matching clearance. The missing original files and candidate-level deployed snapshot prevent measuring current overlap, false links or a concrete pilot.
 
 C2 needs an approved entity-only policy and explicit manifest version, negative tests for duplicate identities, stale selections, pending pairs and inactive references, and proof of zero image writes. Preserve v1/v2 verification and recheck fingerprints under transaction locks. Refresh search vectors for inserted IDs. Reconcile BP-010 rights separately before public exposure. No production execution is authorized.
 
@@ -72,4 +76,4 @@ For the deployed export also group candidates by source, origin, hold, review an
 
 ## Handoff
 
-Hub documentation only. Local read-only SQL and CSV count checks completed. No application tests or deployed checks were run. Next request the original operator bundles and an authorized deployed Admin viewer snapshot, then complete the C0 overlap and pilot review. No changes to application repositories or services.
+Hub documentation only. Local and deployed read-only SQL counts and CSV checks completed. No application tests were run. Next obtain the scoped candidate-level deployed snapshot and original operator bundles, then complete the C0 overlap and pilot review. No changes to application repositories or services.
