@@ -19,6 +19,10 @@ def inspect(report, component):
         evidence = ("verified live" if l["verified"] else
                     f"container match / {l['container_state']}" if l["container_match"] else "unverified")
         lines.append(f"  Hub: {l['hub']} · {evidence}")
+    if component == "auth" and report.get("auth_evidence"):
+        from importlib import import_module
+        auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
+        lines.append(auth.describe(report["auth_evidence"]))
     if component == "auth" and resources["Auth Emulator"]["state"] == "Responding":
         lines.append("  Auth endpoints respond. Emulator compatibility and shutdown ownership are unverified.")
     lines.append(f"  Repair plan: ./bp fix repair {component} --plan")
@@ -61,7 +65,22 @@ def summary(report):
         components = [c for c, names in (("auth", ("Auth Emulator",)), ("admin", ("Admin",)),
                       ("franksim", ("Frank iOS",)), ("mobile", ("Codex iOS",)))
                       if any(r["name"] in names and r["access"] == "Preserve" for r in report["resources"])]
-    lines = ["Local diagnostics"]
+    lines = ["Local diagnostics · prioritized worklist"]
+    items = []
+    for lease in report["leases"]:
+        if lease.get("invalid"):
+            items.append("  1. Conflict: unreadable record. Preserve it and inspect the hub.")
+        elif lease.get("verified") or lease.get("container_match"):
+            if lease.get("container_state") == "stopped" or lease.get("state") == "stopped":
+                items.append("  2. Stopped session: resources may remain. Inspect before archival.")
+        elif _record_exited(lease.get("record", {})):
+            items.append(f"  3. Stale record: {lease['component']} at {lease['hub']}. "
+                         "Verify absence with ./bp fix archive " + lease["component"] + " --plan.")
+        else:
+            items.append(f"  1. Orphan or conflict: {lease['component']} at {lease['hub']}. "
+                         "Preserve processes and inspect the controller.")
+
+    lines += sorted(items)
     if report["issues"]:
         lines += [f"  ! {message}" for _, message in report["issues"]]
     if components:
@@ -72,14 +91,47 @@ def summary(report):
     return "\n".join(lines)
 
 
+def _record_exited(record):
+    import os
+    pid = record.get("manager_pid")
+    if type(pid) is not int or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
 def main(bp, roots, args):
     from importlib import import_module
     dashboard = import_module(".bp_dashboard", __package__) if __package__ else import_module("bp_dashboard")
-    if args and not (len(args) == 2 and args[0] == "inspect" and args[1] in COMPONENTS or
-                     len(args) == 3 and args[0] == "repair" and args[1] in COMPONENTS and args[2] == "--plan"):
-        print("Usage: ./bp fix [inspect <component> | repair <component> --plan]")
-        return 2
-    report = dashboard.collect(bp, roots)
-    print(summary(report) if not args else inspect(report, args[1]) if args[0] == "inspect"
-          else repair_plan(report, args[1]))
-    return 0
+    auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
+    archive = import_module(".bp_archive", __package__) if __package__ else import_module("bp_archive")
+    try:
+        if len(args) == 4 and args[:3] == ["repair", "auth", "--apply"]:
+            return auth.apply(bp, roots, args[3])
+        if len(args) in (3, 4) and args[0] == "archive" and args[1] in COMPONENTS:
+            if args[2:] == ["--plan"]:
+                p = archive.plan(bp, roots, args[1])
+                print("Archive plan: " + p["id"] + "\nRecord: " + p["path"] +
+                      "\nApply: ./bp fix archive " + args[1] + " --apply " + p["id"])
+                return 0
+            if len(args) == 4 and args[2] == "--apply":
+                return archive.apply(bp, roots, args[1], args[3])
+        if args and not (len(args) == 2 and args[0] == "inspect" and args[1] in COMPONENTS or
+                         len(args) == 3 and args[0] == "repair" and args[1] in COMPONENTS and args[2] == "--plan"):
+            print("Usage: ./bp fix [inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | archive <component> --plan|--apply <plan-id>]")
+            return 2
+        report = dashboard.collect(bp, roots)
+        if args and args[1] == "auth":
+            report["auth_evidence"] = auth.evidence(bp, roots)
+        print(summary(report) if not args else inspect(report, args[1]) if args[0] == "inspect"
+              else repair_plan(report, args[1]))
+        return 0
+    except (ValueError, OSError, RuntimeError, EOFError) as error:
+        import sys
+        print("bp: recovery: " + str(error), file=sys.stderr)
+        return 3

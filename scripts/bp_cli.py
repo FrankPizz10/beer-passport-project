@@ -18,7 +18,7 @@ import sys
 if __package__:
     from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force
+    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force, bp_provenance
 else:  # direct execution of scripts/test_bp_cli.py
     import startup
     from startup import PROJECTS, is_expected_origin, probe
@@ -27,6 +27,7 @@ else:  # direct execution of scripts/test_bp_cli.py
     import bp_dashboard
     import bp_fix
     import bp_force
+    import bp_provenance
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -101,6 +102,21 @@ def _paired_ios_guard(include_legacy=False):
                 raise RuntimeError("unknown iOS ownership record")
             if owner in ("frank", "codex") or include_legacy:
                 raise RuntimeError(f"iOS session ({owner}) may depend on shared services")
+        yield
+
+
+@contextlib.contextmanager
+def _service_admission():
+    """Exclude recovery while a local Auth borrower is being admitted."""
+    IOS_OWNERS.mkdir(mode=0o700, exist_ok=True)
+    stat = IOS_OWNERS.lstat()
+    if IOS_OWNERS.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+        raise RuntimeError("unsafe iOS ownership directory")
+    with (IOS_OWNERS / "admission.lock").open("a") as guard:
+        try:
+            fcntl.flock(guard, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("local recovery is in progress") from error
         yield
 
 
@@ -608,6 +624,17 @@ def _stop_wrapper_owned_group(proc):
         return False
 
 
+def _stop_auth_exporter(proc):
+    """Signal the verified Firebase CLI first so it can export its children."""
+    try:
+        if proc.poll() is not None or os.getpgid(proc.pid) != proc.pid:
+            return False
+        proc.send_signal(signal.SIGINT)
+        return True
+    except OSError:
+        return False
+
+
 @contextlib.contextmanager
 def _component_lock(component):
     """Serialize lifecycle admission and mutation across all components."""
@@ -623,7 +650,7 @@ def _component_lock(component):
         os.close(fd)
 
 
-def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None):
+def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None, auth_import=None):
     if component == "shared":
         root = roots["server"]
         runtime = _shared_runtime(root)
@@ -673,7 +700,7 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
     listener = None
     socket_dir = None
     try:
-        with _component_lock(component):
+        with (_service_admission() if component in ("auth", "mobile", "admin") else contextlib.nullcontext()), _component_lock(component):
             if component == "admin" and any(_port_state(p) != "busy" for p in (54329, 9099)):
                 print("bp: admin requires PostgreSQL and Auth Emulator listeners; run 'bp services' for bounded checks", file=sys.stderr)
                 return 3
@@ -776,7 +803,12 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                         print("bp: isolated volume ownership is uncertain; preserving it", file=sys.stderr)
                         return 3
                 command = ["docker", "compose", "-p", project, "-f", str(compose), "up", "-d", "postgres", "api"]
-                result = execute(command, root)
+                try:
+                    env = bp_provenance.build_environment(root)
+                    result = execute(command, root, env=env)
+                except (ValueError, OSError) as error:
+                    print(f"bp: {error}; no services started", file=sys.stderr)
+                    return 3
                 if result:
                     return result
                 snapshot = _wait_compose_ready(root, compose, project,
@@ -824,6 +856,7 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
             listener.settimeout(.1)
             session = secrets.token_hex(32)
             env = None
+            recovery_export = None
             if component == "franksim":
                 command, env = launch["command"], launch["env"]
             elif component == "auth":
@@ -843,9 +876,25 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                     firebase = frank_checkout(roots) / "node_modules/.bin/firebase"
                 command = [str(firebase), "emulators:start",
                            "--only", "auth", "--project", "beerpassport-b31d8", "--config", "firebase.json"]
-                export = root / ".firebase/auth-emulator-data"
+                if __package__:
+                    from scripts import bp_auth_recovery
+                else:
+                    import bp_auth_recovery
+                try:
+                    recovery_export = Path(auth_import) if auth_import else bp_auth_recovery.recovery_import(sys.modules[__name__])
+                except ValueError as error:
+                    os.close(service_guard)
+                    service_guard = None
+                    _lease_path(component).unlink(missing_ok=True)
+                    listener.close()
+                    shutil.rmtree(socket_dir)
+                    print(f"bp: {error}; Auth was not started", file=sys.stderr)
+                    return 3
+                export = recovery_export or root / ".firebase/auth-emulator-data"
                 if (export / "firebase-export-metadata.json").is_file():
                     command.extend(["--import", str(export)])
+                if recovery_export:
+                    command.extend(["--export-on-exit", str(export)])
             else:
                 command = (["npm", "run", "--silent", script] if component == "mobile"
                            else ["bash", "scripts/dev-local.sh"])
@@ -894,6 +943,12 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
     stop_requested = False
     owned_stop = False
 
+    def stop_managed_process():
+        if component == "auth" and recovery_export:
+            # Let Firebase export before it shuts down its emulator children.
+            return _stop_auth_exporter(proc)
+        return _stop_wrapper_owned_group(proc)
+
     def request_local_stop(_signum, _frame):
         nonlocal stop_requested
         stop_requested = True
@@ -903,7 +958,7 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
         try:
             while proc.poll() is None:
                 if stop_requested:
-                    owned_stop = _stop_wrapper_owned_group(proc) or owned_stop
+                    owned_stop = stop_managed_process() or owned_stop
                     stop_requested = False
                 try:
                     connection, _ = listener.accept()
@@ -925,7 +980,7 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                                      and request == {"run_id": run_id, "session": session})
                             if component == "mobile" and _read_lease("admin"):
                                 valid = False
-                            stopped = bool(valid and _stop_wrapper_owned_group(proc))
+                            stopped = bool(valid and stop_managed_process())
                             owned_stop = owned_stop or stopped
                         connection.sendall(b"ok\n" if stopped else b"denied\n")
                     except (OSError, ValueError, UnicodeError, RuntimeError):
@@ -937,7 +992,7 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                 return proc.returncode or 3
             return proc.returncode
         except KeyboardInterrupt:
-            _stop_wrapper_owned_group(proc)
+            stop_managed_process()
             proc.wait()
             return 130
     finally:
@@ -1047,7 +1102,7 @@ def _service_down_owned_locked(component, roots):
                 client.sendall(json.dumps(request).encode())
                 if client.recv(32) != b"ok\n":
                     raise OSError("manager rejected shutdown")
-            deadline = time.monotonic() + (20 if component == "franksim" else 5)
+            deadline = time.monotonic() + (75 if component == "auth" else 20 if component == "franksim" else 5)
             while time.monotonic() < deadline:
                 guard = _open_component_guard(component)
                 if guard is not None:
@@ -1071,9 +1126,9 @@ def roots_from_env(env=None):
             for name, path in DEFAULTS.items()}
 
 
-def execute(argv, cwd):
+def execute(argv, cwd, env=None):
     try:
-        return subprocess.run(argv, cwd=cwd, check=False).returncode
+        return subprocess.run(argv, cwd=cwd, env=env, check=False).returncode
     except FileNotFoundError:
         print(f"bp: required command unavailable: {argv[0]}", file=sys.stderr)
         return 127

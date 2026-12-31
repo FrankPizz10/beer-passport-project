@@ -4,8 +4,8 @@ import json
 import os
 from pathlib import Path
 
-COLORS = {"good": "32", "info": "34", "borrow": "35", "warn": "33",
-          "bad": "31", "muted": "90"}
+COLORS = {"good": "92", "info": "96", "borrow": "95", "warn": "93",
+          "bad": "91", "muted": "97"}
 COMPONENTS = ("shared", "auth", "mobile", "admin", "franksim")
 
 
@@ -224,6 +224,16 @@ def collect(bp, roots):
         if owner in ("Unmanaged", "Conflict"):
             issues.append(("warn", f"{label} has {owner.lower()} ownership. Preserve it."))
 
+    provenance = None
+    api_rows = [row for snapshot in snapshots if snapshot is not None
+                for row in snapshot if row["service"] == "api" and row["running"]]
+    if len(api_rows) == 1:
+        from importlib import import_module
+        module = import_module(".bp_provenance", __package__) if __package__ else import_module("bp_provenance")
+        provenance = module.inspect(roots["server"], api_rows[0]["id"], module.inputs(roots["server"]))
+        if provenance["state"] != "matching":
+            issues.append(("warn", "API image provenance is " + provenance["state"] +
+                           ". Running code may differ from this checkout. Inspect the image before scheduling a restart."))
     auth = bp.auth_ready()
     for component, name, port in (("auth", "Auth Emulator", 9099), ("admin", "Admin", 3001)):
         records = [l for l in leases if l["component"] == component]
@@ -335,7 +345,7 @@ def collect(bp, roots):
     if any(b["name"] == "hub" and b["dirty"] for b in branches):
         issues.append(("warn", "Hub checkout has uncommitted changes."))
     return dict(resources=resources, leases=leases, branches=branches, issues=issues,
-                borrowers=sorted(set(borrowers)))
+                borrowers=sorted(set(borrowers)), provenance=provenance)
 
 
 def _tone_state(state):
@@ -452,8 +462,23 @@ def render(report, color=False, section=None):
                          (r["owner"], "info"), (access, "borrow" if access == "Borrowable" else
                           "good" if access == "Owned here" else "warn" if access == "Preserve" else "muted"),
                          (r.get("reserved_by", "—"), "borrow"), (r["port"], "muted")])
-        lines += ["", heading("Services & simulators"), table(["Resource", "State", "Owner", "This hub", "Reserved by", "Port"], rows, color),
+        lines += ["", heading("Services & simulators"), table(["Resource", "Service health", "Current controller", "Can stop from this hub", "In use by", "Port"], rows, color),
                   "Shared reservations: " + (", ".join(report["borrowers"]) or "none verified")]
+        lines += [heading("Session details")]
+        for lease in report["leases"]:
+            identity = lease.get("identity") or {}
+            started_by = identity.get("simulator_owner") or ("Frank" if lease["component"] == "franksim" else "Hub")
+            controller = ("This hub" if lease["here"] else "Other hub") if lease["verified"] else "Unverified"
+            lines += [f"  {lease['component']} · Started by {started_by} · Started from {lease['hub']}",
+                      f"    Current controller: {controller} · In use by: " +
+                      (", ".join(report["borrowers"]) if lease["component"] == "shared" and report["borrowers"] else "no verified borrowers")]
+        p = report.get("provenance")
+        if p:
+            lines += [heading("Image provenance"), f"  State: {p['state']}",
+                      f"  Image ID: {p.get('image_id') or 'unknown'}",
+                      f"  Created: {p.get('created') or 'unknown'}",
+                      f"  Git SHA: {p.get('sha') or 'untracked'}",
+                      f"  Dirty: {p.get('dirty', 'unknown')} · Fingerprint: {p.get('fingerprint') or 'unknown'}"]
     if section != "owners":
         rows = [[(b["name"], "info"), (b["branch"] if section == "branches" or len(b["branch"]) <= 32 else b["branch"][:29] + "...", "warn" if b["dirty"] else "good" if b["checkout"] == "ok" else "warn"),
                  (b["head"] or "—", "muted"), ("Modified" if b["dirty"] else "Clean" if b["dirty"] is False else b["checkout"], "warn" if b["dirty"] else "muted"),
@@ -478,6 +503,7 @@ def render(report, color=False, section=None):
         lines += ["", heading("Commands from this hub"), table(["Command", "Result", "Why"], rows, color),
                   "Commands recheck ownership and prerequisites when run."]
     if report["issues"]:
+        lines.append("Impact: affected services may be unsafe to reuse or stop.")
         if any(t == "bad" for t, _ in report["issues"]):
             lines.append("Next: inspect conflicting controllers or projects with ./bp status --owners. Preserve resources.")
         else:

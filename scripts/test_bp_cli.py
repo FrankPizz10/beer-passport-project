@@ -26,6 +26,9 @@ class BpCliTests(unittest.TestCase):
             isolated = patch.object(bp_cli, name, Path(self.temp.name) / name.lower())
             isolated.start()
             self.addCleanup(isolated.stop)
+        provenance = patch.object(bp_cli.bp_provenance, "build_environment", return_value=dict(os.environ))
+        provenance.start()
+        self.addCleanup(provenance.stop)
         self.roots = {name: Path(self.temp.name) / name for name in bp_cli.DEFAULTS}
         for path in self.roots.values():
             path.mkdir()

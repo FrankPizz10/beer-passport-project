@@ -8,3 +8,6 @@
 .env
 .env.*
 !.env.example
+
+# Python CLI bytecode
+scripts/__pycache__/
