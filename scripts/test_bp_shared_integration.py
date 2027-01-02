@@ -329,6 +329,30 @@ volumes:
         result = _run(["docker", "exec", postgres_id, "psql", "-At", "-U", "postgres", "-d", "postgres",
                        "-c", f"SELECT payload FROM bp_harness_probe WHERE key='{marker}';"])
         self.assertEqual(result.stdout.strip(), "persistent")
+        # Simulate an interrupted restart after PostgreSQL came up. Only the
+        # fixture's exact API container may be started on retry.
+        import bp_shared_restart as restart
+        import bp_dashboard
+        from contextlib import nullcontext
+        api_id = next(row["id"] for row in _snapshot_rows(self.project) if row["service"] == "api")
+        _run(["docker", "stop", api_id])
+        current_lease = json.loads((self.runs / "shared.json").read_text())
+        with patch.object(bp_cli, "RUNS", self.runs), patch.object(bp_cli, "LOCKS", self.locks), \
+                patch.object(bp_cli, "IOS_OWNERS", self.ownership / "restart-owners"), \
+                patch.object(bp_cli, "_shared_runtime", return_value=self.runtime), \
+                patch.object(bp_dashboard, "collect", return_value={"leases": [
+                    dict(component="shared", record=current_lease, hub=str(self.root))]}), \
+                patch.object(restart, "owner_context", return_value=nullcontext()), \
+                patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            proposal = restart.plan(bp_cli, self.roots)
+            with patch("builtins.input", return_value="RESTART " + proposal["id"]):
+                self.assertEqual(restart.apply(bp_cli, self.roots, proposal["id"]), 0)
+            with self.assertRaisesRegex(ValueError, "running"):
+                restart.plan(bp_cli, self.roots)
+        self.assertEqual(sorted(self._compose_ids(self.project)), original_ids)
+        result = _run(["docker", "exec", postgres_id, "psql", "-At", "-U", "postgres", "-d", "postgres",
+                       "-c", f"SELECT payload FROM bp_harness_probe WHERE key='{marker}';"])
+        self.assertEqual(result.stdout.strip(), "persistent")
         self.assertEqual(self._bp("down"), 0)
         self.assertEqual(self._bp("down"), 0)
         print(f"isolated bp shared integration duration: {time.monotonic() - started:.2f}s")

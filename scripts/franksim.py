@@ -1,5 +1,6 @@
 """Owner-facing release simulator workflow. All mutations stay within owned resources."""
 import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -205,6 +206,17 @@ def ensure_riley_activity(bp, roots):
     api = next(row["id"] for row in snapshot if row["service"] == "api")
     result = subprocess.run(["docker", "exec", api, "node", "scripts/riley-local-activity.cjs", "--apply"],
                             capture_output=True, text=True, timeout=30)
+    if (result.returncode and isinstance(result.stderr, str)
+            and "Cannot find module '" in result.stderr
+            and "/scripts/riley-local-activity.cjs'" in result.stderr):
+        # Older images predate the helper. Only stream the reviewed local-only version.
+        helper = roots["server"] / "scripts/riley-local-activity.cjs"
+        source = helper.read_bytes()
+        if hashlib.sha256(source).hexdigest() != "cc74f6cba467abd7e39d690ba0b4e0b5dd584d6654db42f4e675af67b93d8e2b":
+            raise ValueError("Riley helper changed. Update the local API image before launching.")
+        result = subprocess.run(["docker", "exec", "-i", api, "node", "-", "--apply"],
+            input=source + b"\nif (require.main !== module) main().catch(() => { process.exitCode = 1 })\n",
+            capture_output=True, timeout=30)
     if result.returncode:
         raise ValueError("Riley activity could not be restored. Check the local API fixture script.")
     print("bp: Riley's local activity is present; existing records were preserved")
@@ -231,14 +243,14 @@ def stopped_unleased_project(root, runtime, bp):
         return False
 
 
-def ensure_services(bp, roots, synthetic, reuse_only=False):
+def ensure_services(bp, roots, synthetic, reuse_only=False, approved_shared=None):
     isolated = None
-    if not reuse_only and not bp._read_lease("shared"):
+    if not reuse_only and approved_shared is None and not bp._read_lease("shared"):
         runtime = bp._shared_runtime(roots["server"])
         if stopped_unleased_project(roots["server"], runtime, bp):
             isolated = f"beerpassport-frank-{os.getuid()}"
             print("bp: preserving stopped unleased Compose containers; using a separate local project and volume")
-    if bp._service_up("shared", roots, shared_project=isolated, reuse_only=reuse_only):
+    if bp._service_up("shared", roots, shared_project=isolated, reuse_only=reuse_only, approved_shared=approved_shared):
         raise ValueError("Local API and PostgreSQL could not be verified or started")
     if not auth_ready():
         if bp._port_state(9099) != "free":
@@ -266,7 +278,7 @@ def ensure_services(bp, roots, synthetic, reuse_only=False):
     print("bp: local API and Auth Emulator ready; shared services remain independently managed")
 
 
-def main(bp, args, roots, reuse_only=False):
+def main(bp, args, roots, reuse_only=False, approved_shared=None):
     model, mode = parse(args)
     if model == "status":
         lease = bp._read_lease("franksim")
@@ -368,12 +380,13 @@ def main(bp, args, roots, reuse_only=False):
             run(["npm", "ci", "--no-audit", "--no-fund"], cwd=root, env=env)
         udid = select(inventory(), model, bp._paired_ios_status(), sys.stdin.isatty() and sys.stdout.isatty())
         env.update(IOS_SIMULATOR_UDID=udid, IOS_SIMULATOR_NAME=MODELS[model])
-        with bp._shared_borrow_reservation():
-            ensure_services(bp, roots, mode == "test", reuse_only=reuse_only)
+        with bp._shared_borrow_reservation() as reservation:
+            ensure_services(bp, roots, mode == "test", reuse_only=reuse_only, approved_shared=approved_shared)
             command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
             launch = {"root": root, "command": command, "env": env,
                       "identity": {"model": model, "simulator_udid": udid, "mode": mode,
-                                   "account": "riley" if mode == "test" else "", "metro_port": "8081"}}
+                                   "account": "riley" if mode == "test" else "", "metro_port": "8081",
+                                   "shared_reservation": reservation}}
             return bp._service_up("franksim", roots, mode, launch=launch, on_started=unlock)
     finally:
         unlock()

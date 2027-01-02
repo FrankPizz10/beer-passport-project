@@ -18,6 +18,34 @@ import bp_shared_inspect as shared_inspect
 
 
 class GuidedRecoveryTests(unittest.TestCase):
+    def test_guided_reset_archives_before_replanning_shared_restart(self):
+        from types import SimpleNamespace
+        lease = dict(component="franksim", hub="/fixture", verified=False)
+        reports = iter([dict(leases=[lease]), dict(leases=[])])
+        dashboard = SimpleNamespace(collect=lambda *a: next(reports))
+        auth = SimpleNamespace(evidence=lambda *a: dict(borrowers=[]))
+        actions = [dict(kind="archive_record"), dict(kind="restart_shared", plan_id="restart")]
+        calls = []
+        def fake_module(name):
+            if name == "bp_presentation":
+                return SimpleNamespace(print_report=lambda *a: None)
+            if name == "bp_archive":
+                return SimpleNamespace(apply=lambda *a: calls.append("archive"))
+            if name == "bp_shared_restart":
+                def restart(*a):
+                    calls.append("restart")
+                    raise ValueError("fixture complete")
+                return SimpleNamespace(apply=restart)
+            raise AssertionError(name)
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch.object(fix, "enrich_shared"), patch.object(fix, "owner_context", return_value=contextlib.nullcontext()), \
+             patch.object(fix, "archive_preview", return_value=(dict(id="archive"), None)), \
+             patch.object(fix, "reset_contract", return_value=dict(actions=actions, status="blocked", blockers=[], next_command=None)), \
+             patch.object(fix, "module", side_effect=fake_module):
+            with self.assertRaisesRegex(ValueError, "fixture complete"):
+                fix.execute_reset(None, {}, dashboard, auth)
+        self.assertEqual(calls, ["archive", "restart"])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="bp-guided-test-")
         self.addCleanup(self.tmp.cleanup)
@@ -122,7 +150,7 @@ class GuidedRecoveryTests(unittest.TestCase):
     def test_changed_launch_approval_never_launches(self):
         report = dict(leases=[], resources=[], shared_evidence=[])
         auth = dict(saved_export=dict(state="present", path="/fixture"), borrowers=[])
-        with patch.object(fix, "reset_plan", return_value="plan"), \
+        with patch.object(fix, "reset_contract", return_value=dict(status="blocked", blockers=[], actions=[], next_command=None)), \
              patch.object(fix, "launch_evidence", side_effect=[({"blockers":[]}, "old"),
                                                                 ({"blockers":[]}, "new")]), \
              patch.object(bp.franksim, "main") as launch, \
@@ -201,6 +229,88 @@ class GuidedRecoveryTests(unittest.TestCase):
              patch.object(resources, "_mcp_tool_process", return_value=False):
             self.assertFalse(resources.legacy_processes_absent(self.root, issues))
         self.assertIn("Process 42", issues[0])
+
+
+
+
+class SharedLaunchDecisionTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.bp = SimpleNamespace(
+            _shared_runtime=lambda root: dict(project="local"),
+            _read_lease=lambda name: None,
+            _peer_shared_snapshot=lambda root: None)
+        self.roots = dict(server=Path("/fixture"))
+        self.item = dict(project="local", containers=[], reusable=False,
+                         ports={"54329": "free", "3000": "free"})
+
+    def decide(self):
+        return fix.shared_launch_action(self.bp, self.roots, dict(shared_evidence=[self.item]))
+
+    def test_empty_project_can_start(self):
+        self.assertEqual(self.decide(), ("start", None))
+
+    def test_stopped_unowned_and_unknown_are_preserved(self):
+        self.item["containers"] = [dict(id="a", running=False)]
+        self.assertEqual(self.decide()[0], "blocked")
+        self.item["containers"] = None
+        self.assertEqual(self.decide()[0], "blocked")
+
+    def test_occupied_ports_block_start(self):
+        self.item["ports"]["3000"] = "busy"
+        self.assertEqual(self.decide()[0], "blocked")
+
+    def test_verified_peer_can_be_reused(self):
+        self.bp._peer_shared_snapshot = lambda root: ("lease", ["verified"])
+        self.item["ports"]["3000"] = "busy"
+        self.assertEqual(self.decide(), ("reuse", None))
+
+    def test_owned_stopped_project_requires_matching_ids(self):
+        self.bp._read_lease = lambda name: dict(identity=dict(
+            root="/fixture", revision="r", device=1, inode=2))
+        self.bp._identity = lambda *args: dict(root="/fixture", revision="r", device=1, inode=2)
+        self.bp._owned_compose_snapshot = lambda *args: [dict(id="a", running=False)]
+        self.item["containers"] = [dict(id="a", running=False)]
+        self.assertEqual(self.decide(), ("restart", None))
+        self.item["containers"] = [dict(id="b", running=False)]
+        self.assertEqual(self.decide()[0], "blocked")
+
+
+class AbandonedSocketTests(unittest.TestCase):
+    def test_only_refused_private_bp_socket_is_abandoned(self):
+        import socket
+        with tempfile.TemporaryDirectory(prefix="bp-sock-", dir="/tmp") as directory:
+            path = Path(directory) / "control"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(path))
+                server.listen(1)
+                self.assertFalse(archive.abandoned_socket(path))
+            self.assertTrue(archive.abandoned_socket(path))
+            link = Path(directory) / "link"
+            link.symlink_to(path)
+            self.assertFalse(archive.abandoned_socket(link))
+
+
+class AuthLaunchEvidenceTests(unittest.TestCase):
+    def test_failed_inspection_and_stale_auth_lease_block_launch(self):
+        from types import SimpleNamespace
+        import bp_auth_recovery as auth_module
+        bp = SimpleNamespace(_paired_ios_status=lambda: [], _identity=lambda *a: {"revision": "r"})
+        roots = dict(mobile=Path("/fixture"))
+        report = dict(leases=[dict(component="auth", hub="fixture", record={})])
+        evidence = dict(saved_export=dict(state="present", path="/fixture"),
+                        blockers=["Auth evidence is unavailable"])
+        with patch.object(fix, "shared_launch_action", return_value=("reuse", None)), \
+             patch.object(auth_module, "pending", return_value=False), \
+             patch.object(force, "_listener_absent", return_value=True), \
+             patch.object(resources, "ipv6_listener_absent", return_value=True):
+            data, _ = fix.launch_evidence(bp, roots, report, evidence)
+            self.assertIn("Auth evidence is unavailable", data["blockers"])
+            self.assertIn("Auth session record is unresolved", data["blockers"])
+            evidence["responding"] = False
+            evidence["blockers"] = []
+            data, _ = fix.launch_evidence(bp, roots, report, evidence)
+            self.assertIn("Auth session record is unresolved", data["blockers"])
 
 
 if __name__ == "__main__":

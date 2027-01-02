@@ -166,6 +166,14 @@ class BpCliTests(unittest.TestCase):
             result = bp_cli._peer_shared_snapshot(root)
             self.assertEqual(result[0]["identity"]["revision"], "old")
             inspect.assert_called_once_with(root, identity)
+            with patch.object(bp_cli, "_identity", return_value={**identity, "device": 9}), \
+                    patch.object(bp_cli.bp_resources, "checkout_continuity", return_value=False) as continuity:
+                self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+                continuity.return_value = True
+                self.assertEqual(bp_cli._peer_shared_snapshot(root)[1], healthy)
+                inspect.return_value = None
+                self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+
         with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_owned_compose_snapshot", return_value=None):
@@ -1077,6 +1085,45 @@ sys.exit(b._service_up('mobile',{'mobile':root,'server':root}))
         self.assertTrue((run_dir / "mobile.json").exists())
         os.kill(child_pid, bp_cli.signal.SIGTERM)
         # Recovered metadata must never be used to signal a process.
+
+    def test_hangup_stops_owned_launcher_and_releases_lease(self):
+        run_dir = Path(self.temp.name) / "leases"
+        lock_dir = Path(self.temp.name) / "locks"
+        script = """import sys,time,subprocess
+from pathlib import Path
+sys.path.insert(0,sys.argv[1]); import bp_cli as b
+b.RUNS,b.LOCKS=Path(sys.argv[2]),Path(sys.argv[3]); root=Path(sys.argv[4])
+b.probe=lambda *a:('ok','origin'); b.is_expected_origin=lambda *a:True
+b._identity=lambda *a:{'root':str(root),'revision':'r','device':1,'inode':2}
+real=subprocess.Popen
+b.subprocess.Popen=lambda *a,**k:real([sys.executable,'-c',"from pathlib import Path; import os,sys,time; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(60)", str(Path(sys.argv[2])/'launcher.pid')],**k)
+sys.exit(b._service_up('mobile',{'mobile':root,'server':root}))
+"""
+        manager = subprocess.Popen([sys.executable, "-c", script, str(Path(bp_cli.__file__).parent),
+                                    str(run_dir), str(lock_dir), str(self.roots["mobile"])],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(lambda: manager.poll() is None and manager.kill())
+        deadline = time.monotonic() + 5
+        lease = None
+        while time.monotonic() < deadline:
+            try: lease = json.loads((run_dir / "mobile.json").read_text())
+            except (OSError, ValueError): pass
+            if lease and lease.get("socket"): break
+            time.sleep(.02)
+        self.assertTrue(lease and lease.get("socket"))
+        child_pid_file = run_dir / "launcher.pid"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not child_pid_file.exists():
+            time.sleep(.02)
+        self.assertTrue(child_pid_file.exists())
+        child_pid = int(child_pid_file.read_text())
+        import signal
+        time.sleep(.15)
+        manager.send_signal(signal.SIGHUP)
+        self.assertEqual(manager.wait(timeout=8), 0)
+        self.assertFalse((run_dir / "mobile.json").exists())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(child_pid, 0)
 
     def test_shared_stopping_reservation_rejects_up_and_competing_down(self):
         run_dir = Path(self.temp.name) / "leases"

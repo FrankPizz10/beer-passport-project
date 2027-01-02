@@ -165,6 +165,7 @@ def evidence(bp, roots):
         blockers.append("Auth configuration endpoint is not verified")
     evidence_data = dict(endpoint="http://127.0.0.1:9099", responding=bp.auth_ready(),
                          process=endpoint, hub_process=hub, ui_process=ui, controller=controller, manager=manager,
+                         controller_guard_verified=bool(len(leases) == 1 and bp_dashboard_manager(bp, leases[0][0], leases[0][1]) and leases[0][1].get("state") != "stopping"),
                          saved_export=export, recovery_export=recovery, borrowers=borrowers, blockers=blockers)
     digest = hashlib.sha256(json.dumps(evidence_data, sort_keys=True).encode()).hexdigest()[:16]
     return dict(evidence_data, id=digest)

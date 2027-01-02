@@ -95,7 +95,7 @@ def _paired_ios_status():
 
 
 @contextlib.contextmanager
-def _paired_ios_guard(include_legacy=False):
+def _paired_ios_guard(include_legacy=False, device=None):
     """Serialize shared shutdown with simulator lease admission."""
     IOS_OWNERS.mkdir(mode=0o700, exist_ok=True)
     stat = IOS_OWNERS.lstat()
@@ -103,7 +103,7 @@ def _paired_ios_guard(include_legacy=False):
         raise RuntimeError("unsafe iOS ownership directory")
     with (IOS_OWNERS / "admission.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if any(IOS_OWNERS.glob("shared-borrow-*.json")):
+        if device is None and any(IOS_OWNERS.glob("shared-borrow-*.json")):
             raise RuntimeError("a simulator startup or session reserves shared services")
         for entry in IOS_OWNERS.iterdir():
             if entry.is_symlink():
@@ -116,7 +116,9 @@ def _paired_ios_guard(include_legacy=False):
                 raise RuntimeError("unreadable iOS ownership record")
             if owner not in ("legacy", "frank", "codex"):
                 raise RuntimeError("unknown iOS ownership record")
-            if owner in ("frank", "codex") or include_legacy:
+            if device is not None and entry.name.upper() != str(device).upper():
+                continue
+            if owner in ("frank", "codex") or include_legacy or device is not None:
                 raise RuntimeError(f"iOS session ({owner}) may depend on shared services")
         yield
 
@@ -153,7 +155,7 @@ def _shared_borrow_reservation():
         with os.fdopen(fd, "w") as record:
             json.dump({"pid": os.getpid(), "purpose": "franksim"}, record)
     try:
-        yield
+        yield path.name
     finally:
         with (IOS_OWNERS / "admission.lock").open("a") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
@@ -593,7 +595,11 @@ def _peer_shared_snapshot(root):
             identity = record.get("identity", {})
             if not record.get("created") or record.get("state") in ("stopped", "stopping"):
                 continue
-            if any(identity.get(key) != current.get(key) for key in ("root", "device", "inode")):
+            if any(identity.get(key) != current.get(key) for key in ("root", "inode")):
+                continue
+            # Borrow only. A remount must also pass Git registration and ancestry.
+            if (identity.get("device") != current.get("device")
+                    and not bp_resources.checkout_continuity(root, root, identity, current)):
                 continue
             if (identity.get("compose_project") not in (runtime["project"], f"beerpassport-frank-{os.getuid()}")
                     or identity.get("postgres_port", identity.get("port")) != runtime["postgres_port"]
@@ -725,7 +731,7 @@ def _component_lock(component):
         os.close(fd)
 
 
-def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None, auth_import=None, auth_detached=False, auth_status=None, reuse_only=False):
+def _service_up(component, roots, mode="normal", launch=None, on_started=None, shared_project=None, auth_import=None, auth_detached=False, auth_status=None, reuse_only=False, approved_shared=None):
     if component == "shared":
         root = roots["server"]
         runtime = _shared_runtime(root)
@@ -805,6 +811,36 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                     print("bp: shared service shutdown is in progress; preserving state", file=sys.stderr)
                     return 3
             if component == "shared":
+                if approved_shared is not None:
+                    action = approved_shared["action"]
+                    expected_leases = approved_shared["leases"]
+                    if ([lease] if lease else []) != expected_leases:
+                        print("bp: shared ownership changed after approval", file=sys.stderr)
+                        return 3
+                    if action == "reuse" and not lease:
+                        peer = _peer_shared_snapshot(root)
+                        if peer:
+                            peer_identity, peer_rows = peer[0]["identity"], peer[1]
+                            peer_project = peer_identity["compose_project"]
+                            approved = next((s for s in approved_shared["evidence"]
+                                             if s["project"] == peer_project), None)
+                            if (approved and approved.get("reusable")
+                                    and approved.get("containers") == peer_rows):
+                                return 0
+                            print("bp: peer shared stack changed after approval", file=sys.stderr)
+                            return 3
+                    expected = next((s for s in approved_shared["evidence"] if s["project"] == project), None)
+                    actual = _compose_snapshot(root, compose, project, allow_legacy_postgres=True,
+                                               postgres_port=port, api_port=api_port)
+                    if (expected is None or actual is None or expected.get("containers") != actual
+                            or action not in ("start", "restart", "reuse")
+                            or (action == "start" and (lease or actual))
+                            or (action == "restart" and not lease)
+                            or (action == "reuse" and not _compose_healthy(actual))):
+                        print("bp: shared state differs from approved action", file=sys.stderr)
+                        return 3
+                    if action == "reuse":
+                        return 0 if _api_healthy(api_port) else 3
                 if reuse_only:
                     snapshot = _compose_snapshot(root, compose, project, allow_legacy_postgres=True,
                                                  postgres_port=port, api_port=api_port)
@@ -1066,6 +1102,8 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
         stop_requested = True
 
     old_handler = signal.signal(signal.SIGTERM, request_local_stop)
+    # A closed terminal can send SIGHUP while the child lives in its own session.
+    old_hup = signal.signal(signal.SIGHUP, request_local_stop) if not auth_detached else None
     try:
         try:
             while proc.poll() is None:
@@ -1097,9 +1135,9 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                         connection.sendall(b"ok\n" if stopped else b"denied\n")
                     except (OSError, ValueError, UnicodeError, RuntimeError):
                         pass
+            if owned_stop:
+                return 0
             if component == "franksim":
-                if owned_stop:
-                    return 0
                 print(f"bp: Frank launcher exited unexpectedly (status {proc.returncode})", file=sys.stderr)
                 return proc.returncode or 3
             if component == "auth" and auth_detached and not owned_stop:
@@ -1114,6 +1152,8 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
             return 130
     finally:
         signal.signal(signal.SIGTERM, old_handler)
+        if old_hup is not None:
+            signal.signal(signal.SIGHUP, old_hup)
         listener.close()
         shutil.rmtree(socket_dir, ignore_errors=True)
         try:

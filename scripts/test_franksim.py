@@ -95,6 +95,16 @@ class FrankTests(unittest.TestCase):
             run.return_value.returncode = 1
             with self.assertRaisesRegex(ValueError, "could not be restored"):
                 frank.ensure_riley_activity(bp, roots)
+            missing = subprocess.CompletedProcess([], 1, stderr="Cannot find module '/app/scripts/riley-local-activity.cjs'")
+            run.side_effect = [missing, subprocess.CompletedProcess([], 0), missing]
+            with patch.object(Path, "read_bytes", return_value=b"fixture"), patch.object(frank.hashlib, "sha256") as digest:
+                digest.return_value.hexdigest.return_value = "cc74f6cba467abd7e39d690ba0b4e0b5dd584d6654db42f4e675af67b93d8e2b"
+                frank.ensure_riley_activity(bp, roots)
+                self.assertEqual(run.call_args.args[0], ["docker", "exec", "-i", "verified-api", "node", "-", "--apply"])
+                digest.return_value.hexdigest.return_value = "changed"
+                with self.assertRaisesRegex(ValueError, "helper changed"):
+                    frank.ensure_riley_activity(bp, roots)
+
         with patch.object(frank, "account_ready", return_value=True), \
              patch.object(bp, "_shared_runtime", return_value=runtime), \
              patch.object(bp, "_read_lease", return_value={"created": True}), \

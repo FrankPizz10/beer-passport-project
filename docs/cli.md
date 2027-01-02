@@ -99,6 +99,21 @@ Auth restart and resume require an updated CLI in the owning checkout.
 An absent or unverified checkout blocks selection. The reset plan is read-only.
 It evaluates archive prerequisites in dependency order, shows the saved export,
 shared service evidence and blockers, and identifies the next available action.
+The reset plan defaults to a short summary. Use
+`./bp fix reset --plan --verbose` for ownership and container evidence or
+`./bp fix reset --plan --json` for the status, reason codes, blockers, actions,
+approval requirement and launch readiness. A ready plan may start an empty
+local Compose project or restart exact previously owned containers. Unleased
+stopped containers and uncertain ownership remain blocked. A verified peer
+Auth controller can be reused when its checkout and listeners match.
+
+Terminal hangups request shutdown of the controller's own launcher. An abrupt
+kill can still leave a live orphan. Recovery never signals a process based on
+a stored PID. A refused private socket can be treated as abandoned only after
+the recorded child group and other resource checks establish absence. Legacy
+records without sufficient evidence remain blocked for owner investigation.
+Simulator archival checks the recorded device where available.
+
 Run `./bp fix reset` in a terminal to approve each eligible stale record archive.
 It rechecks evidence after each approval and can launch Frank using the existing
 healthy shared stack and saved Auth export. The launch can fetch the dedicated
@@ -386,3 +401,39 @@ The configured server checkout needs the provenance helper and Docker labels
 from server PR #96. The release branch and existing development checkout may
 still lack them until their owners update those checkouts. A new shared start
 fails with guidance in that case. Existing stacks are left alone.
+
+### Shared reservation archival
+
+After the matching Frank session record has been archived, inspect a stale
+reservation with `./bp fix reservation <shared-borrow-name.json> --plan`.
+Use `./bp fix reservation <name> --apply <plan-id>` for interactive archival.
+The plan requires an absent controller and child group, a shut-down recorded
+device, free listeners and a unique matching archived session. The original
+reservation is retained under an archived name. Live or ambiguous sessions
+remain protected. Reset offers eligible reservation archives after session
+archival. Legacy records without sufficient evidence require owner review.
+
+A running peer stack can be borrowed after a filesystem remount when the backend
+path, inode, Git registration and revision ancestry establish continuity. Exact
+container identity, Compose configuration and health checks still apply. The
+original hub retains shutdown rights. For older API images missing the Riley
+activity helper, Frank test mode streams the reviewed, checksum-pinned backend
+helper into the verified local container. A different helper requires review
+or an updated image. Existing fixture failures still stop launch.
+
+### Restart a stopped peer stack
+
+Preview with `./bp fix restart-shared --plan`. Apply the returned ID with
+`./bp fix restart-shared --apply <id>` in a terminal. This starts the exact
+recorded containers after verifying checkout continuity, ports and ownership.
+It retains the original lease and volumes. Stop dependent sessions first.
+
+### Recover an orphaned Frank launcher
+
+Preview with `./bp fix orphan-frank <owning-hub-path> --plan`. The plan
+requires an exited controller, matching launcher identity and device ownership,
+an abandoned socket and a matching checkout. Apply with
+`./bp fix orphan-frank <owning-hub-path> --apply <id>` in a terminal.
+Approval sends SIGTERM to the verified process group. Recheck simulator
+shutdown and use the normal archive and reservation workflow afterward.
+Unverifiable legacy sessions remain blocked.
