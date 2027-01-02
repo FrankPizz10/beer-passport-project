@@ -335,7 +335,7 @@ def launch_evidence(bp, roots, report, auth):
     data = dict(blockers=blockers, shared_action=shared_action,
                 shared_approval=dict(action=shared_action,
                     evidence=report.get("shared_evidence", []),
-                    leases=[l["record"] for l in report["leases"] if l["component"] == "shared"]),
+                    leases=[l["record"] for l in report["leases"] if l["component"] == "shared" and l["here"]]),
                 mode=mode, checkout=identity, export=auth["saved_export"],
                 recovery_export=auth.get("recovery_export"),
                 shared=report.get("shared_evidence", []),

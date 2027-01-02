@@ -62,8 +62,7 @@ def plan(bp, name):
         raise ValueError("A unique archived Frank session is required")
     archived, data, session = matches[0]
     started = session.get("started")
-    if (type(started) is not int or not 0 <= started - st.st_mtime <= 3600
-            or archived.parent.stat().st_mtime < started):
+    if type(started) is not int or int(st.st_mtime) > started or int(archived.parent.stat().st_mtime) < started:
         raise ValueError("Reservation timing does not match the archived session")
     resource = session.get("resource_evidence") or {}
     identity = session.get("identity") or {}

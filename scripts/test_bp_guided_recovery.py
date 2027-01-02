@@ -203,8 +203,6 @@ class GuidedRecoveryTests(unittest.TestCase):
         self.assertIn("Process 42", issues[0])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class SharedLaunchDecisionTests(unittest.TestCase):
@@ -285,3 +283,7 @@ class AuthLaunchEvidenceTests(unittest.TestCase):
             evidence["blockers"] = []
             data, _ = fix.launch_evidence(bp, roots, report, evidence)
             self.assertIn("Auth session record is unresolved", data["blockers"])
+
+
+if __name__ == "__main__":
+    unittest.main()
