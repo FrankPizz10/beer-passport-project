@@ -263,3 +263,25 @@ class AbandonedSocketTests(unittest.TestCase):
             link = Path(directory) / "link"
             link.symlink_to(path)
             self.assertFalse(archive.abandoned_socket(link))
+
+
+class AuthLaunchEvidenceTests(unittest.TestCase):
+    def test_failed_inspection_and_stale_auth_lease_block_launch(self):
+        from types import SimpleNamespace
+        import bp_auth_recovery as auth_module
+        bp = SimpleNamespace(_paired_ios_status=lambda: [], _identity=lambda *a: {"revision": "r"})
+        roots = dict(mobile=Path("/fixture"))
+        report = dict(leases=[dict(component="auth", hub="fixture", record={})])
+        evidence = dict(saved_export=dict(state="present", path="/fixture"),
+                        blockers=["Auth evidence is unavailable"])
+        with patch.object(fix, "shared_launch_action", return_value=("reuse", None)), \
+             patch.object(auth_module, "pending", return_value=False), \
+             patch.object(force, "_listener_absent", return_value=True), \
+             patch.object(resources, "ipv6_listener_absent", return_value=True):
+            data, _ = fix.launch_evidence(bp, roots, report, evidence)
+            self.assertIn("Auth evidence is unavailable", data["blockers"])
+            self.assertIn("Auth session record is unresolved", data["blockers"])
+            evidence["responding"] = False
+            evidence["blockers"] = []
+            data, _ = fix.launch_evidence(bp, roots, report, evidence)
+            self.assertIn("Auth session record is unresolved", data["blockers"])

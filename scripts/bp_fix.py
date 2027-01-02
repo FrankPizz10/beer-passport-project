@@ -297,6 +297,11 @@ def auth_reusable(bp, roots, auth):
 
 def launch_evidence(bp, roots, report, auth):
     blockers = []
+    if not isinstance(auth.get("responding"), bool) or "Auth evidence is unavailable" in auth.get("blockers", []):
+        blockers.append("Auth evidence is unavailable")
+    auth_leases = [l for l in report["leases"] if l["component"] == "auth"]
+    if auth_leases and (len(auth_leases) != 1 or not auth_reusable(bp, roots, auth)):
+        blockers.append("Auth session record is unresolved")
     if any(l["component"] not in ("shared", "auth") for l in report["leases"]):
         blockers.append("Reconcile session records first")
     if bp._paired_ios_status():
@@ -327,7 +332,11 @@ def launch_evidence(bp, roots, report, auth):
                 mode = "test"
     except (OSError, ValueError, TypeError, AttributeError):
         pass
-    data = dict(blockers=blockers, shared_action=shared_action, mode=mode, checkout=identity, export=auth["saved_export"],
+    data = dict(blockers=blockers, shared_action=shared_action,
+                shared_approval=dict(action=shared_action,
+                    evidence=report.get("shared_evidence", []),
+                    leases=[l["record"] for l in report["leases"] if l["component"] == "shared"]),
+                mode=mode, checkout=identity, export=auth["saved_export"],
                 recovery_export=auth.get("recovery_export"),
                 shared=report.get("shared_evidence", []),
                 records=[dict(hub=l["hub"], component=l["component"],
@@ -389,13 +398,20 @@ def reset_contract(bp, roots, report, auth):
                      "auth_blocked" if "Auth" in b else "preflight_blocked", message=b)
                 for b in data["blockers"]]
     actions = []
+    for lease in report.get("leases", []):
+        if lease["component"] == "shared" or lease["verified"]:
+            continue
+        proposal, _ = archive_preview(bp, roots, lease)
+        if proposal:
+            actions.append(dict(kind="archive_record", component=lease["component"],
+                                owner=lease["hub"], plan_id=proposal["id"], requires_approval=True))
     if not blockers:
         if data["shared_action"] in ("start", "restart"):
             actions.append(dict(kind=data["shared_action"] + "_shared", requires_approval=True))
         actions.append(dict(kind="launch_frank", requires_approval=True))
     return dict(status="blocked" if blockers else "ready", reason_codes=[b["code"] for b in blockers],
                 blockers=blockers, actions=actions, requires_approval=bool(actions),
-                can_launch=not blockers, next_command=None if blockers else "./bp fix reset",
+                can_launch=not blockers, next_command="./bp fix reset" if actions else None,
                 plan_id=plan_id, shared_action=data["shared_action"])
 
 
@@ -445,7 +461,7 @@ def execute_reset(bp, roots, dashboard, auth):
     if plan_id != fresh_id or fresh["blockers"]:
         raise ValueError("Launch evidence changed; rerun ./bp fix reset --plan")
     args = [] if data.get("mode") == "test" else ["18pm", "login"]
-    return bp.franksim.main(bp, args, roots, reuse_only=False)
+    return bp.franksim.main(bp, args, roots, approved_shared=data["shared_approval"])
 
 
 def main(bp, roots, args):

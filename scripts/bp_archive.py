@@ -174,7 +174,10 @@ def apply(bp, roots, component, plan_id):
         raise ValueError("Archival requires interactive approval")
     if input(f"Type ARCHIVE {plan_id} to approve: ").strip() != f"ARCHIVE {plan_id}":
         raise ValueError("Approval declined")
-    with bp._paired_ios_guard(include_legacy=True), bp._component_lock(component):
+    device = None
+    if component in ("mobile", "franksim"):
+        device = bp._read_lease(component)["identity"].get("simulator_udid") or None
+    with bp._paired_ios_guard(include_legacy=True, device=device), bp._component_lock(component):
         if plan(bp, roots, component) != proposed:
             raise ValueError("Archive plan changed")
         destination = bp.GIT_DIR / "bp-archives"

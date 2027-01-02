@@ -231,14 +231,14 @@ def stopped_unleased_project(root, runtime, bp):
         return False
 
 
-def ensure_services(bp, roots, synthetic, reuse_only=False):
+def ensure_services(bp, roots, synthetic, reuse_only=False, approved_shared=None):
     isolated = None
-    if not reuse_only and not bp._read_lease("shared"):
+    if not reuse_only and approved_shared is None and not bp._read_lease("shared"):
         runtime = bp._shared_runtime(roots["server"])
         if stopped_unleased_project(roots["server"], runtime, bp):
             isolated = f"beerpassport-frank-{os.getuid()}"
             print("bp: preserving stopped unleased Compose containers; using a separate local project and volume")
-    if bp._service_up("shared", roots, shared_project=isolated, reuse_only=reuse_only):
+    if bp._service_up("shared", roots, shared_project=isolated, reuse_only=reuse_only, approved_shared=approved_shared):
         raise ValueError("Local API and PostgreSQL could not be verified or started")
     if not auth_ready():
         if bp._port_state(9099) != "free":
@@ -266,7 +266,7 @@ def ensure_services(bp, roots, synthetic, reuse_only=False):
     print("bp: local API and Auth Emulator ready; shared services remain independently managed")
 
 
-def main(bp, args, roots, reuse_only=False):
+def main(bp, args, roots, reuse_only=False, approved_shared=None):
     model, mode = parse(args)
     if model == "status":
         lease = bp._read_lease("franksim")
@@ -369,7 +369,7 @@ def main(bp, args, roots, reuse_only=False):
         udid = select(inventory(), model, bp._paired_ios_status(), sys.stdin.isatty() and sys.stdout.isatty())
         env.update(IOS_SIMULATOR_UDID=udid, IOS_SIMULATOR_NAME=MODELS[model])
         with bp._shared_borrow_reservation():
-            ensure_services(bp, roots, mode == "test", reuse_only=reuse_only)
+            ensure_services(bp, roots, mode == "test", reuse_only=reuse_only, approved_shared=approved_shared)
             command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
             launch = {"root": root, "command": command, "env": env,
                       "identity": {"model": model, "simulator_udid": udid, "mode": mode,
