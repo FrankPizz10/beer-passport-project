@@ -399,6 +399,20 @@ def reset_contract(bp, roots, report, auth):
                 for b in data["blockers"]]
     actions = []
     for lease in report.get("leases", []):
+        if lease["component"] == "franksim" and not lease["verified"]:
+            try:
+                proposal = module("bp_orphan").plan(bp, roots, lease["hub"])
+                actions.append(dict(kind="stop_orphan_frank", hub=lease["hub"],
+                                    plan_id=proposal["id"], requires_approval=True))
+            except (OSError, ValueError, RuntimeError):
+                pass
+    try:
+        proposal = module("bp_shared_restart").plan(bp, roots)
+        actions.append(dict(kind="restart_shared", hub=proposal["hub"],
+                            plan_id=proposal["id"], requires_approval=True))
+    except (OSError, ValueError, RuntimeError):
+        pass
+    for lease in report.get("leases", []):
         if lease["component"] == "shared" or lease["verified"]:
             continue
         proposal, _ = archive_preview(bp, roots, lease)
@@ -439,7 +453,13 @@ def execute_reset(bp, roots, dashboard, auth):
     report = dashboard.collect(bp, roots)
     enrich_shared(bp, roots, report)
     evidence = auth.evidence(bp, roots)
-    module("bp_presentation").print_report(reset_summary(reset_contract(bp, roots, report, evidence)))
+    contract = reset_contract(bp, roots, report, evidence)
+    module("bp_presentation").print_report(reset_summary(contract))
+    for action in contract["actions"]:
+        if action["kind"] == "stop_orphan_frank":
+            module("bp_orphan").apply(bp, roots, action["hub"], action["plan_id"])
+            return execute_reset(bp, roots, dashboard, auth)
+    archived = False
     order = {"franksim": 0, "mobile": 0, "admin": 1, "auth": 2, "shared": 3}
     for lease in sorted(report["leases"], key=lambda l: order[l["component"]]):
         if lease["component"] == "shared" or lease["verified"]:
@@ -452,6 +472,7 @@ def execute_reset(bp, roots, dashboard, auth):
               ". No processes, exports or volumes will be changed.")
         with owner_context(bp, lease):
             module("bp_archive").apply(bp, roots, lease["component"], proposal["id"])
+        archived = True
     evidence = auth.evidence(bp, roots)
     for borrower in evidence.get("borrowers", []):
         if borrower.get("component") != "shared reservation" or not borrower.get("record"):
@@ -462,6 +483,13 @@ def execute_reset(bp, roots, dashboard, auth):
         except (OSError, ValueError, RuntimeError):
             continue
         reservations.apply(bp, borrower["record"], proposal["id"])
+        archived = True
+    if archived:
+        return execute_reset(bp, roots, dashboard, auth)
+    for action in contract["actions"]:
+        if action["kind"] == "restart_shared":
+            module("bp_shared_restart").apply(bp, roots, action["plan_id"])
+            return execute_reset(bp, roots, dashboard, auth)
     report = dashboard.collect(bp, roots)
     evidence = auth.evidence(bp, roots)
     data, plan_id = launch_evidence(bp, roots, report, evidence)

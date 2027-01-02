@@ -18,6 +18,34 @@ import bp_shared_inspect as shared_inspect
 
 
 class GuidedRecoveryTests(unittest.TestCase):
+    def test_guided_reset_archives_before_replanning_shared_restart(self):
+        from types import SimpleNamespace
+        lease = dict(component="franksim", hub="/fixture", verified=False)
+        reports = iter([dict(leases=[lease]), dict(leases=[])])
+        dashboard = SimpleNamespace(collect=lambda *a: next(reports))
+        auth = SimpleNamespace(evidence=lambda *a: dict(borrowers=[]))
+        actions = [dict(kind="archive_record"), dict(kind="restart_shared", plan_id="restart")]
+        calls = []
+        def fake_module(name):
+            if name == "bp_presentation":
+                return SimpleNamespace(print_report=lambda *a: None)
+            if name == "bp_archive":
+                return SimpleNamespace(apply=lambda *a: calls.append("archive"))
+            if name == "bp_shared_restart":
+                def restart(*a):
+                    calls.append("restart")
+                    raise ValueError("fixture complete")
+                return SimpleNamespace(apply=restart)
+            raise AssertionError(name)
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+             patch.object(fix, "enrich_shared"), patch.object(fix, "owner_context", return_value=contextlib.nullcontext()), \
+             patch.object(fix, "archive_preview", return_value=(dict(id="archive"), None)), \
+             patch.object(fix, "reset_contract", return_value=dict(actions=actions, status="blocked", blockers=[], next_command=None)), \
+             patch.object(fix, "module", side_effect=fake_module):
+            with self.assertRaisesRegex(ValueError, "fixture complete"):
+                fix.execute_reset(None, {}, dashboard, auth)
+        self.assertEqual(calls, ["archive", "restart"])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="bp-guided-test-")
         self.addCleanup(self.tmp.cleanup)

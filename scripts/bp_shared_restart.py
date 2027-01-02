@@ -27,10 +27,15 @@ def plan(bp, roots):
             or identity.get("api_port") != runtime["api_port"]):
         raise ValueError("Shared project or ports changed")
     rows = bp._owned_compose_snapshot(root, identity)
-    if not rows or {r["service"] for r in rows} != {"postgres", "api"} or any(r["running"] for r in rows):
-        raise ValueError("Exact stopped containers could not be verified")
-    if any(bp._port_state(p) != "free" for p in (runtime["postgres_port"], runtime["api_port"])):
-        raise ValueError("Shared ports are occupied or unavailable")
+    if not rows or len(rows) != 2 or {r["service"] for r in rows} != {"postgres", "api"}:
+        raise ValueError("Exact containers could not be verified")
+    by_service = {r["service"]: r for r in rows}
+    if by_service["api"]["running"] or (by_service["postgres"]["running"] and
+                                         by_service["postgres"].get("health") != "healthy"):
+        raise ValueError("Shared services are running or still becoming healthy")
+    expected_ports = ("busy" if by_service["postgres"]["running"] else "free", "free")
+    if tuple(bp._port_state(p) for p in (runtime["postgres_port"], runtime["api_port"])) != expected_ports:
+        raise ValueError("Shared ports differ from the recorded containers")
     # The owning hub must still contain the identical record.
     with owner_context(bp, lease):
         if bp._read_lease("shared") != lease["record"]:
@@ -55,12 +60,31 @@ def apply(bp, roots, plan_id):
             raise ValueError("Checkout changed")
         rows = bp._owned_compose_snapshot(roots["server"], identity)
         runtime = bp._shared_runtime(roots["server"])
-        if rows != proposed["rows"] or any(bp._port_state(p) != "free" for p in
-                                          (runtime["postgres_port"], runtime["api_port"])):
-            raise ValueError("Containers or ports changed")
+        if rows != proposed["rows"]:
+            raise ValueError("Containers changed")
         for service in ("postgres", "api"):
-            cid = next(r["id"] for r in rows if r["service"] == service)
-            subprocess.run(["docker", "start", cid], check=True, timeout=30)
+            fresh = bp._owned_compose_snapshot(roots["server"], identity)
+            if fresh != rows:
+                raise ValueError("Container state changed during restart")
+            row = next(r for r in fresh if r["service"] == service)
+            if row["running"]:
+                continue
+            port = runtime["postgres_port"] if service == "postgres" else runtime["api_port"]
+            if bp._port_state(port) != "free":
+                raise ValueError("Service port is occupied")
+            subprocess.run(["docker", "start", row["id"]], check=True, timeout=30)
+            # Refresh evidence after each start and wait for PostgreSQL before the API.
+            import time
+            for _ in range(120):
+                rows = bp._owned_compose_snapshot(roots["server"], identity)
+                if not rows:
+                    raise ValueError("Container identity changed during restart")
+                updated = next(r for r in rows if r["service"] == service)
+                if updated["running"] and (service != "postgres" or updated.get("health") == "healthy"):
+                    break
+                time.sleep(.5)
+            else:
+                raise ValueError("Service readiness timed out; retry the plan")
         ready = bp._wait_compose_ready(roots["server"], runtime["compose"], identity["compose_project"],
                                       postgres_port=runtime["postgres_port"], api_port=runtime["api_port"])
         if not bp._compose_healthy(ready) or not bp._api_healthy(runtime["api_port"]):
