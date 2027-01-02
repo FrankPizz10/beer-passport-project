@@ -405,6 +405,14 @@ def reset_contract(bp, roots, report, auth):
         if proposal:
             actions.append(dict(kind="archive_record", component=lease["component"],
                                 owner=lease["hub"], plan_id=proposal["id"], requires_approval=True))
+    for borrower in auth.get("borrowers", []):
+        if borrower.get("component") == "shared reservation" and borrower.get("record"):
+            try:
+                proposal = module("bp_reservations").plan(bp, borrower["record"])
+            except (OSError, ValueError, RuntimeError):
+                continue
+            actions.append(dict(kind="archive_reservation", name=borrower["record"],
+                                plan_id=proposal["id"], requires_approval=True))
     if not blockers:
         if data["shared_action"] in ("start", "restart"):
             actions.append(dict(kind=data["shared_action"] + "_shared", requires_approval=True))
@@ -444,6 +452,16 @@ def execute_reset(bp, roots, dashboard, auth):
               ". No processes, exports or volumes will be changed.")
         with owner_context(bp, lease):
             module("bp_archive").apply(bp, roots, lease["component"], proposal["id"])
+    evidence = auth.evidence(bp, roots)
+    for borrower in evidence.get("borrowers", []):
+        if borrower.get("component") != "shared reservation" or not borrower.get("record"):
+            continue
+        reservations = module("bp_reservations")
+        try:
+            proposal = reservations.plan(bp, borrower["record"])
+        except (OSError, ValueError, RuntimeError):
+            continue
+        reservations.apply(bp, borrower["record"], proposal["id"])
     report = dashboard.collect(bp, roots)
     evidence = auth.evidence(bp, roots)
     data, plan_id = launch_evidence(bp, roots, report, evidence)
@@ -504,6 +522,13 @@ def main(bp, roots, args):
             contract = reset_contract(bp, roots, report, evidence)
             emit(reset_plan(report, evidence, bp, roots) if verbose else reset_summary(contract), report, contract)
             return 0
+        if len(args) in (3, 4) and args[0] == "reservation":
+            reservations = module("bp_reservations")
+            if args[2:] == ["--plan"]:
+                print(json.dumps(reservations.plan(bp, args[1]), indent=2))
+                return 0
+            if len(args) == 4 and args[2] == "--apply":
+                return reservations.apply(bp, args[1], args[3])
         if args == ["resume", "auth", "--plan"]:
             return auth.resume(bp, roots)
         if len(args) == 4 and args[:3] == ["resume", "auth", "--apply"]:

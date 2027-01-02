@@ -368,12 +368,13 @@ def main(bp, args, roots, reuse_only=False, approved_shared=None):
             run(["npm", "ci", "--no-audit", "--no-fund"], cwd=root, env=env)
         udid = select(inventory(), model, bp._paired_ios_status(), sys.stdin.isatty() and sys.stdout.isatty())
         env.update(IOS_SIMULATOR_UDID=udid, IOS_SIMULATOR_NAME=MODELS[model])
-        with bp._shared_borrow_reservation():
+        with bp._shared_borrow_reservation() as reservation:
             ensure_services(bp, roots, mode == "test", reuse_only=reuse_only, approved_shared=approved_shared)
             command = ["bash", str(tools / "scripts/ios-simulator.sh"), mode]
             launch = {"root": root, "command": command, "env": env,
                       "identity": {"model": model, "simulator_udid": udid, "mode": mode,
-                                   "account": "riley" if mode == "test" else "", "metro_port": "8081"}}
+                                   "account": "riley" if mode == "test" else "", "metro_port": "8081",
+                                   "shared_reservation": reservation}}
             return bp._service_up("franksim", roots, mode, launch=launch, on_started=unlock)
     finally:
         unlock()

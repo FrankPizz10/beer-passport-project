@@ -401,3 +401,14 @@ The configured server checkout needs the provenance helper and Docker labels
 from server PR #96. The release branch and existing development checkout may
 still lack them until their owners update those checkouts. A new shared start
 fails with guidance in that case. Existing stacks are left alone.
+
+### Shared reservation archival
+
+After the matching Frank session record has been archived, inspect a stale
+reservation with `./bp fix reservation <shared-borrow-name.json> --plan`.
+Use `./bp fix reservation <name> --apply <plan-id>` for interactive archival.
+The plan requires an absent controller and child group, a shut-down recorded
+device, free listeners and a unique matching archived session. The original
+reservation is retained under an archived name. Live or ambiguous sessions
+remain protected. Reset offers eligible reservation archives after session
+archival. Legacy records without sufficient evidence require owner review.

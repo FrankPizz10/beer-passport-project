@@ -155,7 +155,7 @@ def _shared_borrow_reservation():
         with os.fdopen(fd, "w") as record:
             json.dump({"pid": os.getpid(), "purpose": "franksim"}, record)
     try:
-        yield
+        yield path.name
     finally:
         with (IOS_OWNERS / "admission.lock").open("a") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
