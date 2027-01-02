@@ -12,6 +12,14 @@ For native acceptance, follow the [mobile verification policy](docs/ENGINEERING_
 
 ## Agent execution lifecycle
 
+Before implementation, run `./bp worktree preflight` and create the checkout
+with `./bp worktree create`. Use a persistent user-owned root approved by
+Safe Git and the active sandbox. Never create implementation worktrees in
+temporary directories or broaden an allowlist to resolve a refusal. Use the
+read-only recovery plan for an existing restricted checkout. See
+[worktree operations](docs/agent-worktrees.md). Cleanup requires explicit
+owner approval and exact-path confirmation.
+
 For each assignment, follow [the lifecycle in the engineering workflow](docs/ENGINEERING_WORKFLOW.md#agent-execution-lifecycle). Start supported workspace, readiness, verification and check operations with `./bp`; resolve the target repository's pinned runtime once; keep the acceptance checklist bounded; and stop when the deliverable and required evidence are complete. Direct commands are for targeted checks or unsupported `bp` operations; record why a command bypassed `bp`.
 
 Use `/goal` for substantial implementation with meaningful dependencies or persistence. State bounded acceptance criteria and an explicit completion condition, resume from durable progress after interruption, and do not expand scope after completion. Use normal prompts for documentation, reviews and small changes.
