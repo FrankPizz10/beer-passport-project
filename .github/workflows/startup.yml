@@ -8,6 +8,10 @@ on:
       - scripts/test_bp_views.py
       - scripts/bp_cli.py
       - scripts/bp_*.py
+      - scripts/agent_worktrees.py
+      - scripts/test_agent_worktrees.py
+      - docs/agent-worktrees.md
+      - AGENTS.md
       - scripts/test_bp_*.py
       - scripts/franksim.py
       - scripts/test_bp_cli.py
@@ -34,5 +38,6 @@ jobs:
       - run: python3 -B scripts/test_bp_recovery_usability.py
       - run: python3 -B scripts/test_bp_guided_recovery.py
       - run: python3 -B scripts/test_bp_cli.py
+      - run: python3 -B scripts/test_agent_worktrees.py
       - run: python3 -B scripts/test_franksim.py
       - run: BP_RUN_DOCKER_INTEGRATION=1 python3 -B scripts/test_bp_shared_integration.py

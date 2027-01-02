@@ -19,7 +19,7 @@ import sys
 if __package__:
     from scripts import startup
     from scripts.startup import PROJECTS, is_expected_origin, probe
-    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force, bp_provenance, bp_resources, bp_presentation
+    from scripts import franksim, bp_views, bp_dashboard, bp_fix, bp_force, bp_provenance, bp_resources, bp_presentation, agent_worktrees
 else:  # direct execution of scripts/test_bp_cli.py
     import startup
     from startup import PROJECTS, is_expected_origin, probe
@@ -31,6 +31,7 @@ else:  # direct execution of scripts/test_bp_cli.py
     import bp_provenance
     import bp_resources
     import bp_presentation
+    import agent_worktrees
 
 auth_ready = franksim.auth_ready
 frank_checkout = franksim.checkout
@@ -1486,6 +1487,10 @@ def _main(argv=None):
     roots = roots_from_env()
     if SELECTED_HUB is not None:
         roots["hub"] = SELECTED_HUB
+    if args and args[0] == "worktree":
+        repos = {name: (roots[name], "https://github.com/FrankPizz10/" + PROJECTS[name][1] + ".git")
+                 for name in roots}
+        return agent_worktrees.main(args[1:], repos, WORKSPACE)
     def show_help(command=None):
         color = bp_presentation.color_enabled()
         print(bp_views.color_help(bp_views.help_text(command), color))

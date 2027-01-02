@@ -85,6 +85,9 @@ def frank_text(lease, devices):
 
 
 HELP = {
+    "worktree": ("Manage guarded agent worktrees.",
+                 "./bp worktree doctor hub | ./bp worktree preflight hub --name task --branch feat/task --base HEAD --owner agent",
+                 "Uses the configured Safe Git policy. Creation requires a clean source checkout."),
     "fix": ("Inspect local issues and recommended repairs.",
             "./bp fix | ./bp fix reset --plan | ./bp fix repair auth --plan",
             "Use ./bp --owner-hub <checkout> fix inspect auth to inspect a peer record. Plans are read-only. Apply requires interactive approval."),
@@ -131,6 +134,7 @@ HELP = {
 
 
 SYNTAX = {
+    "worktree": "bp worktree {preflight|create|list|doctor|recover|cleanup} {hub|mobile|server|admin} [options]",
     "fix": "bp fix [inspect <component> | repair <component> --plan | repair auth --apply <plan-id> | resume auth --plan|--apply <plan-id> | archive <component> --plan|--apply <plan-id>]",
     "status": "bp status [--human|--json]",
     "franksim": "bp franksim [18|18p|18pm|17e] [login] | bp franksim status [--human|--json] | bp franksim stop",

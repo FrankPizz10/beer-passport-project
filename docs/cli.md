@@ -4,6 +4,9 @@ Run `./bp` from the project hub. It uses Python's standard library and calls exi
 
 ## Start here
 
+For implementation checkouts, use `./bp worktree`. See the
+[worktree guide](agent-worktrees.md) for preflight, recovery and cleanup.
+
 ```bash
 ./bp status                 # local workspace and readiness
 ./bp status --branches      # checkout paths, branches and associated sessions
