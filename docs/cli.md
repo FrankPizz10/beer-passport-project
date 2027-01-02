@@ -420,3 +420,20 @@ original hub retains shutdown rights. For older API images missing the Riley
 activity helper, Frank test mode streams the reviewed, checksum-pinned backend
 helper into the verified local container. A different helper requires review
 or an updated image. Existing fixture failures still stop launch.
+
+### Restart a stopped peer stack
+
+Preview with `./bp fix restart-shared --plan`. Apply the returned ID with
+`./bp fix restart-shared --apply <id>` in a terminal. This starts the exact
+recorded containers after verifying checkout continuity, ports and ownership.
+It retains the original lease and volumes. Stop dependent sessions first.
+
+### Recover an orphaned Frank launcher
+
+Preview with `./bp fix orphan-frank <owning-hub-path> --plan`. The plan
+requires an exited controller, matching launcher identity and device ownership,
+an abandoned socket and a matching checkout. Apply with
+`./bp fix orphan-frank <owning-hub-path> --apply <id>` in a terminal.
+Approval sends SIGTERM to the verified process group. Recheck simulator
+shutdown and use the normal archive and reservation workflow afterward.
+Unverifiable legacy sessions remain blocked.

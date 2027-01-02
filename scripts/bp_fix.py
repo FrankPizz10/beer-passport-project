@@ -522,6 +522,18 @@ def main(bp, roots, args):
             contract = reset_contract(bp, roots, report, evidence)
             emit(reset_plan(report, evidence, bp, roots) if verbose else reset_summary(contract), report, contract)
             return 0
+        if len(args) in (3, 4) and args[0] == "orphan-frank":
+            orphan = module("bp_orphan")
+            if args[2:] == ["--plan"]:
+                print(json.dumps(orphan.plan(bp, roots, args[1]), indent=2))
+                return 0
+            if len(args) == 4 and args[2] == "--apply":
+                return orphan.apply(bp, roots, args[1], args[3])
+        if args == ["restart-shared", "--plan"]:
+            print(json.dumps(module("bp_shared_restart").plan(bp, roots), indent=2))
+            return 0
+        if len(args) == 3 and args[:2] == ["restart-shared", "--apply"]:
+            return module("bp_shared_restart").apply(bp, roots, args[2])
         if len(args) in (3, 4) and args[0] == "reservation":
             reservations = module("bp_reservations")
             if args[2:] == ["--plan"]:
