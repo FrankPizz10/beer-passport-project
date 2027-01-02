@@ -59,3 +59,7 @@ class ReservationTests(unittest.TestCase):
         self.session.write_text(json.dumps(self.record))
         with self.assertRaises(ValueError):
             reservations.plan(self.bp, self.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
