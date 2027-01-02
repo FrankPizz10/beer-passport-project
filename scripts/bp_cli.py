@@ -595,7 +595,11 @@ def _peer_shared_snapshot(root):
             identity = record.get("identity", {})
             if not record.get("created") or record.get("state") in ("stopped", "stopping"):
                 continue
-            if any(identity.get(key) != current.get(key) for key in ("root", "device", "inode")):
+            if any(identity.get(key) != current.get(key) for key in ("root", "inode")):
+                continue
+            # Borrow only. A remount must also pass Git registration and ancestry.
+            if (identity.get("device") != current.get("device")
+                    and not bp_resources.checkout_continuity(root, root, identity, current)):
                 continue
             if (identity.get("compose_project") not in (runtime["project"], f"beerpassport-frank-{os.getuid()}")
                     or identity.get("postgres_port", identity.get("port")) != runtime["postgres_port"]

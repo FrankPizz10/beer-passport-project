@@ -166,6 +166,14 @@ class BpCliTests(unittest.TestCase):
             result = bp_cli._peer_shared_snapshot(root)
             self.assertEqual(result[0]["identity"]["revision"], "old")
             inspect.assert_called_once_with(root, identity)
+            with patch.object(bp_cli, "_identity", return_value={**identity, "device": 9}), \
+                    patch.object(bp_cli.bp_resources, "checkout_continuity", return_value=False) as continuity:
+                self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+                continuity.return_value = True
+                self.assertEqual(bp_cli._peer_shared_snapshot(root)[1], healthy)
+                inspect.return_value = None
+                self.assertIsNone(bp_cli._peer_shared_snapshot(root))
+
         with patch.object(bp_cli, "COMMON_GIT_DIR", common), \
                 patch.object(bp_cli, "_identity", return_value=identity), \
                 patch.object(bp_cli, "_owned_compose_snapshot", return_value=None):

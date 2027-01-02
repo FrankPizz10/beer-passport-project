@@ -412,3 +412,11 @@ device, free listeners and a unique matching archived session. The original
 reservation is retained under an archived name. Live or ambiguous sessions
 remain protected. Reset offers eligible reservation archives after session
 archival. Legacy records without sufficient evidence require owner review.
+
+A running peer stack can be borrowed after a filesystem remount when the backend
+path, inode, Git registration and revision ancestry establish continuity. Exact
+container identity, Compose configuration and health checks still apply. The
+original hub retains shutdown rights. For older API images missing the Riley
+activity helper, Frank test mode streams the reviewed, checksum-pinned backend
+helper into the verified local container. A different helper requires review
+or an updated image. Existing fixture failures still stop launch.

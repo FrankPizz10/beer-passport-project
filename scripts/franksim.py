@@ -1,5 +1,6 @@
 """Owner-facing release simulator workflow. All mutations stay within owned resources."""
 import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -205,6 +206,17 @@ def ensure_riley_activity(bp, roots):
     api = next(row["id"] for row in snapshot if row["service"] == "api")
     result = subprocess.run(["docker", "exec", api, "node", "scripts/riley-local-activity.cjs", "--apply"],
                             capture_output=True, text=True, timeout=30)
+    if (result.returncode and isinstance(result.stderr, str)
+            and "Cannot find module '" in result.stderr
+            and "/scripts/riley-local-activity.cjs'" in result.stderr):
+        # Older images predate the helper. Only stream the reviewed local-only version.
+        helper = roots["server"] / "scripts/riley-local-activity.cjs"
+        source = helper.read_bytes()
+        if hashlib.sha256(source).hexdigest() != "cc74f6cba467abd7e39d690ba0b4e0b5dd584d6654db42f4e675af67b93d8e2b":
+            raise ValueError("Riley helper changed. Update the local API image before launching.")
+        result = subprocess.run(["docker", "exec", "-i", api, "node", "-", "--apply"],
+            input=source + b"\nif (require.main !== module) main().catch(() => { process.exitCode = 1 })\n",
+            capture_output=True, timeout=30)
     if result.returncode:
         raise ValueError("Riley activity could not be restored. Check the local API fixture script.")
     print("bp: Riley's local activity is present; existing records were preserved")
