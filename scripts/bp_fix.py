@@ -64,8 +64,7 @@ def shared_description(report):
         if item["reusable"]:
             lines.append("  Healthy stack and API endpoint verified. ./bp up shared can borrow it without rebuilding.")
     if not any(s["reusable"] for s in report.get("shared_evidence", [])):
-        lines.append("  No reusable stack verified. A configuration mismatch requires the owner to coordinate "
-                     "a restart after borrowers stop. Preserve volumes and inspect the issues below.")
+        lines.append("  No healthy stack verified. Inspect container state and ownership before starting.")
     lines += ["  Container IDs do not grant shutdown ownership. Stopped containers and volumes are preserved."]
     return "\n".join(lines)
 
@@ -238,18 +237,73 @@ def archive_preview(bp, roots, lease):
         return None, str(error)
 
 
+def shared_launch_action(bp, roots, report):
+    """Classify only states that the normal shared startup can safely handle."""
+    runtime = bp._shared_runtime(roots["server"])
+    lease = bp._read_lease("shared")
+    project = (lease or {}).get("identity", {}).get("compose_project", runtime["project"])
+    item = next((s for s in report.get("shared_evidence", []) if s["project"] == project), None)
+    # A verified peer can be borrowed through the normal startup path.
+    if not lease:
+        try:
+            peer = bp._peer_shared_snapshot(roots["server"])
+        except (ValueError, OSError):
+            peer = None
+        if peer:
+            return "reuse", None
+    if not item or item.get("containers") is None:
+        return "blocked", "Docker inspection is unavailable"
+    if item.get("reusable"):
+        if not lease:
+            return "reuse", None
+        identity = lease.get("identity", {})
+        owned = bp._owned_compose_snapshot(roots["server"], identity)
+        current = bp._identity(roots["server"], "shared", "normal")
+        if (current and all(identity.get(k) == current.get(k) and identity.get(k) is not None
+                            for k in ("root", "revision", "device", "inode"))
+                and owned and sorted(r["id"] for r in owned) ==
+                sorted(r["id"] for r in item["containers"]) and lease.get("state") != "stopping"):
+            return "reuse", None
+        return "blocked", "Shared ownership identity needs inspection"
+    if any(s != "free" for s in item.get("ports", {}).values()) or not item.get("ports"):
+        return "blocked", "Shared service ports are occupied or unverified"
+    rows = item["containers"]
+    if lease:
+        identity = lease.get("identity", {})
+        current = bp._identity(roots["server"], "shared", "normal")
+        if (not current or any(identity.get(k) != current.get(k) or identity.get(k) is None
+                               for k in ("root", "revision", "device", "inode"))
+                or lease.get("state") == "stopping"):
+            return "blocked", "Shared ownership identity needs inspection"
+        owned = bp._owned_compose_snapshot(roots["server"], identity)
+        if (owned and len(owned) == len(rows) and all(not r["running"] for r in owned)
+                and sorted(r["id"] for r in owned) == sorted(r["id"] for r in rows)):
+            return "restart", None
+        return "blocked", "Shared lease and containers disagree"
+    if rows:
+        return "blocked", "Stopped containers have no verified local owner"
+    return "start", None
+
+
+def auth_reusable(bp, roots, auth):
+    """Require a verified controller and matching listeners, including peer hubs."""
+    return bool(auth.get("responding") and auth.get("controller") and auth.get("manager")
+                and auth["controller"].get("root") == str(roots["mobile"].resolve())
+                and all(auth.get(k) for k in ("process", "hub_process", "ui_process"))
+                and all(module("bp_auth_recovery").descendant(auth[k], auth["manager"]["pid"])
+                        for k in ("process", "hub_process", "ui_process"))
+                and auth.get("controller_guard_verified", False))
+
+
 def launch_evidence(bp, roots, report, auth):
-    """A guided launch may borrow a healthy stack only. Never build a shared stack."""
     blockers = []
-    if any(l["component"] != "shared" for l in report["leases"]):
+    if any(l["component"] not in ("shared", "auth") for l in report["leases"]):
         blockers.append("Reconcile session records first")
-    if any(l["component"] == "shared" and l["here"] for l in report["leases"]):
-        blockers.append("This hub has a shared ownership record; preserve it and use its owner workflow")
     if bp._paired_ios_status():
         blockers.append("A simulator ownership record remains")
-    if not any(s["reusable"] and s["project"] == bp._shared_runtime(roots["server"])["project"]
-               for s in report.get("shared_evidence", [])):
-        blockers.append("No healthy default shared stack is verified for reuse")
+    shared_action, shared_error = shared_launch_action(bp, roots, report)
+    if shared_error:
+        blockers.append(shared_error)
     force = module("bp_force")
     if not auth.get("responding") and any(not force._listener_absent(p) or
             not module("bp_resources").ipv6_listener_absent(p) for p in (9099, 4400, 4000)):
@@ -258,8 +312,8 @@ def launch_evidence(bp, roots, report, auth):
         blockers.append("A readable saved Auth export is required")
     if module("bp_auth_recovery").pending(bp):
         blockers.append("A pending Auth recovery must be resolved first")
-    if auth.get("responding"):
-        blockers.append("Existing Auth needs controller and fixture verification before guided launch")
+    if auth.get("responding") and not auth_reusable(bp, roots, auth):
+        blockers.append("Existing Auth controller or configuration is unverified")
     identity = bp._identity(roots["mobile"], "auth", "normal")
     if not identity:
         blockers.append("Mobile checkout identity is unavailable")
@@ -273,7 +327,7 @@ def launch_evidence(bp, roots, report, auth):
                 mode = "test"
     except (OSError, ValueError, TypeError, AttributeError):
         pass
-    data = dict(blockers=blockers, mode=mode, checkout=identity, export=auth["saved_export"],
+    data = dict(blockers=blockers, shared_action=shared_action, mode=mode, checkout=identity, export=auth["saved_export"],
                 recovery_export=auth.get("recovery_export"),
                 shared=report.get("shared_evidence", []),
                 records=[dict(hub=l["hub"], component=l["component"],
@@ -328,13 +382,40 @@ def reset_plan(report, auth, bp=None, roots=None):
     return "\n".join(lines)
 
 
+def reset_contract(bp, roots, report, auth):
+    data, plan_id = launch_evidence(bp, roots, report, auth)
+    blockers = [dict(code="shared_blocked" if "Shared" in b or "Docker" in b else
+                     "session_unresolved" if "session" in b or "simulator" in b else
+                     "auth_blocked" if "Auth" in b else "preflight_blocked", message=b)
+                for b in data["blockers"]]
+    actions = []
+    if not blockers:
+        if data["shared_action"] in ("start", "restart"):
+            actions.append(dict(kind=data["shared_action"] + "_shared", requires_approval=True))
+        actions.append(dict(kind="launch_frank", requires_approval=True))
+    return dict(status="blocked" if blockers else "ready", reason_codes=[b["code"] for b in blockers],
+                blockers=blockers, actions=actions, requires_approval=bool(actions),
+                can_launch=not blockers, next_command=None if blockers else "./bp fix reset",
+                plan_id=plan_id, shared_action=data["shared_action"])
+
+
+def reset_summary(contract):
+    lines = ["Local recovery · " + contract["status"].upper()]
+    lines.extend("  " + b["message"] for b in contract["blockers"])
+    if contract["actions"]:
+        lines.extend("  " + a["kind"].replace("_", " ") for a in contract["actions"])
+    lines.append("  Next: " + contract["next_command"] if contract["next_command"] else
+                 "  Details: ./bp fix reset --plan --verbose")
+    return "\n".join(lines)
+
+
 def execute_reset(bp, roots, dashboard, auth):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise ValueError("Guided recovery requires an interactive terminal")
     report = dashboard.collect(bp, roots)
     enrich_shared(bp, roots, report)
     evidence = auth.evidence(bp, roots)
-    module("bp_presentation").print_report(reset_plan(report, evidence, bp, roots))
+    module("bp_presentation").print_report(reset_summary(reset_contract(bp, roots, report, evidence)))
     order = {"franksim": 0, "mobile": 0, "admin": 1, "auth": 2, "shared": 3}
     for lease in sorted(report["leases"], key=lambda l: order[l["component"]]):
         if lease["component"] == "shared" or lease["verified"]:
@@ -364,7 +445,7 @@ def execute_reset(bp, roots, dashboard, auth):
     if plan_id != fresh_id or fresh["blockers"]:
         raise ValueError("Launch evidence changed; rerun ./bp fix reset --plan")
     args = [] if data.get("mode") == "test" else ["18pm", "login"]
-    return bp.franksim.main(bp, args, roots, reuse_only=True)
+    return bp.franksim.main(bp, args, roots, reuse_only=False)
 
 
 def main(bp, roots, args):
@@ -372,6 +453,9 @@ def main(bp, roots, args):
     dashboard = import_module(".bp_dashboard", __package__) if __package__ else import_module("bp_dashboard")
     auth = import_module(".bp_auth_recovery", __package__) if __package__ else import_module("bp_auth_recovery")
     archive = import_module(".bp_archive", __package__) if __package__ else import_module("bp_archive")
+    verbose = bool(args and args[-1] == "--verbose")
+    if verbose:
+        args = args[:-1]
     machine = bool(args and args[-1] == "--json")
     if machine:
         args = args[:-1]
@@ -381,12 +465,12 @@ def main(bp, roots, args):
             print("bp: --json supports read-only fix reports and plans only", file=sys.stderr)
             return 2
 
-    def emit(text, report):
+    def emit(text, report, contract=None):
         if machine:
             print(json.dumps(dict(schema_version=1, command=["fix", *args], text=text,
                 resources=[{k: r.get(k) for k in ("name", "state", "owner", "access")}
                            for r in report.get("resources", [])],
-                issues=report.get("issues", []))))
+                issues=report.get("issues", []), **(contract or {}))))
         else:
             module("bp_presentation").print_report(text)
     try:
@@ -401,7 +485,8 @@ def main(bp, roots, args):
                 evidence = dict(saved_export=auth.saved_export(roots["mobile"]),
                                 blockers=["Auth evidence is unavailable"])
                 print("Auth evidence could not be verified. Preserve all records and exports.", file=sys.stderr)
-            emit(reset_plan(report, evidence, bp, roots), report)
+            contract = reset_contract(bp, roots, report, evidence)
+            emit(reset_plan(report, evidence, bp, roots) if verbose else reset_summary(contract), report, contract)
             return 0
         if args == ["resume", "auth", "--plan"]:
             return auth.resume(bp, roots)

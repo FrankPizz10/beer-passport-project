@@ -2,9 +2,34 @@
 import hashlib
 import json
 import os
+import errno
+import socket
+import stat
 from pathlib import Path
 import sys
 import tempfile
+
+
+def abandoned_socket(path):
+    """Accept only a private BP socket with a refused connection."""
+    try:
+        node = Path(path)
+        parent = node.parent
+        st = node.lstat()
+        directory = parent.lstat()
+        if (node.is_symlink() or parent.is_symlink() or not stat.S_ISSOCK(st.st_mode)
+                or st.st_uid != os.getuid() or directory.st_uid != os.getuid()
+                or directory.st_mode & 0o077 or not parent.name.startswith("bp-sock-")
+                or node.name != "control"):
+            return False
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(.5)
+            client.connect(str(node))
+        return False
+    except OSError as error:
+        return error.errno == errno.ECONNREFUSED
+    except (TypeError, ValueError):
+        return False
 
 
 def legacy_evidence(bp, roots, component, record, root, current, resources, force):
@@ -103,17 +128,28 @@ def plan(bp, roots, component):
         else:
             raise ValueError("Controller PID still exists; inspect for an orphaned process")
         socket_path = record.get("socket")
-        if not socket_path or Path(socket_path).exists() or Path(socket_path).is_symlink():
-            raise ValueError("Controller socket remains or is unknown")
         if not legacy and not resources.group_absent(recorded.get("child")):
             raise ValueError("Child process group is present or cannot be verified")
+        if not socket_path or Path(socket_path).is_symlink():
+            raise ValueError("Controller socket is unknown")
+        if Path(socket_path).exists() and (legacy or not abandoned_socket(socket_path)):
+            raise ValueError("Controller socket remains or is unknown")
     if any(not force._listener_absent(port) or not resources.ipv6_listener_absent(port)
            for port in recorded["ports"]):
         raise ValueError("Associated listeners remain or could not be inspected")
-    if not legacy and component in ("mobile", "franksim", "auth") and not force._simulators_absent():
-        raise ValueError("Simulator inventory is active or unavailable")
-    if bp._paired_ios_status():
-        raise ValueError("Simulator ownership records remain")
+    devices = bp._paired_ios_status()
+    udid = identity.get("simulator_udid")
+    if component in ("mobile", "franksim") and udid:
+        if not resources.device_shutdown(udid):
+            raise ValueError("The recorded simulator is booted, missing or unverified")
+        if any(not d.get("device") or d["device"].upper() == str(udid).upper()
+               for d in devices):
+            raise ValueError("The recorded simulator has an unresolved ownership record")
+    else:
+        if not legacy and component in ("mobile", "franksim", "auth") and not force._simulators_absent():
+            raise ValueError("Simulator inventory is active or unavailable")
+        if devices:
+            raise ValueError("Simulator ownership records remain")
     if component == "shared" and not resources.container_resources_absent(identity):
         raise ValueError("Associated containers remain or Docker inspection failed")
     if not legacy and not resources.checkout_cwds_absent(root):

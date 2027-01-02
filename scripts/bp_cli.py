@@ -1066,6 +1066,8 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
         stop_requested = True
 
     old_handler = signal.signal(signal.SIGTERM, request_local_stop)
+    # A closed terminal can send SIGHUP while the child lives in its own session.
+    old_hup = signal.signal(signal.SIGHUP, request_local_stop) if not auth_detached else None
     try:
         try:
             while proc.poll() is None:
@@ -1097,9 +1099,9 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
                         connection.sendall(b"ok\n" if stopped else b"denied\n")
                     except (OSError, ValueError, UnicodeError, RuntimeError):
                         pass
+            if owned_stop:
+                return 0
             if component == "franksim":
-                if owned_stop:
-                    return 0
                 print(f"bp: Frank launcher exited unexpectedly (status {proc.returncode})", file=sys.stderr)
                 return proc.returncode or 3
             if component == "auth" and auth_detached and not owned_stop:
@@ -1114,6 +1116,8 @@ def _service_up(component, roots, mode="normal", launch=None, on_started=None, s
             return 130
     finally:
         signal.signal(signal.SIGTERM, old_handler)
+        if old_hup is not None:
+            signal.signal(signal.SIGHUP, old_hup)
         listener.close()
         shutil.rmtree(socket_dir, ignore_errors=True)
         try:

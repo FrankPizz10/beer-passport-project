@@ -99,6 +99,21 @@ Auth restart and resume require an updated CLI in the owning checkout.
 An absent or unverified checkout blocks selection. The reset plan is read-only.
 It evaluates archive prerequisites in dependency order, shows the saved export,
 shared service evidence and blockers, and identifies the next available action.
+The reset plan defaults to a short summary. Use
+`./bp fix reset --plan --verbose` for ownership and container evidence or
+`./bp fix reset --plan --json` for the status, reason codes, blockers, actions,
+approval requirement and launch readiness. A ready plan may start an empty
+local Compose project or restart exact previously owned containers. Unleased
+stopped containers and uncertain ownership remain blocked. A verified peer
+Auth controller can be reused when its checkout and listeners match.
+
+Terminal hangups request shutdown of the controller's own launcher. An abrupt
+kill can still leave a live orphan. Recovery never signals a process based on
+a stored PID. A refused private socket can be treated as abandoned only after
+the recorded child group and other resource checks establish absence. Legacy
+records without sufficient evidence remain blocked for owner investigation.
+Simulator archival checks the recorded device where available.
+
 Run `./bp fix reset` in a terminal to approve each eligible stale record archive.
 It rechecks evidence after each approval and can launch Frank using the existing
 healthy shared stack and saved Auth export. The launch can fetch the dedicated

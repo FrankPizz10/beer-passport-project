@@ -122,7 +122,7 @@ class GuidedRecoveryTests(unittest.TestCase):
     def test_changed_launch_approval_never_launches(self):
         report = dict(leases=[], resources=[], shared_evidence=[])
         auth = dict(saved_export=dict(state="present", path="/fixture"), borrowers=[])
-        with patch.object(fix, "reset_plan", return_value="plan"), \
+        with patch.object(fix, "reset_contract", return_value=dict(status="blocked", blockers=[], actions=[], next_command=None)), \
              patch.object(fix, "launch_evidence", side_effect=[({"blockers":[]}, "old"),
                                                                 ({"blockers":[]}, "new")]), \
              patch.object(bp.franksim, "main") as launch, \
@@ -205,3 +205,61 @@ class GuidedRecoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedLaunchDecisionTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.bp = SimpleNamespace(
+            _shared_runtime=lambda root: dict(project="local"),
+            _read_lease=lambda name: None,
+            _peer_shared_snapshot=lambda root: None)
+        self.roots = dict(server=Path("/fixture"))
+        self.item = dict(project="local", containers=[], reusable=False,
+                         ports={"54329": "free", "3000": "free"})
+
+    def decide(self):
+        return fix.shared_launch_action(self.bp, self.roots, dict(shared_evidence=[self.item]))
+
+    def test_empty_project_can_start(self):
+        self.assertEqual(self.decide(), ("start", None))
+
+    def test_stopped_unowned_and_unknown_are_preserved(self):
+        self.item["containers"] = [dict(id="a", running=False)]
+        self.assertEqual(self.decide()[0], "blocked")
+        self.item["containers"] = None
+        self.assertEqual(self.decide()[0], "blocked")
+
+    def test_occupied_ports_block_start(self):
+        self.item["ports"]["3000"] = "busy"
+        self.assertEqual(self.decide()[0], "blocked")
+
+    def test_verified_peer_can_be_reused(self):
+        self.bp._peer_shared_snapshot = lambda root: ("lease", ["verified"])
+        self.item["ports"]["3000"] = "busy"
+        self.assertEqual(self.decide(), ("reuse", None))
+
+    def test_owned_stopped_project_requires_matching_ids(self):
+        self.bp._read_lease = lambda name: dict(identity=dict(
+            root="/fixture", revision="r", device=1, inode=2))
+        self.bp._identity = lambda *args: dict(root="/fixture", revision="r", device=1, inode=2)
+        self.bp._owned_compose_snapshot = lambda *args: [dict(id="a", running=False)]
+        self.item["containers"] = [dict(id="a", running=False)]
+        self.assertEqual(self.decide(), ("restart", None))
+        self.item["containers"] = [dict(id="b", running=False)]
+        self.assertEqual(self.decide()[0], "blocked")
+
+
+class AbandonedSocketTests(unittest.TestCase):
+    def test_only_refused_private_bp_socket_is_abandoned(self):
+        import socket
+        with tempfile.TemporaryDirectory(prefix="bp-sock-", dir="/tmp") as directory:
+            path = Path(directory) / "control"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(path))
+                server.listen(1)
+                self.assertFalse(archive.abandoned_socket(path))
+            self.assertTrue(archive.abandoned_socket(path))
+            link = Path(directory) / "link"
+            link.symlink_to(path)
+            self.assertFalse(archive.abandoned_socket(link))
